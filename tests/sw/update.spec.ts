@@ -1,3 +1,4 @@
+import { mockApi } from '../e2e/apiRoutes';
 import { mockSession } from '../e2e/session';
 import { catalogPage, catalogProvider } from '../e2e/modelCatalog';
 import { test, expect, type Page } from '@playwright/test';
@@ -77,11 +78,14 @@ test.beforeEach(() => {
 async function setup(page: Page, running = false, path = '/agent') {
   let writes = 0;
   await mockSession(page, 'test-session');
-  await page.route('**/api/**', (route) => {
+  await mockApi(page, (route) => {
     if (route.request().method() !== 'GET') writes++;
     const url = new URL(route.request().url());
     let body: unknown = {};
     if (url.pathname === '/api/init') body = { user: { id: 7 }, balances: { RUB: '100' } };
+    else if (url.pathname === '/genfactory/api/session') body = { resources: { genfactory: [] } };
+    else if (url.pathname === '/genfactory/api/template') body = { items: [], pages: 0, total: 0 };
+    else if (url.pathname === '/api/openId/resources') body = [];
     else if (url.pathname === '/api/aimodels')
       body = catalogPage(catalogProvider(url) === agent.reference.provider ? [agent] : []);
     else if (url.pathname.startsWith('/api/aimodel/')) body = { tools: [] };
