@@ -1,10 +1,10 @@
+import { GenerationPendingCard } from '../../components/GenerationPendingCard';
 import { useOlderMessages } from './useOlderMessages';
 import { StudioUserBubble } from './StudioUserBubble';
 import { LoadingRows } from '../../components/Skeleton';
 import { MessageAction } from '../../components/MessageAction';
 import { Check, Copy, RotateCw, Settings } from 'lucide-react';
 import type { ContentConversation } from './useContentConversation';
-import { openActiveJobs } from '../../components/ActiveJobs';
 import { CollapsibleMessage } from './CollapsibleMessage';
 import { FilePlaceholder } from '../../components/FilePlaceholder';
 import type { ReactElement } from 'react';
@@ -16,7 +16,7 @@ import { FileDownloadButton } from '../../components/FileDownloadButton';
 import type { IConversation, IConversationMessage, IGnosisFile, MediaKind } from '../../lib/types';
 import { MessageContent } from '../../components/MessageContent';
 import { Media, MediaPreview } from '../../components/MediaPreview';
-import { displayMessageText } from '../studio/conversations';
+import { conversationFrameRatio, displayMessageText } from '../studio/conversations';
 import { useConversationProgress } from '../studio/useConversationProgress';
 import { useConversationError } from '../studio/useConversationError';
 import { toolLabel } from '../studio/progress';
@@ -27,34 +27,36 @@ interface ITurn {
   reply?: IConversationMessage;
 }
 function PendingResult({
+  conversation,
   tools,
 }: {
+  conversation: IConversation;
   tools: ReturnType<typeof useConversationProgress>['tools'];
 }): ReactElement {
   const generation = tools.find(
     (tool) =>
       (!tool.status || tool.status === 'STARTED') && /^(IMAGE|VIDEO)(_OPEN_(AI|ROUTER))?$/.test(tool.uid),
   );
+  const video = generation?.uid.startsWith('VIDEO');
   return (
     <>
-      <div className="studio-pending-result">
-        <small className="small muted" role="status">
-          {generation
-            ? generation.uid.startsWith('VIDEO')
-              ? 'Ролик готовится…'
-              : 'Кадр готовится…'
-            : 'Готовим ответ…'}
-        </small>
-        {generation && (
-          <MessageAction
-            aria-haspopup="dialog"
-
-            onClick={openActiveJobs}
+      {generation ? (
+        <div className="studio-pending-media">
+          <GenerationPendingCard
+            ratio={
+              conversationFrameRatio(conversation, video ? 'video' : 'image') || (video ? '16:9' : '1:1')
+            }
           >
-            Открыть в работах
-          </MessageAction>
-        )}
-      </div>
+            <span>{video ? 'Ролик готовится…' : 'Кадр готовится…'}</span>
+          </GenerationPendingCard>
+        </div>
+      ) : (
+        <div className="studio-pending-result">
+          <small className="small muted" role="status">
+            Готовим ответ…
+          </small>
+        </div>
+      )}
       {tools
         .filter((tool) => tool !== generation)
         .map((tool, index) => (
@@ -67,6 +69,7 @@ function PendingResult({
 }
 
 export function ContentThread({
+  outgoingTurn,
   thread: { messages },
   conversation,
   onUse,
@@ -77,6 +80,7 @@ export function ContentThread({
   onRequest,
   busy,
 }: {
+  outgoingTurn: ReactElement | null;
   thread: ContentConversation['thread'];
   conversation: IConversation;
   onUse: (file: IGnosisFile, kind: MediaKind) => void;
@@ -151,7 +155,8 @@ export function ContentThread({
           /^Подготовь сценарий для (изображения|видео)\. Сохрани смысл исходного брифа\. При необходимости уточни детали\. Предложи сценарий отдельно, не запускай генерацию\.\n\n/,
           '',
         );
-        const waiting = !reply && index === turns.length - 1 && conversation.status === 'LOADING';
+        const waiting =
+          !outgoingTurn && !reply && index === turns.length - 1 && conversation.status === 'LOADING';
         const files = reply?.files || [];
         const question = reply?.files?.length ? undefined : parseStudioQuestion(reply?.text, ask);
         const nextPrompt = displayMessageText(turns[index + 1]?.ask?.text || '');
@@ -222,7 +227,7 @@ export function ContentThread({
             )}
             <div className="as-bot">
               <div className="as-bot-main">
-                {waiting && <PendingResult tools={progress.tools} />}
+                {waiting && <PendingResult conversation={conversation} tools={progress.tools} />}
                 {files.map((file) =>
                   file.type === 'VIDEO' ? (
                     <Media
@@ -385,9 +390,10 @@ export function ContentThread({
           </article>
         );
       })}
-      {conversation.status === 'LOADING' && !turns.some((turn) => !turn.reply) && (
+      {outgoingTurn}
+      {outgoingTurn && conversation.status === 'LOADING' && (
         <div className="as-turn cw-turn">
-          <PendingResult tools={progress.tools} />
+          <PendingResult conversation={conversation} tools={progress.tools} />
         </div>
       )}
       {copyError && <p role="status">Не удалось скопировать текст.</p>}

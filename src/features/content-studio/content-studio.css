@@ -710,6 +710,10 @@
   aspect-ratio: auto;
 }
 
+.content-studio .studio-pending-media {
+  width: min(100%, 280px);
+  min-width: 0;
+}
 .content-studio .studio-pending-result {
   display: flex;
   align-items: center;

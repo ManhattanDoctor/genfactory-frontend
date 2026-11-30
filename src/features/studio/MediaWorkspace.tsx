@@ -1,3 +1,4 @@
+import { GenerationPendingCard } from '../../components/GenerationPendingCard';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import savedVideoGenerations from './savedVideoGenerations.json';
 import { ComposerTextarea } from '../../components/ComposerTextarea';
@@ -64,7 +65,7 @@ import { Modal } from '../../components/Modal';
 import { SelectControl } from '../../components/SelectControl';
 import { Masonry } from '../../components/Masonry';
 import { useNavigate } from 'react-router-dom';
-import { displayMessageText } from './conversations';
+import { conversationFrameRatio, displayMessageText } from './conversations';
 import { useConversationRoom } from '../realtime/RealtimeProvider';
 import { useConversationProgress } from './useConversationProgress';
 import { toolLabel } from './progress';
@@ -538,13 +539,14 @@ export function MediaWorkspace({
     ...Array.from(
       { length: Math.max(pendingCount, generating || conversation?.status === 'LOADING' ? 1 : 0) },
       (_, index) => (
-        <div
+        <GenerationPendingCard
           key={`pending:${pendingTasks[index]?.id || index}`}
-          className="image-result-pending"
-          role="status"
-          style={{ aspectRatio: (ratio || '1:1').replace(':', ' / ') }}
+          ratio={
+            (conversation && !pendingTasks[index] && conversationFrameRatio(conversation, kind)) ||
+            ratio ||
+            '1:1'
+          }
         >
-          <span className="img-spin" aria-hidden="true" />
           {conversation && !pendingTasks[index] ? (
             <ImageProgress conversation={conversation} kind={kind} startedAt={startedAt} />
           ) : (
@@ -553,7 +555,7 @@ export function MediaWorkspace({
               <GenerationElapsed startedAt={pendingTasks[index]?.createdDate} />
             </span>
           )}
-        </div>
+        </GenerationPendingCard>
       ),
     ),
     ...(showHistory && user && history.isPending

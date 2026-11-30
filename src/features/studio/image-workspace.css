@@ -508,40 +508,7 @@
   background: rgba(18, 19, 20, 0.88);
   color: #f4f4f5;
 }
-.image-workspace .image-result-pending {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
-  padding: 16px;
-  border-radius: 16px;
-  background: #161618;
-  color: #d4d4d8;
-  text-align: center;
-  font-size: 14px;
-  line-height: 1.35;
-}
-.image-workspace .image-result-pending > span:last-child {
-  max-width: 92%;
-}
-.image-workspace .img-spin {
-  width: 32px;
-  height: 32px;
-  border: 3px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #d1fe17;
-  border-radius: 50%;
-  animation: image-wait-spin 800ms linear infinite;
-}
-@keyframes image-wait-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
 @media (prefers-reduced-motion: reduce) {
-  .image-workspace .img-spin {
-    animation: none;
-  }
   .prompt-workspace .img-actions {
     transition: none;
   }

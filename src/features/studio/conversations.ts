@@ -1,3 +1,4 @@
+import { sizeRatio } from '../content-studio/controls';
 import { FileReferenceType } from '../../lib/types';
 import { stripStudioContext } from '../content-studio/studioAgent';
 import type {
@@ -23,6 +24,11 @@ export function connection(
     (t) => (typeof t === 'string' ? t : t.uid) === toolFor(kind),
   );
   return typeof item === 'string' ? { uid: item } : item;
+}
+export function conversationFrameRatio(conversation: IConversation, kind: MediaKind): string | undefined {
+  const options = connection(conversation, kind)?.settings?.options;
+  if (typeof options?.aspectRatio === 'string') return options.aspectRatio;
+  if (typeof options?.size === 'string') return sizeRatio(options.size);
 }
 export function toolSettings(
   kind: MediaKind,

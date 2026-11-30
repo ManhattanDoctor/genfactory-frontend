@@ -1623,6 +1623,41 @@ export function ContentStudio(): ReactElement {
       }}
     />
   );
+  const outgoingTurn = showOutgoing ? (
+    <article className="as-turn cw-turn" ref={scrollToOutgoing}>
+      <StudioUserBubble
+        text={localMessage.text}
+        status={
+          localMessage.status === 'accepted' ? undefined : (
+            <small
+              className={localMessage.status === 'sending' ? 'small muted' : undefined}
+              role="status"
+            >
+              <UploadButtonContent busy={uploading && !!uploadProgress} progress={uploadProgress}>
+                {localMessage.status === 'failed' ? 'Отправка не подтверждена' : 'Отправляется…'}
+              </UploadButtonContent>
+            </small>
+          )
+        }
+      >
+        {localMessage.attachments.length > 0 && (
+          <div className="as-thumbs">
+            {localMessage.attachments.map((item) =>
+              item.type.startsWith('image/') ? (
+                <span key={item.id} className="content-thumb">
+                  <img src={item.url} alt={item.name} />
+                </span>
+              ) : (
+                <span key={item.id} className="as-file">
+                  {item.name}
+                </span>
+              ),
+            )}
+          </div>
+        )}
+      </StudioUserBubble>
+    </article>
+  ) : null;
   return (
     <div ref={studio} className={`content-studio ${mobileGallery ? 'mobile-gallery-open' : ''}`}>
       <div id="creatives" className="panel">
@@ -1660,8 +1695,9 @@ export function ContentStudio(): ReactElement {
                     </div>
                   </div>
                 )}
-                {work.conversation && (
+                {work.conversation ? (
                   <ContentThread
+                    outgoingTurn={outgoingTurn}
                     thread={work.thread}
                     key={work.conversation.id}
                     conversation={work.conversation}
@@ -1706,46 +1742,8 @@ export function ContentStudio(): ReactElement {
                       textarea.current?.focus();
                     }}
                   />
-                )}
-                {showOutgoing && (
-                  <article className="as-turn cw-turn" ref={scrollToOutgoing}>
-                    <StudioUserBubble
-                      text={localMessage.text}
-                      status={
-                        localMessage.status === 'accepted' ? undefined : (
-                          <small
-                            className={localMessage.status === 'sending' ? 'small muted' : undefined}
-                            role="status"
-                          >
-                            <UploadButtonContent
-                              busy={uploading && !!uploadProgress}
-                              progress={uploadProgress}
-                            >
-                              {localMessage.status === 'failed'
-                                ? 'Отправка не подтверждена'
-                                : 'Отправляется…'}
-                            </UploadButtonContent>
-                          </small>
-                        )
-                      }
-                    >
-                      {localMessage.attachments.length > 0 && (
-                        <div className="as-thumbs">
-                          {localMessage.attachments.map((item) =>
-                            item.type.startsWith('image/') ? (
-                              <span key={item.id} className="content-thumb">
-                                <img src={item.url} alt={item.name} />
-                              </span>
-                            ) : (
-                              <span key={item.id} className="as-file">
-                                {item.name}
-                              </span>
-                            ),
-                          )}
-                        </div>
-                      )}
-                    </StudioUserBubble>
-                  </article>
+                ) : (
+                  outgoingTurn
                 )}
               </div>
             </div>

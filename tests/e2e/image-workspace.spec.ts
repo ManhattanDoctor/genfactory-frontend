@@ -54,6 +54,7 @@ async function setup(page: Page, guest = false) {
       url = new URL(request.url()),
       p = url.pathname;
     let body: unknown = {};
+    if (p === '/genfactory/api/template') return route.fulfill({ json: catalogPage([]) });
     if (p === '/api/init') body = { user: { id: 7 }, balances: { RUB: '10000' } };
     else if (p === '/api/aimodels')
       body =

@@ -35,6 +35,7 @@ async function setup(page: Page, delayed = false, fail = false) {
       path = url.pathname;
     if (request.method() !== 'GET' && path.includes('/conversation')) state.conversationWrites.push(path);
     let body: any = {};
+    if (path === '/genfactory/api/template') return route.fulfill({ json: pageOf([]) });
     if (path === '/api/init') body = { user: { id: 7 }, balances: { RUB: '100000' } };
     else if (path === '/api/aimodels') {
       const provider = catalogProvider(url);
@@ -231,9 +232,23 @@ test('video previews in the generation feed stay mounted while a request starts 
   page,
 }) => {
   const state = await setup(page, true, true);
+  state.files.push({
+    id: 21,
+    uid: 'saved-video',
+    userId: 7,
+    name: 'Видео.mp4',
+    type: 'VIDEO',
+    mime: 'video/mp4',
+    path: '/test-video.mp4',
+    createdDate: '2026-11-01T12:00:00Z',
+    origin: {
+      kind: 'GENERATION',
+      generation: { model: { provider: 'OPEN_ROUTER_VIDEO', model: 'x-ai/grok-imagine-video-1.5-lite' } },
+    },
+  });
   await page.goto('/video');
   await page.getByRole('tab', { name: 'Генерации', exact: true }).click();
-  const preview = page.locator('.design-feed [data-kind="gen"] video').first();
+  const preview = page.locator('.video-result video').first();
   await expect(preview).toBeVisible();
   const original = await preview.elementHandle();
   await page.locator('#vd-draft').fill('Проверка стабильности галереи');

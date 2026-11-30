@@ -10859,11 +10859,35 @@ for (const width of [390, 1440]) {
   });
 }
 
+test('first chat request precedes the waiting status when history arrives late', async ({ page }) => {
+  const state = await mockApi(page);
+  const text = 'Первый запрос';
+  state.conversations.push({ ...savedConversation(), status: 'LOADING' });
+  state.messages.set(101, [{ id: 1, role: 'USER', text, createdDate: file.createdDate }]);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/conversation/101/message?*', async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await page.goto('/chat?conversation=101');
+  try {
+    await expect(page.getByText('Загружаем сообщения…', { exact: true })).toBeAttached();
+    await expect(page.getByText('Готовим ответ…', { exact: true })).toHaveCount(0);
+  } finally {
+    release();
+  }
+  const turn = page.locator('.cw-turn').filter({ hasText: text });
+  await expect(turn).toContainText(/Первый запрос[\s\S]*Готовим ответ…/);
+});
+
 for (const [uid, label] of [
   ['IMAGE', 'Кадр готовится…'],
   ['VIDEO', 'Ролик готовится…'],
 ]) {
-  test(`chat uses message action styling while ${uid} is running`, async ({ page }) => {
+  test(`chat shows a pending media card while ${uid} is running`, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 740 });
     const state = await mockApi(page);
     state.conversations.push({ ...savedConversation(), status: 'LOADING' });
@@ -10877,31 +10901,15 @@ for (const [uid, label] of [
     ]);
     state.progress = { data: { tools: [{ uid, status: 'STARTED' }] } };
     await page.goto('/chat?conversation=101');
-    await expect(page.getByText(label, { exact: true })).toBeVisible();
-    const jobs = page.getByRole('button', { name: 'Открыть в работах' });
-    const toggle = page.getByRole('button', { name: 'Показать ещё' });
-    for (const property of [
-      'font-size',
-      'font-weight',
-      'color',
-      'min-height',
-      'padding',
-      'text-decoration-line',
-    ]) {
-      await expect(jobs).toHaveCSS(
-        property,
-        await toggle.evaluate((el, p) => getComputedStyle(el).getPropertyValue(p), property),
-      );
-    }
-    expect(await jobs.evaluate((el) => el.getBoundingClientRect().right <= innerWidth)).toBe(true);
-    await expect(jobs).toHaveCSS('color', 'rgb(244, 244, 240)');
-    await toggle.click();
-    const collapse = page.getByRole('button', { name: 'Свернуть', exact: true });
-    await collapse.hover();
-    await expect(collapse).toHaveCSS('color', 'rgb(244, 244, 240)');
-    await expect(collapse).toHaveCSS('text-decoration-line', 'underline');
-    await jobs.click();
-    await expect(page.getByRole('dialog')).toBeVisible();
+    const pending = page.locator('.studio-pending-media [role="status"]');
+    await expect(pending).toHaveText(label, { timeout: 15_000 });
+    await expect(pending.locator('.img-spin')).toBeVisible();
+    await expect(pending).toHaveCSS('aspect-ratio', uid === 'VIDEO' ? '16 / 9' : '1 / 1');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(pending).toBeInViewport();
+    await pending.screenshot({ path: test.info().outputPath('pending-' + uid + '.png') });
+    await page.setViewportSize({ width: 320, height: 740 });
+    await expect(page.getByText('Открыть в работах', { exact: true })).toHaveCount(0);
   });
 }
 

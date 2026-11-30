@@ -222,12 +222,6 @@ function JobPopup({ label, onOpen }: { label: string; onOpen: () => void }): Rea
   );
 }
 
-const openJobsEvent = 'genfactory:open-jobs';
-
-export function openActiveJobs(): void {
-  window.dispatchEvent(new Event(openJobsEvent));
-}
-
 type JobTrigger = (status: string, label: string, show: () => void) => ReactElement;
 
 export function ActiveJobs({ renderTrigger }: { renderTrigger?: JobTrigger } = {}): ReactElement | null {
@@ -323,11 +317,6 @@ function Jobs({
     return () => leave.forEach((release) => release());
   }, [taskRooms, join]);
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const show = () => setOpen(true);
-    window.addEventListener(openJobsEvent, show);
-    return () => window.removeEventListener(openJobsEvent, show);
-  }, []);
   const [notices, setNotices] = useState<IConversation[]>([]);
   const tracked = useRef(new Map<number, IConversation>());
   const query = useQuery({
