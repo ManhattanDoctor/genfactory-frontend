@@ -220,7 +220,7 @@
 }
 
 .credit-admin {
-  max-width: 780px;
+  max-width: none;
   margin-inline: 0;
 }
 .credit-admin .template-panel {
@@ -232,9 +232,47 @@
   align-items: center;
   gap: 12px;
 }
-.credit-lookup input {
+.credit-search {
+  position: relative;
   flex: 1;
   min-width: 0;
+}
+.credit-search input {
+  width: 100%;
+}
+.credit-search [role='listbox']:not([hidden]) {
+  display: grid;
+  position: absolute;
+  inset: 100% 0 auto;
+  z-index: 3;
+  overflow: auto;
+  max-height: min(320px, 40vh);
+  border: 1px solid var(--gf-border);
+  border-radius: 12px;
+  background: #17181b;
+}
+.credit-search [role='option'] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  padding: 8px 12px;
+  overflow-wrap: anywhere;
+  background: transparent;
+  border: 0;
+  color: inherit;
+}
+.credit-search [role='option'] img {
+  border-radius: 4px;
+  object-fit: cover;
+}
+.credit-search [role='option'] small {
+  margin-inline-start: auto;
+  white-space: nowrap;
+}
+.credit-search [role='option']:hover,
+.credit-search [aria-selected='true'] {
+  background: rgb(255 255 255 / 9%);
 }
 .credit-admin .template-panel > .button {
   justify-self: start;

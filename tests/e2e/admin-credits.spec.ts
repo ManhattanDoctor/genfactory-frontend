@@ -2,8 +2,9 @@ import { mockApi } from './apiRoutes';
 import { expect, test } from '@playwright/test';
 import { mockSession } from './session';
 
-for (const allowed of [false, true]) {
-  test(`credit administration enforces access and confirms the exact amount (allowed=${allowed})`, async ({
+for (const access of ['denied', 'exact', 'search']) {
+  const allowed = access !== 'denied';
+  test(`credit administration enforces access and confirms the exact amount (${access})`, async ({
     page,
   }) => {
     await mockSession(page, 'test');
@@ -21,9 +22,11 @@ for (const allowed of [false, true]) {
         data = allowed
           ? [
               { name: 'coin-balance', scopes: ['edit', 'read'] },
-              { name: 'user', scopes: ['read'] },
+              { name: 'user', scopes: access === 'search' ? ['read', 'search'] : ['read'] },
             ]
           : [];
+      if (decodeURIComponent(path) === '/api/userSearch/Мария')
+        data = [{ id: 14, login: 'credit-test@example.test', preferences: { name: 'Мария' } }];
       if (path === '/api/management/user/14') data = { id: 14, login: 'credit-test@example.test' };
       if (path === '/api/coin/14/accounts') data = { RUB: credits.length ? '125025' : '0' };
       if (path === '/api/coin/balance') {
@@ -42,8 +45,23 @@ for (const allowed of [false, true]) {
       return;
     }
     await expect(page.getByRole('link', { name: 'Выдача кредитов' })).toBeVisible();
-    await page.getByLabel('Логин или ID пользователя').fill('14');
-    await page.getByRole('button', { name: 'Найти' }).click();
+    const layout = await page.locator('.credit-admin').evaluate((el) => ({
+      page: el.clientWidth,
+      available: el.parentElement!.clientWidth,
+    }));
+    expect(layout.page).toBe(layout.available);
+    if (access === 'search') {
+      await page.setViewportSize({ width: 390, height: 844 });
+      const input = page.getByRole('combobox', { name: 'Получатель кредитов' });
+      await input.fill('Мария');
+      await expect(page.getByRole('option', { name: /Мария.*ID 14/ })).toBeVisible();
+      await expect(page.getByRole('option', { selected: true })).toContainText('Мария');
+      await input.press('Enter');
+      await expect(input).toHaveValue('14');
+    } else {
+      await page.getByLabel('Логин или ID пользователя').fill('14');
+      await page.getByRole('button', { name: 'Найти' }).click();
+    }
     await expect(page.getByRole('heading', { name: 'credit-test@example.test' })).toBeVisible();
     const amount = page.getByLabel('Сумма начисления, GF');
     const grant = page.getByRole('button', { name: 'Начислить кредиты' });
