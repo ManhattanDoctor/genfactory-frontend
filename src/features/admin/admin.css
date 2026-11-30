@@ -283,3 +283,7 @@
     margin-right: auto;
   }
 }
+
+.template-upload-preview {
+  width: min(100%, 10rem);
+}

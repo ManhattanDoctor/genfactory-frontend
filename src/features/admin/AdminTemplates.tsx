@@ -1,3 +1,4 @@
+import { TemplateMediaFiles, type TemplateFile } from './TemplateMediaFiles';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { TemplateChip } from '../../components/TemplateChip';
 import { useNavigate } from 'react-router-dom';
@@ -59,7 +60,10 @@ const fieldErrors = {
   ],
   INVALID_TEMPLATE_POSITION: ['position', 'Введите целое число от 0 до 2147483647 или оставьте поле пустым.'],
   INVALID_TEMPLATE_DURATION: ['duration', 'Введите целое число секунд больше нуля.'],
-  INVALID_TEMPLATE_MEDIA: ['media', 'Добавьте основной файл в папку S3 и нажмите «Подключить файлы из S3».'],
+  INVALID_TEMPLATE_MEDIA_ROLE: ['media', 'Проверьте назначение каждого файла.'],
+  INVALID_TEMPLATE_UPLOAD: ['media', 'Загрузите файл повторно.'],
+  TEMPLATE_MAIN_MEDIA_REQUIRED: ['media', 'Выберите основной пример результата.'],
+  INVALID_TEMPLATE_MEDIA: ['media', 'Загрузите основной пример результата.'],
   INVALID_TEMPLATE_FOLDER_MEDIA: [
     'media',
     'В папке должен быть один основной файл указанного типа. Проверьте его имя.',
@@ -71,7 +75,7 @@ const fieldErrors = {
 
 function templateFieldError(error: unknown) {
   const code = (error as Error | null)?.message?.match(
-    /\b(?:INVALID_TEMPLATE_|TEMPLATE_STORAGE_)[A-Z_]+/,
+    /\b(?:INVALID_TEMPLATE_|TEMPLATE_STORAGE_|TEMPLATE_MAIN_)[A-Z_]+/,
   )?.[0];
   return code && Object.hasOwn(fieldErrors, code) ? fieldErrors[code as keyof typeof fieldErrors] : undefined;
 }
@@ -433,6 +437,7 @@ function Editor({
   duplicate: (title: string, kind: 'image' | 'video', content: TemplateCreateContent) => void;
   close: () => void;
 }) {
+  const [files, setFiles] = useState<TemplateFile[]>([]);
   const [title, setTitle] = useState(item.title);
   const [status, setStatus] = useState(item.status);
   const [prompt, setPrompt] = useState(item.content.prompt);
@@ -479,6 +484,7 @@ function Editor({
   const languageNames = new Intl.DisplayNames(['ru'], { type: 'language' });
   const [values, setValues] = useState<Record<string, string>>({});
   const dirty =
+    files.length > 0 ||
     status !== item.status ||
     title !== item.title ||
     prompt !== item.content.prompt ||
@@ -514,6 +520,7 @@ function Editor({
           title,
           position: position === '' ? null : Number(position),
           ...draftContent(),
+          ...(files.length ? { uploads: { ids: files.map((row) => row.upload!.id) } } : {}),
           ...(action === 'attach' ? { refreshMedia: true } : {}),
         };
         return client.templateEdit(item, form);
@@ -570,7 +577,10 @@ function Editor({
       )
     );
   }
-  const src = item.content.media.viewSrc || item.content.media.previewSrc || item.content.media.src;
+  const mainMedia = files.find((row) => row.role === 'main')?.upload?.media;
+  const cover = files.find((row) => row.role === 'cover')?.upload?.media;
+  const media = { ...(mainMedia || item.content.media), ...cover };
+  const src = item.kind === 'video' ? media.src : media.previewSrc || media.viewSrc || media.src;
   const leave = () => !dirty || window.confirm('Закрыть редактор без сохранения изменений?');
   return (
     <fieldset
@@ -708,17 +718,27 @@ function Editor({
             </div>
           </section>
           <section className="template-panel template-editor-files" inert={item.status === 'DELETED'}>
-            {item.content.mediaPrefix && <FolderPath label="Папка в S3" path={item.content.mediaPrefix} />}
-            <p className="template-help">
-              {item.kind === 'video'
-                ? 'Загрузите в эту папку видео с именем video.mp4.'
-                : item.kind === 'presentation'
-                  ? 'Загрузите в эту папку файл с именем image.svg.'
-                  : 'Загрузите в эту папку одно изображение с именем image.jpg, image.png или image.webp.'}
-            </p>
-            <button className="button" onClick={() => mutation.mutate('attach')}>
-              {dirty ? 'Сохранить правки и подключить файлы из S3' : 'Подключить файлы из S3'}
-            </button>
+            {item.kind !== 'presentation' && (
+              <TemplateMediaFiles item={item} client={client} rows={files} setRows={setFiles} />
+            )}
+            <details>
+              <summary>Подключить файлы из существующей папки S3</summary>
+              {item.content.mediaPrefix && <FolderPath label="Папка в S3" path={item.content.mediaPrefix} />}
+              <p className="template-help">
+                {item.kind === 'video'
+                  ? 'Загрузите в эту папку видео с именем video.mp4.'
+                  : item.kind === 'presentation'
+                    ? 'Загрузите в эту папку файл с именем image.svg.'
+                    : 'Загрузите в эту папку одно изображение с именем image.jpg, image.png или image.webp.'}
+              </p>
+              <button
+                className="button"
+                disabled={files.length > 0}
+                onClick={() => mutation.mutate('attach')}
+              >
+                {dirty ? 'Сохранить правки и подключить файлы из S3' : 'Подключить файлы из S3'}
+              </button>
+            </details>
             {fieldError('media')}
           </section>
           <section className="template-panel" inert={item.status === 'DELETED'}>
@@ -904,7 +924,7 @@ function Editor({
             {src && (
               <CardPreview isVideo={item.kind === 'video'}>
                 {item.kind === 'video' ? (
-                  <video src={src} poster={item.content.media.poster} controls />
+                  <video src={src} poster={media.poster} controls />
                 ) : (
                   <img src={src} alt={title} />
                 )}
@@ -936,7 +956,15 @@ function Editor({
                 Дублировать
               </button>
             )}
-            <button className="button primary" disabled={!dirty} onClick={() => mutation.mutate('save')}>
+            <button
+              className="button primary"
+              disabled={
+                !dirty ||
+                files.some((row) => !row.upload) ||
+                (files.length > 0 && !item.content.media.src && !files.some((row) => row.role === 'main'))
+              }
+              onClick={() => mutation.mutate('save')}
+            >
               Сохранить
             </button>
           </footer>
