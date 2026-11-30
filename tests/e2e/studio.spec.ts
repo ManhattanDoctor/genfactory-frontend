@@ -17,6 +17,8 @@ const templates: {
   src: string;
   previewSrc?: string;
   poster?: string;
+  genre?: string;
+  ratio?: string;
 }[] = JSON.parse(
   readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
 );
@@ -190,7 +192,28 @@ async function mockApi(page: Page, signedIn = true) {
     let status = 200;
     const messageMatch = path.match(/^\/api\/conversation\/(\d+)\/message$/);
     const conversationMatch = path.match(/^\/api\/conversation\/(\d+)$/);
-    if (path === '/api/init')
+    if (path === '/genfactory/api/session' && method === 'GET')
+      body = { user: { id: 7 }, balances: { RUB: '1250.50' }, resources: { gnosis: [], genfactory: [] } };
+    else if (path === '/genfactory/api/template' && method === 'GET') {
+      const section = url.searchParams.get('section');
+      const items = templates
+        .map((item, i) => ({
+          ...item,
+          id: String(i + 1),
+          tags: item.genre ? [item.genre] : [],
+          previewRatio: item.ratio?.replace(':', ' / '),
+        }))
+        .filter((item) => item.kind !== 'presentation' && (section === 'studio' || item.kind === section));
+      const pageIndex = Number(url.searchParams.get('pageIndex') || 0);
+      const pageSize = Number(url.searchParams.get('pageSize') || 100);
+      body = {
+        items: items.slice(pageIndex * pageSize, (pageIndex + 1) * pageSize),
+        total: items.length,
+        pages: Math.ceil(items.length / pageSize),
+        pageIndex,
+        pageSize,
+      };
+    } else if (path === '/api/init')
       body = {
         user: { id: 7, preferences: { name: 'Anna', email: 'anna@example.test' } },
         balances: { RUB: '1250.50' },
