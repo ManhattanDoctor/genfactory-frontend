@@ -11,6 +11,9 @@
   flex: 1;
   position: relative;
 }
+.gf-section-main > .access-error {
+  min-height: calc(100dvh - var(--header));
+}
 .gf-is-sidebar-collapsed .gf-section-main {
   --sidebar: var(--gf-sidebar-collapsed);
 }
@@ -2137,15 +2140,6 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog) {
   .gf-section-main .account-page :is(.profile-card, .balance-card) > .button {
     width: 100%;
     justify-content: center;
-  }
-  .gf-section-main .account-page .transaction-main {
-    display: grid;
-    grid-template-columns: auto minmax(0, 1fr);
-  }
-  .gf-section-main .account-page .transaction-amount {
-    grid-column: 1 / -1;
-    text-align: left;
-    align-items: flex-start;
   }
   #main.gf-section-main #creative-workspace #cw-mode button {
     flex: none;

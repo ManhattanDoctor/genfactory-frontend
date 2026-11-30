@@ -1,12 +1,20 @@
+import { templateIdFromPath } from '../../app/templateRoute';
 import { PermissionService } from '../../lib/PermissionService';
 import type { IOpenIdTokenRefreshable } from '@ts-core/openid-common';
 import { sessionService, TOKEN_KEY } from '../../lib/SessionService';
 import type { ReactElement } from 'react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, getSession, setSession, SESSION_KEY } from '../../lib/api';
+import type { IOpenIdResource } from '@ts-core/openid-common';
+import { request, api, getSession, setSession, SESSION_KEY } from '../../lib/api';
 import type { IInitResponse } from '../../lib/types';
 interface IAuth {
+  canEditTemplates: boolean;
+  canGrantCredits: boolean;
+  creditAccessLoading: boolean;
+  creditAccessError: Error | null;
+  templateAccessLoading: boolean;
+  templateAccessError: Error | null;
   session: string | null;
   hasPermission: (name: string, scope: string) => boolean;
   user?: IInitResponse['user'];
@@ -25,7 +33,22 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   const [session, changeSession] = useState(getSession);
   const client = useQueryClient();
   const permissions = PermissionService.get(client);
-  useQuery(permissions.options(session));
+  const gnosisAccess = useQuery(permissions.options(session));
+  const templateAccess = useQuery({
+    queryKey: ['genfactory-session', session],
+    enabled: !!session,
+    queryFn: ({ signal }) =>
+      request<{ resources: { genfactory: IOpenIdResource[] } }>(
+        '/session',
+        { signal },
+        session,
+        'json',
+        '/genfactory/api',
+      ),
+    select: (data) =>
+      data.resources.genfactory.some((item) => item.name === 'template' && item.scopes.includes('edit')),
+    retry: false,
+  });
   const currentSession = useRef(session);
   currentSession.current = session;
   const signInStarted = useRef(false);
@@ -83,7 +106,12 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       const redirectUri = `${location.origin}/auth/callback`;
       sessionStorage.setItem(
         'genfactory.oauth',
-        JSON.stringify({ state, createdAt: Date.now(), redirectUri }),
+        JSON.stringify({
+          state,
+          createdAt: Date.now(),
+          redirectUri,
+          templateId: templateIdFromPath(location.pathname),
+        }),
       );
       const url = new URL(
         `${keycloak.url.replace(/\/$/, '')}/realms/${encodeURIComponent(keycloak.realm)}/protocol/openid-connect/auth`,
@@ -134,6 +162,15 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     <Context.Provider
       value={{
         session,
+        canGrantCredits:
+          permissions.has(session, 'coin-balance', 'edit') &&
+          permissions.has(session, 'coin-balance', 'read') &&
+          permissions.has(session, 'user', 'read'),
+        creditAccessLoading: !!session && gnosisAccess.isPending,
+        creditAccessError: gnosisAccess.error,
+        canEditTemplates: templateAccess.data === true,
+        templateAccessLoading: !!session && templateAccess.isPending,
+        templateAccessError: templateAccess.error,
         hasPermission: (name, scope) => permissions.has(session, name, scope),
         user: query.data?.user,
         balances: query.data?.balances || {},

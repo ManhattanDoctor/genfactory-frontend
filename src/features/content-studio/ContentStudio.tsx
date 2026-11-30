@@ -8,14 +8,15 @@ import { StudioQueuePanel } from './StudioQueuePanel';
 import { AppliedTemplate } from '../../components/AppliedTemplate';
 import { MediaModelPicker } from '../catalog/MediaModelPicker';
 import { fitTemplateDuration, resolveTemplateDuration } from './templateDuration';
-import {
-  galleryTemplateFavoriteId,
-  isGalleryTemplate,
-  loadTemplate,
-  mediaTemplates as archiveTemplates,
-} from './templateCatalog';
+import { savedTemplateId, loadTemplate } from './templateCatalog';
 import { useTemplateSelection } from './useTemplateSelection';
-import { resolvePublicReference, restoredPublicReference } from './templatePublicReference';
+import {
+  loadReference,
+  referenceTemplateId,
+  resolvePublicReference,
+  restoredPublicReference,
+  usePublicReference,
+} from './templatePublicReference';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
 import { StudioMenu } from './StudioMenu';
@@ -51,10 +52,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEventCallback } from '../../lib/useEventCallback';
 import { useLocation } from 'react-router-dom';
 import { api, getSession, type IUploadProgress } from '../../lib/api';
-import type { IGnosisFile, IFileGeneration } from '../../lib/types';
+import { FileReferenceType, type IGnosisFile, type IFileGeneration } from '../../lib/types';
 import { studioMessagesQuery, useContentConversation } from './useContentConversation';
 import { ContentThread } from './ContentThread';
-import { choices, sizeRatio, suggestedRatios } from './controls';
+import { modelRatios, sizeRatio } from './controls';
 import { referenceLimit, supportsReferences, isSchemaValue } from '../catalog/schema';
 import { templateFrame, type ITemplate, type ITemplateCard, type ITemplateVideoReference } from './materials';
 import {
@@ -73,9 +74,8 @@ import { useDraft } from '../workspace/drafts';
 import { usePreferences } from '../workspace/preferences';
 import { defaultAssistant } from '../catalog/defaultAssistant';
 import { findTemplateModel, modelKey, modelTitle } from '../catalog/presentation';
-import { studioTemplates } from './designTemplates';
-const templates = [...studioTemplates, ...archiveTemplates];
-const designTemplateIds = new Set(studioTemplates.map((item) => item.id));
+import { usePublishedTemplates } from './publishedTemplates';
+const emptyTemplates: ITemplateCard[] = [];
 import './prototype.css';
 import './content-studio.css';
 
@@ -93,6 +93,8 @@ interface ISubmittedDraft {
 }
 
 export function ContentStudio(): ReactElement {
+  const published = usePublishedTemplates('studio');
+  const templates = published.data ?? emptyTemplates;
   const { user, session, signIn } = useAuth();
   const work = useContentConversation();
   const queryClient = useQueryClient();
@@ -149,10 +151,7 @@ export function ContentStudio(): ReactElement {
     }
   });
   const storedFavorites = user ? prefs.value.favoriteTemplates : guestFavorites;
-  const favorites = useMemo(
-    () => [...new Set(storedFavorites.map(galleryTemplateFavoriteId))],
-    [storedFavorites],
-  );
+  const favorites = useMemo(() => [...new Set(storedFavorites.map(savedTemplateId))], [storedFavorites]);
   const toggleFavorite = useEventCallback((id: string) => {
     const next = favorites.includes(id) ? favorites.filter((value) => value !== id) : [...favorites, id];
     if (user) prefs.update((current) => ({ ...current, favoriteTemplates: next }));
@@ -173,7 +172,7 @@ export function ContentStudio(): ReactElement {
     const saved = localStorage.getItem('genfactory.content-gallery-width');
     return ['s', 'm', 'l'].includes(saved || '') ? saved! : 'm';
   });
-  const [genre, setGenre] = useState('');
+  const [tag, setTag] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
   const [draft, setDraft] = useState((location.state as { prompt?: string } | null)?.prompt || '');
   const [writer, setWriter] = useState<boolean>(SCRIPT_WRITER_ENABLED);
@@ -196,10 +195,11 @@ export function ContentStudio(): ReactElement {
   const [picked, setPicked] = useState<ITemplateCard[]>([]);
   const [attachments, setAttachments] = useState<IAttachment[]>([]);
   const [templateVideoReference, setTemplateVideoReference] = useState<ITemplateVideoReference>();
-  const publicReference =
-    mode === 'video' && templateVideoReference?.source === 'public'
-      ? resolvePublicReference(templateVideoReference)
-      : undefined;
+  const {
+    file: publicReference,
+    pending: loadingReference,
+    error: referenceError,
+  } = usePublicReference(mode === 'video' ? templateVideoReference : undefined);
   const [restoringReferences, setRestoringReferences] = useState<{
     scope: string;
     values: Array<IReferenceDraft>;
@@ -212,7 +212,7 @@ export function ContentStudio(): ReactElement {
   const [composerTemplate, setComposerTemplate] = useState<ComposerTemplate>();
   const currentTemplate = useMemo(
     () => (templates as ITemplateCard[]).find((item) => item.id === templateId && item.kind === mode),
-    [mode, templateId],
+    [templates, mode, templateId],
   );
   const templateRecipe = useMemo(
     () => new PromptTemplate(composerTemplate?.slots.map((slot) => slot.expression).join(' ') || ''),
@@ -240,7 +240,7 @@ export function ContentStudio(): ReactElement {
     textarea.current?.focus();
   }
   const applyTemplateText = (item: ITemplate, target: typeof model): void => {
-    const prepared = prepareComposerTemplate(item.prompt, (item.references?.min ?? 0) > 0);
+    const prepared = prepareComposerTemplate(item.prompt, (item.references?.min ?? 0) > 0, item.fields);
     const prompt = prepared.text;
     if (busy) return;
     if (item.referenceVideoSrc && attachments.some((attachment) => attachment.slot)) {
@@ -256,21 +256,20 @@ export function ContentStudio(): ReactElement {
       chosenDuration = resolveTemplateDuration(item, duration, target);
       const timingError = item.kind === 'video' ? templateTimingError(prompt, chosenDuration) : undefined;
       if (timingError) throw new Error(timingError);
-      if (item.id.startsWith(mode + '-feed-')) {
-        if (
-          choices(target?.schema.properties?.options?.properties?.aspectRatio, suggestedRatios).includes(
-            item.ratio,
-          )
-        )
-          setRatio(item.ratio);
-      }
+      setRatio(item.ratio && modelRatios(target).includes(item.ratio) ? item.ratio : '');
       setAttachments((current) =>
         current.filter(
           (attachment) => !previousId || (attachment.saved?.id ?? attachment.restoreId) !== previousId,
         ),
       );
       setTemplateVideoReference(
-        item.referenceVideoSrc ? { templateId: item.id, source: 'public' } : undefined,
+        item.referenceVideoSrc
+          ? {
+              source: 'public',
+              reference: { type: FileReferenceType.URL, url: item.referenceVideoSrc, mime: 'video/mp4' },
+              size: item.referenceVideoSize,
+            }
+          : undefined,
       );
     } catch (error) {
       work.setError(error instanceof Error ? error.message : 'Не удалось прикрепить видео шаблона.');
@@ -357,20 +356,23 @@ export function ContentStudio(): ReactElement {
     [],
   );
   const current = useMemo(
-    () => [
-      ...studioTemplates.filter(
+    () =>
+      templates.filter(
         (item) =>
           item.kind === mode &&
-          isGalleryTemplate(item.id) &&
           (frameSlot ||
-            (item.model && findTemplateModel(catalog.data || [], item.model.model, item.modelTitle || ''))),
+            !item.model ||
+            findTemplateModel(catalog.data || [], item.model.model, item.modelTitle || '')),
       ),
-      ...archiveTemplates.filter((item) => item.kind === mode),
-    ],
-    [mode, frameSlot, catalog.data],
+    [templates, mode, frameSlot, catalog.data],
   );
-  const genres = useMemo(
-    () => [...new Set(current.flatMap((t: ITemplateCard) => t.tags || [t.genre]).filter(Boolean))],
+  const tags = useMemo(
+    () =>
+      Array.from(
+        new Map(
+          current.flatMap((t) => (t.tags ?? []).map((tag) => [tag.toLowerCase(), tag] as const)),
+        ).values(),
+      ),
     [current],
   );
   const visible = useMemo(() => {
@@ -378,16 +380,11 @@ export function ContentStudio(): ReactElement {
     return current
       .filter(
         (t) =>
-          (!genre || ((t as ITemplateCard).tags || [t.genre]).includes(genre)) &&
+          (!tag || t.tags?.some((value) => value.toLowerCase() === tag.toLowerCase())) &&
           (!favoritesOnly || favoriteIds.has(t.id)),
       )
-      .sort(
-        (a, b) =>
-          Number(designTemplateIds.has(a.id)) - Number(designTemplateIds.has(b.id)) ||
-          (b.addedAt || '').localeCompare(a.addedAt || '') ||
-          Number(favoriteIds.has(b.id)) - Number(favoriteIds.has(a.id)),
-      );
-  }, [current, genre, favoritesOnly, favorites]);
+      .sort((a, b) => Number(favoriteIds.has(b.id)) - Number(favoriteIds.has(a.id)));
+  }, [current, tag, favoritesOnly, favorites]);
   const controls = useStudioModels({
     catalog,
     mode,
@@ -607,7 +604,7 @@ export function ContentStudio(): ReactElement {
   const createdConversation = useRef<number | undefined>(undefined);
   const restored = useRef<number | undefined>(undefined);
   useEffect(() => {
-    if (readyScope === draftScope || (work.id && !work.conversation)) return;
+    if (published.isPending || readyScope === draftScope || (work.id && !work.conversation)) return;
     const available = studioDraft.available?.value;
     const stored =
       work.id || (pageReload.current && available?.entryKey === location.key) ? available : undefined;
@@ -663,21 +660,19 @@ export function ContentStudio(): ReactElement {
       setTemplateId(
         removedPresentation
           ? ''
-          : (saved.templateId ??
-              (templates as ITemplateCard[]).find(
+          : saved.templateId
+            ? savedTemplateId(saved.templateId)
+            : ((templates as ITemplateCard[]).find(
                 (item) => item.kind === saved.mode && item.title === saved.appliedTemplate,
-              )?.id ??
-              ''),
+              )?.id ?? ''),
       );
       setComposerTemplate(removedPresentation ? undefined : saved.composerTemplate);
       setTemplateStartsFresh(!removedPresentation && saved.templateStartsFresh === true);
       setTemplateVideoReference(saved.templateVideoReference);
-      if (Array.isArray(saved.templateIds))
-        setPicked(
-          (templates as ITemplateCard[]).filter(
-            (item) => saved.templateIds.includes(item.id) && modes.some(([kind]) => kind === item.kind),
-          ),
-        );
+      if (Array.isArray(saved.templateIds)) {
+        const ids = new Set(saved.templateIds.map(savedTemplateId));
+        setPicked(templates.filter((item) => ids.has(item.id) && modes.some(([kind]) => kind === item.kind)));
+      }
       setRestoredGeneration(removedPresentation ? undefined : saved.restoredGeneration);
       if (typeof saved.draft === 'string') setDraft(saved.draft);
       if (Array.isArray(saved.references) && saved.references.length) {
@@ -688,7 +683,7 @@ export function ContentStudio(): ReactElement {
     if (!work.id) studioDraft.clear();
     createdConversation.current = undefined;
     setReadyScope(draftScope);
-  }, [draftScope, readyScope, work.conversation, studioDraft.available]);
+  }, [draftScope, readyScope, work.conversation, studioDraft.available, published.isPending]);
   useEffect(() => {
     if (!restoringReferences || restoringReferences.scope !== draftScope || !user || !session) return;
     let cancelled = false;
@@ -797,7 +792,7 @@ export function ContentStudio(): ReactElement {
   }, [work.conversation, catalog.data, retained, mode, readyScope, draftScope]);
   const agent = defaultAssistant(work.agents);
   const attachmentBusy = awaitingAcceptance === work.scope || uploading || preparingFrame || restoringResult;
-  const busy = attachmentBusy || restoringReferences?.scope === draftScope;
+  const busy = loadingReference || attachmentBusy || restoringReferences?.scope === draftScope;
   useEffect(() => {
     if (!busy && focusRestoredDraft.current) {
       focusRestoredDraft.current = false;
@@ -901,7 +896,9 @@ export function ContentStudio(): ReactElement {
       if (selected.status === 'DISABLED') throw new Error('Модель отключена администратором.');
       if (!listed)
         queryClient.setQueryData(['retained-model', user.id, reference.provider, reference.model], selected);
-      const publicInput = restoredPublicReference(generation.references);
+      const savedInput = restoredPublicReference(generation.references);
+      const previousId = referenceTemplateId(savedInput);
+      const publicInput = previousId ? await loadReference(previousId) : savedInput;
       const publicFile = resolvePublicReference(publicInput);
       const sources = await Promise.all((file.origin?.sourceFileIds || []).map((id) => api.file(id, sid)));
       if (sources.some((source) => source.userId !== user.id || !['IMAGE', 'VIDEO'].includes(source.type)))
@@ -1036,7 +1033,7 @@ export function ContentStudio(): ReactElement {
       work.setError('Модель отключена администратором. Выберите другую модель.');
       return;
     }
-    if (busy || submitting.current?.scope === work.scope) return;
+    if (referenceError || busy || submitting.current?.scope === work.scope) return;
     if (currentTemplate && needsTemplateImages) {
       studio.current?.querySelector<HTMLButtonElement>('.feed-photo-tile > button')?.focus();
       return;
@@ -1377,14 +1374,15 @@ export function ContentStudio(): ReactElement {
       <div className="cw-gallery-body">
         {panel === 'templates' ? (
           <>
+            {published.isError && <p role="alert">{published.error.message}</p>}
             <StudioTemplateGallery
-              genre={genre}
-              setGenre={setGenre}
+              tag={tag}
+              setTag={setTag}
               favoritesOnly={favoritesOnly}
               setFavoritesOnly={setFavoritesOnly}
               favorites={favorites}
               toggleFavorite={toggleFavorite}
-              genres={genres}
+              tags={tags}
               visible={visible}
               busy={busy}
               pick={pick}
@@ -1782,7 +1780,7 @@ export function ContentStudio(): ReactElement {
                         }
                         setMode(key);
                         setSelectedModel('Auto');
-                        setGenre('');
+                        setTag('');
                         setFrameMenu(undefined);
                       }}
                     >
@@ -1800,6 +1798,7 @@ export function ContentStudio(): ReactElement {
                         composerTemplate
                           ? {
                               recipe: templateRecipe,
+                              fields: composerTemplate.fields,
                               values: composerTemplate.values,
                               onChange: (key, value) => {
                                 const next = updateComposerField(
@@ -1932,9 +1931,10 @@ export function ContentStudio(): ReactElement {
                   </button>
                 </div>
                 {work.queue && <StudioQueuePanel queue={work.queue} />}
-                {work.error && !(work.isExecutionError && work.conversation?.status === 'ERROR') && (
+                {(referenceError ||
+                  (work.error && !(work.isExecutionError && work.conversation?.status === 'ERROR'))) && (
                   <p className="content-feedback error" role="alert">
-                    {work.error}
+                    {referenceError || work.error}
                   </p>
                 )}
                 {preparingFrame && (

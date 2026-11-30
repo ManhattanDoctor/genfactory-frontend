@@ -1,15 +1,19 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
-import cards from '../src/features/content-studio/templates.json';
-import { loadTemplate, mediaTemplates } from '../src/features/content-studio/templateCatalog';
+import cards from './fixtures/legacy-templates/templates.json';
+import { loadTemplate } from '../src/features/content-studio/templateCatalog';
 import { PromptTemplate } from '../src/features/content-studio/PromptTemplate';
 import {
   prepareComposerTemplate,
   updateComposerField,
 } from '../src/features/content-studio/templateComposer';
-const templates = await Promise.all(mediaTemplates.map(loadTemplate));
-import fields from '../src/features/content-studio/templateFields.json';
+import imagePrompts from './fixtures/legacy-templates/template-prompts/image.json';
+import videoPrompts from './fixtures/legacy-templates/template-prompts/video.json';
+const prompts: Record<string, string> = { ...imagePrompts, ...videoPrompts };
+const mediaTemplates = cards.filter((item) => item.kind === 'image' || item.kind === 'video');
+const templates = mediaTemplates.map((item) => ({ ...item, prompt: prompts[item.id] }));
+import fields from './fixtures/legacy-templates/templateFields.json';
 import {
+  templateVariableLabel,
   templateVariables,
   templateReference,
   fillTemplate,
@@ -20,7 +24,7 @@ import {
 describe('Complete designer template catalog', () => {
   it.each(templates)('$id has usable media, known fields and a fillable recipe', (item) => {
     expect(item.prompt.trim()).not.toBe('');
-    expect(existsSync(new URL('../public' + item.src, import.meta.url))).toBe(true);
+    expect(item.src).toMatch(/^\/media\//);
     const recipe = new PromptTemplate(item.prompt);
     const composer = prepareComposerTemplate(item.prompt, templateReference(item) === 'required');
     const values = Object.fromEntries(
@@ -147,11 +151,24 @@ it('declares explicit video inputs only for templates that need a source video',
   for (const item of inputs) {
     expect(item.prompt).toMatch(/@video1/i);
     expect(item.referenceVideoSrc).not.toBe(item.previewSrc);
-    expect(existsSync(new URL('../public' + item.referenceVideoSrc, import.meta.url))).toBe(true);
+    expect(item.referenceVideoSrc).toMatch(/\.mp4$/);
   }
 });
 
 it('keeps prompt bodies out of card metadata and rejects unknown references', async () => {
   expect(cards.every((card) => !('prompt' in card))).toBe(true);
   await expect(loadTemplate({ ...cards[0], id: 'missing' })).rejects.toThrow('текст шаблона');
+});
+
+it('shows the variable name unless the template supplies a label', () => {
+  const source = '{BRAND} {CITY}';
+  const plain = prepareComposerTemplate(source, false);
+  expect(plain.text).toBe('‹BRAND› ‹CITY›');
+  const fields = { BRAND: { labels: { ru: 'Название бренда', en: 'Brand', 'en-US': 'Brand name' } } };
+  const labeled = prepareComposerTemplate(source, false, fields);
+  expect(templateVariableLabel('BRAND', fields, 'en-US')).toBe('Brand name');
+  expect(templateVariableLabel('BRAND', fields, 'en-GB')).toBe('Brand');
+  expect(templateVariableLabel('BRAND', fields, 'de')).toBe('BRAND');
+  expect(labeled.text).toBe('‹Название бренда› ‹CITY›');
+  expect(updateComposerField(labeled, 'CITY', 'Москва').text).toBe('‹Название бренда› Москва');
 });

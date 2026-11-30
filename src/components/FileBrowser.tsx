@@ -1,3 +1,5 @@
+import { LoadingIndicator } from './LoadingIndicator';
+import { TypeFilter } from './TypeFilter';
 import { LibrarySearch } from './LibrarySearch';
 import { Masonry } from './Masonry';
 import { HistoryCardBody } from './HistoryCardBody';
@@ -474,11 +476,7 @@ export function FileBrowser({
           ))}
         {(query || !!selectedTags.length) && <span> / Результаты поиска во всех папках</span>}
       </nav>
-      {onDestination && files.isPending && user && (
-        <p className="muted small" role="status">
-          Загружаем содержимое папки…
-        </p>
-      )}
+      {onDestination && files.isPending && user && <LoadingIndicator label="Загружаем содержимое папки" />}
       {movedFile &&
         trail === initialTrail &&
         !query &&
@@ -576,30 +574,20 @@ export function FileBrowser({
             />
           </div>
           <div className="file-filters">
-            <div className="chips" aria-label="Тип файлов">
-              {(
-                [
-                  ['', 'Все', LayoutGrid],
-                  ['IMAGE', 'Изображения', ImageIcon],
-                  ['VIDEO', 'Видео', Video],
-                  ['DOCUMENT', 'Документы', FileText],
-                ] as const
-              ).map(([value, label, Icon]) => (
-                <button
-                  type="button"
-                  key={value}
-                  className={`chip ${type === value ? 'active' : ''}`}
-                  aria-pressed={type === value}
-                  aria-label={label}
-                  onClick={() => {
-                    setType(value);
-                    setPage(0);
-                  }}
-                >
-                  <Icon size={18} aria-hidden="true" />
-                </button>
-              ))}
-            </div>
+            <TypeFilter
+              label="Тип файлов"
+              value={type}
+              options={[
+                ['', 'Все', LayoutGrid],
+                ['IMAGE', 'Изображения', ImageIcon],
+                ['VIDEO', 'Видео', Video],
+                ['DOCUMENT', 'Документы', FileText],
+              ]}
+              onChange={(value) => {
+                setType(value);
+                setPage(0);
+              }}
+            />
             {FILE_TAG_FILTER_ENABLED && (
               <FileTagFilter
                 tags={selectedTags}

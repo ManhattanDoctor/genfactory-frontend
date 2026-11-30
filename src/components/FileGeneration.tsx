@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingIndicator';
 import { api } from '../lib/api';
 import type { ReactElement } from 'react';
 import { Copy, FileImage, ArrowUpRight } from 'lucide-react';
@@ -61,7 +62,7 @@ function SourceFile({
   return (
     <li>
       {source.isPending ? (
-        'Загрузка исходника…'
+        <LoadingIndicator label="Загружаем исходник" />
       ) : file ? (
         <button type="button" onClick={() => onOpen(file)}>
           <FileImage size={16} aria-hidden="true" />

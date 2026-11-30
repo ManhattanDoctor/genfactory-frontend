@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingIndicator';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../lib/api';
@@ -50,7 +51,12 @@ export function FileOutputEditor({
             }}
           >
             {value.directory
-              ? folder.data?.name || (folder.isPending ? 'Загружаем папку…' : 'Выбранная папка недоступна')
+              ? folder.data?.name ||
+                (folder.isPending ? (
+                  <LoadingIndicator label="Загружаем папку" />
+                ) : (
+                  'Выбранная папка недоступна'
+                ))
               : 'Корень библиотеки'}
           </button>
         </label>

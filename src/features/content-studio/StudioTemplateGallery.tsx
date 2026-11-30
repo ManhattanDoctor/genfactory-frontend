@@ -4,25 +4,25 @@ import type { ITemplateCard } from './materials';
 import { Masonry } from '../../components/Masonry';
 import { TemplateMedia } from './TemplateMedia';
 interface Props {
-  genre: string;
-  setGenre: (value: string) => void;
+  tag: string;
+  setTag: (value: string) => void;
   favoritesOnly: boolean;
   setFavoritesOnly: (value: boolean) => void;
   favorites: string[];
   toggleFavorite: (id: string) => void;
-  genres: string[];
+  tags: string[];
   visible: ITemplateCard[];
   busy: boolean;
   pick: (item: ITemplateCard) => Promise<void>;
 }
 export const StudioTemplateGallery = memo(function StudioTemplateGallery({
-  genre,
-  setGenre,
+  tag,
+  setTag,
   favoritesOnly,
   setFavoritesOnly,
   favorites,
   toggleFavorite,
-  genres,
+  tags,
   visible,
   busy,
   pick,
@@ -31,7 +31,7 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
     () =>
       new Map(
         visible.map((item) => {
-          const [width, height] = (item.previewRatio || item.ratio).split(/[:/]/).map(Number);
+          const [width, height] = (item.previewRatio || '1 / 1').split(/[:/]/).map(Number);
           return [item.id, width > 0 && height > 0 ? height / width : 1];
         }),
       ),
@@ -39,12 +39,12 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
   );
   return (
     <div className="cw-templates-pane">
-      <div className="cw-genres" role="group" aria-label="Жанры">
+      <div className="cw-genres" role="group" aria-label="Теги">
         <button
           type="button"
-          className={`cw-genre ${!genre && !favoritesOnly ? 'is-on' : ''}`}
+          className={`cw-genre ${!tag && !favoritesOnly ? 'is-on' : ''}`}
           onClick={() => {
-            setGenre('');
+            setTag('');
             setFavoritesOnly(false);
           }}
         >
@@ -56,20 +56,20 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
           aria-label="Избранные шаблоны"
           aria-pressed={favoritesOnly}
           onClick={() => {
-            setGenre('');
+            setTag('');
             setFavoritesOnly(true);
           }}
         >
           Избранное
         </button>
-        {genres.map((g) => (
+        {tags.map((g) => (
           <button
             key={g}
             type="button"
-            className={`cw-genre ${genre === g ? 'is-on' : ''}`}
+            className={`cw-genre ${tag === g ? 'is-on' : ''}`}
             onClick={() => {
               setFavoritesOnly(false);
-              setGenre(g);
+              setTag(g);
             }}
           >
             {g}
@@ -87,7 +87,7 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
               >
                 <div
                   className="cw-card-media ds-template-media"
-                  style={{ aspectRatio: item.previewRatio || item.ratio.replace(':', ' / ') }}
+                  style={{ aspectRatio: item.previewRatio || '1 / 1' }}
                 >
                   <TemplateMedia item={item} />
                   <span className="studio-template-badge">

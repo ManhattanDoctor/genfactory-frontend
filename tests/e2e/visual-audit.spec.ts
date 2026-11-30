@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -34,7 +35,7 @@ async function setup(page: Page) {
   await mockSession(page, 'visual-test');
   await page.routeWebSocket('**/socket.io/**', () => {});
   const writes: string[] = [];
-  await page.route('**/api/**', async (route) => {
+  await mockApi(page, async (route) => {
     if (new URL(route.request().url()).pathname === '/api/task' && route.request().method() === 'GET')
       return route.fulfill({ json: [] });
     const r = route.request(),

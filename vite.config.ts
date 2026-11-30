@@ -47,6 +47,11 @@ self.addEventListener('message', event => {
       port: 5173,
       strictPort: true,
       proxy: {
+        '/genfactory/api/': {
+          target: env.GENFACTORY_API_TARGET || 'http://127.0.0.1:3025',
+          changeOrigin: true,
+          rewrite: (path) => path.slice('/genfactory/api'.length),
+        },
         '/socket.io': {
           target: env.GNOSIS_API_TARGET || 'http://127.0.0.1:3015',
           ws: true,

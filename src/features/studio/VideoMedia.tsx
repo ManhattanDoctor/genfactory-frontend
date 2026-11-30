@@ -16,7 +16,7 @@ export function VideoTemplateMedia({ item }: { item: ITemplateCard }) {
     <button
       className="img-card video-template-player"
       type="button"
-      style={{ aspectRatio: item.ratio.replace(':', ' / ') }}
+      style={{ aspectRatio: item.previewRatio || '16 / 9' }}
       aria-label={`${playing ? 'Приостановить' : 'Посмотреть'}: ${item.title}`}
       onClick={() => {
         const video = clip.current;
@@ -54,7 +54,7 @@ export function VideoTemplateMedia({ item }: { item: ITemplateCard }) {
       </span>
       {!playing && (
         <span className="img-cap">
-          <span>{item.genre}</span>
+          <span>{item.tags?.join(' · ')}</span>
           <strong>{item.title}</strong>
         </span>
       )}

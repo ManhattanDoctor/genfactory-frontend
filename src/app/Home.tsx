@@ -1,3 +1,4 @@
+import { storefrontMode } from '../lib/storefrontImage';
 import { LoadingRows } from '../components/Skeleton';
 import { useMediaVisibility } from '../components/useMediaVisibility';
 import { LazyImage } from '../components/LazyImage';
@@ -13,11 +14,10 @@ import { icons } from './home/icons';
 import content from './home/content.json';
 import './home/home.css';
 
-const media = '/media/home/';
 function ModeCard({ mode, index }: { mode: (typeof modes)[number]; index: number }) {
   const [playing, setPlaying] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
-  const clip = media + ['studio', 'images', 'video'][index];
+  const clip = storefrontMode(['studio', 'images', 'video'][index]);
   const { visible, seen } = useMediaVisibility(video);
   useEffect(() => {
     const el = video.current;
@@ -191,7 +191,7 @@ export function Home() {
       </section>
       {detail && catalog.data?.has(detail.model) && (
         <ModelDigest detail={detail} onClose={() => setDetail(undefined)}>
-          <Link className="gf-btn-primary" to={imageRoute(detail.model)}>
+          <Link className="button primary full" to={imageRoute(detail.model)}>
             Открыть в Изображениях
           </Link>
         </ModelDigest>

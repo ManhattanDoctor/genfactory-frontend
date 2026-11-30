@@ -1,3 +1,5 @@
+import { LoadingIndicator } from '../components/LoadingIndicator';
+import { templateIdFromPath, templateListPath } from './templateRoute';
 import type { ReactElement } from 'react';
 import { OpenConversation } from './OpenConversation';
 import { AppUpdateNotice } from '../components/AppUpdateNotice';
@@ -33,7 +35,26 @@ import { useAuth } from '../features/auth/AuthProvider';
 const AuthCallback = lazy(() =>
   import('../features/auth/AuthCallback').then((m) => ({ default: m.AuthCallback })),
 );
-const privatePaths = new Set(['/artifacts', '/library', '/account', '/history']);
+const AdminTemplates = lazy(() => import('../features/admin/AdminTemplates'));
+const AdminCredits = lazy(() => import('../features/admin/AdminCredits'));
+const privatePaths = new Set([
+  '/admin/credits',
+  '/admin/templates',
+  '/artifacts',
+  '/library',
+  '/account',
+  '/history',
+]);
+
+function AccessError({ children }: { children: string }): ReactElement {
+  return (
+    <div className="empty-state access-error">
+      <div className="error" role="alert">
+        {children}
+      </div>
+    </div>
+  );
+}
 
 export function App(): ReactElement {
   const auth = useAuth();
@@ -41,6 +62,7 @@ export function App(): ReactElement {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname, location.search]);
+  const templateId = templateIdFromPath(location.pathname);
   const sections: Record<string, [string, ReactElement]> = {
     '/': ['Главная', <Home />],
     '/image': ['Изображения', <Studio key="image" kind="image" />],
@@ -48,6 +70,30 @@ export function App(): ReactElement {
     '/chat': ['Студия контента', <ContentStudio key={auth.user?.id} />],
     '/artifacts': ['История', <Artifacts />],
     '/library': ['Библиотека', <Library />],
+    '/admin/credits': [
+      'Выдача кредитов',
+      auth.creditAccessLoading ? (
+        <LoadingIndicator label="Проверяем права доступа" />
+      ) : auth.canGrantCredits && auth.session ? (
+        <AdminCredits key={auth.session} session={auth.session} />
+      ) : (
+        <AccessError>
+          {auth.creditAccessError ? 'Не удалось проверить права доступа.' : 'Нет доступа к выдаче кредитов.'}
+        </AccessError>
+      ),
+    ],
+    '/admin/templates': [
+      'Шаблоны',
+      auth.templateAccessLoading ? (
+        <LoadingIndicator label="Проверяем права доступа" />
+      ) : auth.canEditTemplates ? (
+        <AdminTemplates id={templateId} key={auth.session} session={auth.session!} />
+      ) : (
+        <AccessError>
+          {auth.templateAccessError ? 'Не удалось проверить права доступа.' : 'Нет доступа к шаблонам.'}
+        </AccessError>
+      ),
+    ],
     '/account': ['Мой аккаунт', <Account />],
     '/company': ['О компании', <Company />],
   };
@@ -63,7 +109,8 @@ export function App(): ReactElement {
     '/auth/callback': ['Вход', <AuthCallback />],
   };
   const path = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-  const section = sections[path];
+  const sectionPath = templateId ? templateListPath : path;
+  const section = sections[sectionPath];
   const [title, content] = section ||
     editors[path] || [
       'Страница не найдена',
@@ -75,14 +122,15 @@ export function App(): ReactElement {
         </Link>
       </div>,
     ];
-  const page = privatePaths.has(path) && !auth.user ? <SignInRequired title={title} /> : content;
+  const page = privatePaths.has(sectionPath) && !auth.user ? <SignInRequired title={title} /> : content;
   return (
     <>
       <HomeShell title={title}>
         <Suspense
+          key={sectionPath}
           fallback={
-            <div role="status" className="empty-state">
-              Загрузка…
+            <div className="empty-state">
+              <LoadingIndicator label="Загружаем раздел" />
             </div>
           }
         >

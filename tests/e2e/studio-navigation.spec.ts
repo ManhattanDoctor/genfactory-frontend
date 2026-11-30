@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -29,13 +30,18 @@ async function setup(page: Page, signedIn = true) {
   await page.routeWebSocket('**/socket.io/**', () => {});
   const requests: any[] = [];
   const writes: string[] = [];
-  await page.route('**/api/**', async (route) => {
+  await mockApi(page, async (route) => {
     const req = route.request(),
       url = new URL(req.url()),
       path = url.pathname;
     if (req.method() !== 'GET') writes.push(path);
     let body: any = {};
-    if (path === '/api/init') body = { user: signedIn ? { id: 7 } : undefined, balances: { RUB: '1250' } };
+    if (path === '/genfactory/api/template')
+      body = { items: [], total: 0, pages: 0, pageIndex: 0, pageSize: 100 };
+    else if (path === '/genfactory/api/session') body = { resources: { genfactory: [] } };
+    else if (path === '/api/openId/resources') body = [];
+    else if (path === '/api/init')
+      body = { user: signedIn ? { id: 7 } : undefined, balances: { RUB: '1250' } };
     else if (path === '/api/aimodels')
       body =
         catalogProvider(url) === 'OPEN_ROUTER_CONVERSATION'
@@ -79,6 +85,33 @@ async function setup(page: Page, signedIn = true) {
   });
   return { requests, writes };
 }
+
+test('loading another page of dialogs preserves the button dimensions', async ({ page }) => {
+  await setup(page);
+  await page.goto('/chat');
+  const list = page.getByRole('group', { name: 'Диалоги Студии контента' });
+  await list.getByRole('button', { name: 'Ещё диалоги' }).click();
+  await expect(list.getByRole('link')).toHaveCount(6);
+  const more = list.getByRole('button', { name: 'Ещё диалоги' });
+  const before = await more.boundingBox();
+  let resume!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    resume = resolve;
+  });
+  await page.route('**/api/conversation?*', async (route) => {
+    if (new URL(route.request().url()).searchParams.get('pageIndex') === '1') await pending;
+    await route.fallback();
+  });
+  await more.click();
+  try {
+    await expect(more).toBeDisabled();
+    await expect(more.locator('.spinner')).toBeVisible();
+    expect(await more.boundingBox()).toEqual(before);
+  } finally {
+    resume();
+  }
+  await expect(list.getByRole('link')).toHaveCount(8);
+});
 
 test('studio navigation shows five recent dialogs, paginates, folds and opens the selected conversation', async ({
   page,

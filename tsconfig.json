@@ -14,5 +14,6 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
+  "references": [{ "path": "./tsconfig.client.json" }],
   "include": ["src", "tests", "vite.config.ts", "playwright.config.ts"]
 }

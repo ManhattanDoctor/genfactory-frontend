@@ -1,12 +1,29 @@
 import type { ITemplate } from './materials';
 import { PromptTemplate } from './PromptTemplate';
-import labels from './templateFields.json';
 
 export function templateVariables(text: string): string[] {
   return new PromptTemplate(text).variables;
 }
-export function templateVariableLabel(key: string): string {
-  return (labels as Record<string, string>)[key] || key;
+export function templateLocale(value: string): string | undefined {
+  try {
+    return Intl.getCanonicalLocales(value.trim())[0];
+  } catch {
+    return undefined;
+  }
+}
+
+export function templateVariableLabel(
+  key: string,
+  fields?: ITemplate['fields'],
+  language = typeof document === 'undefined' ? 'ru' : document.documentElement.lang || 'ru',
+): string {
+  const locale = templateLocale(language);
+  const field = fields?.[key];
+  if (!locale || !field) return key;
+  const base = locale.split('-')[0];
+  const legacy =
+    base === 'ru' && 'label' in field && typeof field.label === 'string' ? field.label.trim() : '';
+  return field.labels?.[locale]?.trim() || field.labels?.[base]?.trim() || legacy || key;
 }
 export function fillTemplate(text: string, values: Record<string, string | number>): string {
   return new PromptTemplate(text).fill(values);

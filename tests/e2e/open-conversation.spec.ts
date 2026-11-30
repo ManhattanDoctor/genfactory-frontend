@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { catalogResponse } from './modelCatalog';
 import { test, expect } from '@playwright/test';
@@ -13,7 +14,7 @@ for (const [tag, target] of [
     await mockSession(page, 'test');
     await page.routeWebSocket('**/socket.io/**', () => {});
     let sends = 0;
-    await page.route('**/api/**', (route) => {
+    await mockApi(page, (route) => {
       const path = new URL(route.request().url()).pathname;
       if (route.request().method() === 'POST') sends++;
       const body =
@@ -41,7 +42,7 @@ for (const [tag, target] of [
 test('resolver does not open a foreign conversation', async ({ page }) => {
   await mockSession(page, 'test');
   await page.routeWebSocket('**/socket.io/**', () => {});
-  await page.route('**/api/**', (route) =>
+  await mockApi(page, (route) =>
     route.fulfill({
       json:
         new URL(route.request().url()).pathname === '/api/init'

@@ -1,9 +1,11 @@
+import { LoadingIndicator } from '../../components/LoadingIndicator';
+import savedVideoGenerations from './savedVideoGenerations.json';
 import { ComposerTextarea } from '../../components/ComposerTextarea';
 import { LazyImage } from '../../components/LazyImage';
 import { MessageAction } from '../../components/MessageAction';
 import { VideoDuration } from '../../components/VideoDuration';
 import { ImageAspectGrid, ImageAspectPicker } from './ImageAspectGrid';
-import { DesignFeed, feeds, type FeedCard, type FeedTab } from './DesignFeed';
+import { DesignFeed, generationsByKind, type FeedCard, type FeedTab } from './DesignFeed';
 import {
   prepareComposerTemplate,
   rebaseComposerTemplate,
@@ -51,8 +53,8 @@ import { api } from '../../lib/api';
 import type { IConversation, IGnosisFile, IModelDescription, MediaKind } from '../../lib/types';
 import { favoritesFirst, findTemplateModel, modelKey, modelTitle } from '../catalog/presentation';
 import { useConversationError } from './useConversationError';
-import { choices, ratioSizes, sizeRatio, suggestedRatios } from '../content-studio/controls';
-import { mediaTemplates as templates } from '../content-studio/templateCatalog';
+import { choices, modelRatios, ratioSizes, sizeRatio, suggestedRatios } from '../content-studio/controls';
+import { usePublishedTemplates } from '../content-studio/publishedTemplates';
 import type { ITemplate, ITemplateCard } from '../content-studio/materials';
 
 import { useAuth } from '../auth/AuthProvider';
@@ -156,7 +158,14 @@ export function MediaWorkspace({
   const seedance = variant === 'seedance';
   const outputType = video ? 'VIDEO' : 'IMAGE';
   const generating = busy || pendingCount > 0;
-  const imageTemplates = useMemo(() => templates.filter((item) => item.kind === kind), [kind]);
+  const gallery = usePublishedTemplates(video ? 'video' : 'image');
+  const imageTemplates = useMemo(
+    () =>
+      (gallery.data ?? []).filter(
+        (item) => !item.model || findTemplateModel(models, item.model.model, item.modelTitle || ''),
+      ),
+    [gallery.data, models],
+  );
   useConversationRoom(conversation?.id);
   const { user, session, signIn } = useAuth();
   const prepareTemplate = useTemplateSelection([
@@ -214,10 +223,8 @@ export function MediaWorkspace({
     [boundTemplate],
   );
   const missingFields = recipe.variables.some((key) => !boundTemplate?.values[key]?.trim());
-  const feed = feeds[video ? 'video' : 'image'];
-  const feedTemplate =
-    composerTemplate &&
-    [...feed.templates, ...feed.generations].find((item) => item.id === composerTemplate.id);
+  const feed = video ? savedVideoGenerations : generationsByKind.image;
+  const feedTemplate = composerTemplate && feed.find((item) => item.id === composerTemplate.id);
   const mediaComposer = !seedance && !banana;
   const appliedCard = templateCard || feedTemplate;
   const appliedCardId = appliedCard?.id;
@@ -290,7 +297,7 @@ export function MediaWorkspace({
   const cardRatios = useMemo(() => {
     const cardRatios = new Map<string, number>();
     for (const item of imageTemplates) {
-      const [w, h] = item.ratio.split(':').map(Number);
+      const [w, h] = (item.previewRatio || '1 / 1').split(/[:/]/).map(Number);
       if (w > 0 && h > 0) cardRatios.set(item.id, h / w);
     }
     for (const file of files) {
@@ -406,32 +413,24 @@ export function MediaWorkspace({
   const templateGlowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(templateGlowTimer.current), []);
   const applyTemplateText = async (item: ITemplate, text: string): Promise<void> => {
-    const prepared = prepareComposerTemplate(text, (item.references?.min ?? 0) > 0);
+    const prepared = prepareComposerTemplate(text, (item.references?.min ?? 0) > 0, item.fields);
     const target = item.model
       ? models.find((candidate) => modelKey(candidate) === modelKey({ reference: item.model! }))
       : model;
-    const fromFeed = item.id.startsWith(kind + '-feed-');
     const duration = resolveTemplateDuration(item, options.duration, target);
-    const supportedRatio =
-      fromFeed &&
-      target &&
-      choices(target.schema.properties?.options?.properties?.aspectRatio, suggestedRatios).includes(
-        item.ratio,
-      );
+    const ratio = item.ratio && modelRatios(target).includes(item.ratio) ? item.ratio : undefined;
+    const size = ratio && ratioSizes(target).get(ratio);
     const timingError = item.kind === 'video' ? templateTimingError(text, duration) : undefined;
     if (timingError) {
       setNotice(timingError);
       return;
     }
     if (!(await onPrepareTemplate(item))) return;
-    if (item.model)
-      onModel(
-        { reference: item.model },
-        {
-          ...(duration !== undefined ? { duration } : {}),
-          ...(supportedRatio ? { aspectRatio: item.ratio } : {}),
-        },
-      );
+    if (target)
+      onModel(target, {
+        ...(duration !== undefined ? { duration } : {}),
+        ...(size ? { size } : ratio ? { aspectRatio: ratio } : {}),
+      });
     clearTimeout(templateGlowTimer.current);
     setTemplateGlowActive(true);
     templateGlowTimer.current = setTimeout(() => setTemplateGlowActive(false), 1000);
@@ -499,7 +498,6 @@ export function MediaWorkspace({
           id: card.id,
           kind,
           title: card.title,
-          genre: '',
           prompt: card.prompt,
           src: card.src,
           ratio: card.ratio,
@@ -594,16 +592,14 @@ export function MediaWorkspace({
   const galleryCards: ReactElement[] = [
     ...(showHistory && history.hasNextPage
       ? [
-          <div key="next-page" ref={nextPage} className="image-history-loader" role="status">
+          <div key="next-page" ref={nextPage} className="image-history-loader">
             {history.error ? (
               <button type="button" onClick={() => void history.fetchNextPage()}>
                 Загрузить ещё
               </button>
-            ) : video ? (
-              'Загружаем видео…'
-            ) : (
-              'Загружаем изображения…'
-            )}
+            ) : history.isFetchingNextPage ? (
+              <LoadingIndicator label={video ? 'Загружаем видео' : 'Загружаем изображения'} />
+            ) : null}
           </div>,
         ]
       : []),
@@ -830,6 +826,7 @@ export function MediaWorkspace({
             )}
           </div>
         )}
+        {gallery.isError && <p role="alert">{gallery.error.message}</p>}
         {!banana && !seedance && (
           <DesignFeed
             archive={imageTemplates}
@@ -885,6 +882,7 @@ export function MediaWorkspace({
                 composerTemplate && boundTemplate
                   ? {
                       recipe: recipe,
+                      fields: boundTemplate.fields,
                       values: boundTemplate.values,
                       onChange: (key, value) => {
                         const next = updateComposerField(boundTemplate, key, value);

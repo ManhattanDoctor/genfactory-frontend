@@ -1,3 +1,4 @@
+import { LoadingButtonLabel } from '../../components/LoadingIndicator';
 import { LazyImage } from '../../components/LazyImage';
 import type { ReactElement } from 'react';
 import { ComposerAttachment } from '../../components/ComposerAttachment';
@@ -117,9 +118,10 @@ export function AgentWorkspace({
           <button
             className="text-button"
             disabled={messages.isFetchingNextPage}
+            aria-busy={messages.isFetchingNextPage}
             onClick={() => void messages.fetchNextPage()}
           >
-            Предыдущие сообщения
+            <LoadingButtonLabel busy={messages.isFetchingNextPage}>Предыдущие сообщения</LoadingButtonLabel>
           </button>
         )}
         {rows.map((m) => (

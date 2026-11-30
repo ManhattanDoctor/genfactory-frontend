@@ -33,6 +33,7 @@ class FakeXHR {
   }
 }
 beforeEach(() => {
+  Reflect.deleteProperty(FakeXHR, 'current');
   vi.spyOn(sessionService, 'access').mockResolvedValue('session');
   vi.spyOn(sessionService, 'getSession').mockImplementation(() => localStorage.getItem('genfactory.session'));
   vi.stubGlobal('XMLHttpRequest', FakeXHR);
@@ -56,7 +57,7 @@ describe('upload lifecycle', () => {
       { tags: ['speech'] },
       (event) => events.push(event),
     );
-    await Promise.resolve();
+    await vi.waitFor(() => expect(FakeXHR.current).toBeDefined());
     const xhr = FakeXHR.current;
     expect(hasPendingWrites()).toBe(true);
     expect(xhr.setRequestHeader).toHaveBeenCalledWith('Authorization', 'Bearer session');
@@ -76,7 +77,7 @@ describe('upload lifecycle', () => {
   });
   it('explains nginx HTML 413 responses and clears the pending write', async () => {
     const upload = api.upload(new File(['x'], 'audio.wav'), 'session');
-    await Promise.resolve();
+    await vi.waitFor(() => expect(FakeXHR.current).toBeDefined());
     FakeXHR.current.finish(413, null);
     await expect(upload).rejects.toMatchObject({
       status: 413,
@@ -86,7 +87,7 @@ describe('upload lifecycle', () => {
   });
   it('clears a failed upload without resending and expires only the current session', async () => {
     const upload = api.upload(new File(['x'], 'audio.wav'), 'session');
-    await Promise.resolve();
+    await vi.waitFor(() => expect(FakeXHR.current).toBeDefined());
     FakeXHR.current.finish(401, { message: 'Unauthorized' });
     await expect(upload).rejects.toMatchObject({ status: 401 });
     expect(window.dispatchEvent).toHaveBeenCalledWith(
@@ -97,7 +98,7 @@ describe('upload lifecycle', () => {
   });
   it('clears pending state on a network failure without retrying', async () => {
     const upload = api.upload(new File(['x'], 'audio.wav'), 'session');
-    await Promise.resolve();
+    await vi.waitFor(() => expect(FakeXHR.current).toBeDefined());
     FakeXHR.current.onerror?.();
     await expect(upload).rejects.toMatchObject({ status: 0 });
     expect(FakeXHR.current.send).toHaveBeenCalledTimes(1);

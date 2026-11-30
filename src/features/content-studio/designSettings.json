@@ -7,23 +7,23 @@
     "options": [
       {
         "label": "Не задано",
-        "src": "/media/studio-settings/format-0.png"
+        "src": "/media/studio-settings/59f0075d26f77ec35797.webp"
       },
       {
         "label": "UGC, съёмка на телефон",
-        "src": "/media/studio-settings/format-1.png"
+        "src": "/media/studio-settings/4e244ad9d612deeb802b.webp"
       },
       {
         "label": "Премиум, студийный свет",
-        "src": "/media/studio-settings/format-2.png"
+        "src": "/media/studio-settings/cffb6a68184a82618b14.webp"
       },
       {
         "label": "Минимализм, чистый фон",
-        "src": "/media/studio-settings/format-3.png"
+        "src": "/media/studio-settings/46bffefdf1a48077c5bf.webp"
       },
       {
         "label": "Динамичный, быстрый ритм",
-        "src": "/media/studio-settings/format-4.png"
+        "src": "/media/studio-settings/801f44bbc720f6dff358.webp"
       }
     ]
   },
@@ -35,23 +35,23 @@
     "options": [
       {
         "label": "Не задано",
-        "src": "/media/studio-settings/idea-0.png"
+        "src": "/media/studio-settings/59f0075d26f77ec35797.webp"
       },
       {
         "label": "Начать с проблемы",
-        "src": "/media/studio-settings/idea-1.png"
+        "src": "/media/studio-settings/f3ed353f6e6c0399126a.webp"
       },
       {
         "label": "Начать с вопроса",
-        "src": "/media/studio-settings/idea-2.png"
+        "src": "/media/studio-settings/f7d68e1bfcf2ef722382.webp"
       },
       {
         "label": "Сразу показать товар",
-        "src": "/media/studio-settings/idea-3.png"
+        "src": "/media/studio-settings/c6665c448cdb327c8bad.webp"
       },
       {
         "label": "Резкий старт",
-        "src": "/media/studio-settings/idea-4.png"
+        "src": "/media/studio-settings/7a13abc2ecc53181f9bf.webp"
       }
     ]
   },
@@ -63,27 +63,27 @@
     "options": [
       {
         "label": "Не задано",
-        "src": "/media/studio-settings/setting-0.png"
+        "src": "/media/studio-settings/59f0075d26f77ec35797.webp"
       },
       {
         "label": "Дома",
-        "src": "/media/studio-settings/setting-1.png"
+        "src": "/media/studio-settings/29ba7270c5d66dc07122.webp"
       },
       {
         "label": "На улице",
-        "src": "/media/studio-settings/setting-2.png"
+        "src": "/media/studio-settings/c0ec2c1a928b394f2be0.webp"
       },
       {
         "label": "В студии",
-        "src": "/media/studio-settings/setting-3.png"
+        "src": "/media/studio-settings/787c848bc731d9e811f3.webp"
       },
       {
         "label": "В кафе",
-        "src": "/media/studio-settings/setting-4.png"
+        "src": "/media/studio-settings/8993c97ea62d2a415147.webp"
       },
       {
         "label": "На природе",
-        "src": "/media/studio-settings/setting-5.png"
+        "src": "/media/studio-settings/5da36d1c075fa062d734.webp"
       }
     ]
   },
@@ -95,27 +95,27 @@
     "options": [
       {
         "label": "Не задано",
-        "src": "/media/studio-settings/camera_body-0.png"
+        "src": "/media/studio-settings/59f0075d26f77ec35797.webp"
       },
       {
         "label": "Телефон",
-        "src": "/media/studio-settings/camera_body-1.png"
+        "src": "/media/studio-settings/436b5127b212b5674b60.webp"
       },
       {
         "label": "Super 8",
-        "src": "/media/studio-settings/camera_body-2.png"
+        "src": "/media/studio-settings/d9293e02deefb9a0bbcd.webp"
       },
       {
         "label": "Super 16",
-        "src": "/media/studio-settings/camera_body-3.png"
+        "src": "/media/studio-settings/e0d7aaf4198485db049e.webp"
       },
       {
         "label": "Полный кадр",
-        "src": "/media/studio-settings/camera_body-4.png"
+        "src": "/media/studio-settings/815634a73f490a1e23f8.webp"
       },
       {
         "label": "Кинокамера",
-        "src": "/media/studio-settings/camera_body-5.png"
+        "src": "/media/studio-settings/e465f93ac77efa751976.webp"
       }
     ]
   },
@@ -127,27 +127,27 @@
     "options": [
       {
         "label": "Авто",
-        "src": "/media/studio-settings/camera-0.png"
+        "src": "/media/studio-settings/815634a73f490a1e23f8.webp"
       },
       {
         "label": "Статичная",
-        "src": "/media/studio-settings/camera-1.png"
+        "src": "/media/studio-settings/e0d7aaf4198485db049e.webp"
       },
       {
         "label": "С телефона",
-        "src": "/media/studio-settings/camera-2.png"
+        "src": "/media/studio-settings/436b5127b212b5674b60.webp"
       },
       {
         "label": "С рук",
-        "src": "/media/studio-settings/camera-3.png"
+        "src": "/media/studio-settings/7439927c14db2c068bd8.webp"
       },
       {
         "label": "Низкий угол",
-        "src": "/media/studio-settings/camera-4.png"
+        "src": "/media/studio-settings/18a018944190857d3e6f.webp"
       },
       {
         "label": "Сверху",
-        "src": "/media/studio-settings/camera-5.png"
+        "src": "/media/studio-settings/8d51d24a67b3cf1a0648.webp"
       }
     ]
   },
@@ -159,23 +159,23 @@
     "options": [
       {
         "label": "Нет",
-        "src": "/media/studio-settings/motion-0.png"
+        "src": "/media/studio-settings/d9293e02deefb9a0bbcd.webp"
       },
       {
         "label": "Наезд",
-        "src": "/media/studio-settings/motion-1.png"
+        "src": "/media/studio-settings/f2d72a77f046b3047110.webp"
       },
       {
         "label": "Отъезд",
-        "src": "/media/studio-settings/motion-2.png"
+        "src": "/media/studio-settings/a06220a89efd09ecbea9.webp"
       },
       {
         "label": "Объезд",
-        "src": "/media/studio-settings/motion-3.png"
+        "src": "/media/studio-settings/e465f93ac77efa751976.webp"
       },
       {
         "label": "Слежение",
-        "src": "/media/studio-settings/motion-4.png"
+        "src": "/media/studio-settings/63d4803a3e116f5a4f0a.webp"
       }
     ]
   },
@@ -187,27 +187,27 @@
     "options": [
       {
         "label": "Авто",
-        "src": "/media/studio-settings/lens-0.png"
+        "src": "/media/studio-settings/5bcd9b02f2ffd797597b.webp"
       },
       {
         "label": "24 мм",
-        "src": "/media/studio-settings/lens-1.png"
+        "src": "/media/studio-settings/38c94b490de45b1b57ed.webp"
       },
       {
         "label": "35 мм",
-        "src": "/media/studio-settings/lens-2.png"
+        "src": "/media/studio-settings/97b6ec62649473e0ecdc.webp"
       },
       {
         "label": "50 мм",
-        "src": "/media/studio-settings/lens-3.png"
+        "src": "/media/studio-settings/3b029a9a17ee2c9d0132.webp"
       },
       {
         "label": "85 мм",
-        "src": "/media/studio-settings/lens-4.png"
+        "src": "/media/studio-settings/5b4c349197ef3037ccb5.webp"
       },
       {
         "label": "Макро",
-        "src": "/media/studio-settings/lens-5.png"
+        "src": "/media/studio-settings/7275230dab9262409e92.webp"
       }
     ]
   },
@@ -219,23 +219,23 @@
     "options": [
       {
         "label": "Авто",
-        "src": "/media/studio-settings/light-0.png"
+        "src": "/media/studio-settings/90f4019b1f6d72474511.webp"
       },
       {
         "label": "Дневной",
-        "src": "/media/studio-settings/light-1.png"
+        "src": "/media/studio-settings/41494226538841039ee3.webp"
       },
       {
         "label": "Студия",
-        "src": "/media/studio-settings/light-2.png"
+        "src": "/media/studio-settings/757fe1a478c422f71af4.webp"
       },
       {
         "label": "Золотой час",
-        "src": "/media/studio-settings/light-3.png"
+        "src": "/media/studio-settings/015f6895e1d225b617ea.webp"
       },
       {
         "label": "Ночь",
-        "src": "/media/studio-settings/light-4.png"
+        "src": "/media/studio-settings/39b2439f7ae0a75050c6.webp"
       }
     ]
   },
@@ -247,15 +247,15 @@
     "options": [
       {
         "label": "480p",
-        "src": "/media/studio-settings/quality-0.png"
+        "src": "/media/studio-settings/b3abbbac57ea18a5ceca.webp"
       },
       {
         "label": "720p",
-        "src": "/media/studio-settings/quality-1.png"
+        "src": "/media/studio-settings/483d240440e6118833e5.webp"
       },
       {
         "label": "1080p",
-        "src": "/media/studio-settings/quality-2.png"
+        "src": "/media/studio-settings/748336f2055ab8f6e75c.webp"
       }
     ]
   }

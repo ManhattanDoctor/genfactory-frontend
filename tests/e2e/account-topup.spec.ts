@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { expect, test } from '@playwright/test';
 import { mockSession } from './session';
 
@@ -5,7 +6,7 @@ test('top-up accepts presets and custom amounts without submitting a payment', a
   await mockSession(page, 'topup-preview');
   await page.routeWebSocket('**/socket.io/**', () => {});
   const writes: string[] = [];
-  await page.route('**/api/**', (route) => {
+  await mockApi(page, (route) => {
     const req = route.request();
     if (!['GET', 'OPTIONS', 'HEAD'].includes(req.method()))
       writes.push(req.method() + ' ' + new URL(req.url()).pathname);

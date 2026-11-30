@@ -198,62 +198,12 @@
   border-radius: 12px;
   font-size: 14px;
 }
-.template-dialog mark {
-  color: #d2f800;
-  background: transparent;
-}
 .template-editor select {
   width: 100%;
   padding: 10px 12px;
   border: 1px solid #2c2c31;
   border-radius: 12px;
-  background: #1a1b1e;
+  background: var(--field-background);
   color: #f4f4f5;
   font: inherit;
-}
-.template-source {
-  position: relative;
-  min-width: 0;
-}
-.template-source pre,
-.template-source textarea {
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid transparent;
-  font: inherit;
-  font-size: 14px;
-  line-height: 1.5;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  tab-size: 4;
-  scrollbar-gutter: stable;
-}
-.template-source pre {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  pointer-events: none;
-  border-radius: 12px;
-  background: #1a1b1e;
-  color: #f4f4f5;
-}
-.template-source textarea {
-  position: relative;
-  display: block;
-  background: transparent;
-  color: transparent;
-  caret-color: #f4f4f5;
-  resize: vertical;
-}
-.template-source textarea::selection {
-  background: #62733480;
-  color: transparent;
-}
-@media (forced-colors: active) {
-  .template-source pre {
-    display: none;
-  }
-  .template-source textarea {
-    color: CanvasText;
-  }
 }

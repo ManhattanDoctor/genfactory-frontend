@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingIndicator';
 import { storefrontImage } from '../lib/storefrontImage';
 import { useMediaVisibility } from './useMediaVisibility';
 import { FilePreviewRetry } from './FilePreviewRetry';
@@ -434,13 +435,13 @@ export function MediaPreview({
         aria-busy={isText && saved ? textFile.isPending : readyMedia !== mediaKey}
       >
         {!(isText && saved) && readyMedia !== mediaKey && (
-          <div className="media-preview-loader" role="status" aria-label="Загрузка файла">
-            <span className="spinner" aria-hidden="true" />
+          <div className="media-preview-loader">
+            <LoadingIndicator label="Загрузка файла" />
           </div>
         )}
         {isText && saved ? (
           textFile.isPending ? (
-            <p role="status">Загружаем текст…</p>
+            <LoadingIndicator label="Загружаем текст" />
           ) : textFile.error ? (
             <>
               <FilePlaceholder file={current} />

@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { useAuth } from './AuthProvider';
 
 export function SignInRequired({ title }: { title: string }) {
@@ -6,7 +7,7 @@ export function SignInRequired({ title }: { title: string }) {
     <div className="empty-state page-enter">
       <h1 className="sr-only">{title}</h1>
       {loading ? (
-        <p role="status">Загрузка…</p>
+        <LoadingIndicator label="Загружаем аккаунт" />
       ) : error ? (
         <>
           <p role="alert">Не удалось загрузить данные аккаунта.</p>

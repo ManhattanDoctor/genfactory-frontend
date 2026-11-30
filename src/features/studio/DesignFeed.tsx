@@ -1,21 +1,19 @@
+import { storefrontOriginal } from '../../lib/storefrontImage';
 import { useMemo, useState, type ComponentProps, type ReactElement } from 'react';
 import { Download, RotateCcw, Trash2 } from 'lucide-react';
-import images from './image-feed.json';
-import videos from './video-feed.json';
+import imageGenerations from './image-generations.json';
 import type { IModelDescription } from '../../lib/types';
 import { findTemplateModel } from '../catalog/presentation';
 import type { ITemplateCard } from '../content-studio/materials';
 import { shuffle } from 'lodash';
-import { TemplateMedia } from '../content-studio/TemplateMedia';
-import { isGalleryTemplate } from '../content-studio/templateCatalog';
+import { FeedPreview } from '../content-studio/FeedPreview';
 import { Masonry } from '../../components/Masonry';
 
-export type FeedCard = (typeof images.templates)[number] & { previewWidth?: number; previewHeight?: number };
-export const feeds: Record<'image' | 'video', { templates: FeedCard[]; generations: FeedCard[] }> = {
-  image: images,
-  video: videos,
+export type FeedCard = (typeof imageGenerations)[number];
+export const generationsByKind: Record<'image' | 'video', FeedCard[]> = {
+  image: imageGenerations,
+  video: [],
 };
-const videoTemplateSources = new Set(videos.templates.map((card) => card.src));
 const tabs = [
   {
     key: 'templates',
@@ -67,7 +65,7 @@ export function DesignFeed({
   children?: ReactElement[];
   layout?: Omit<ComponentProps<typeof Masonry>, 'children'>;
 }) {
-  const feed = feeds[kind];
+  const feed = generationsByKind[kind];
   const hints: Record<FeedTab, string> = {
     templates: kind === 'video' ? 'Выбрать шаблон ролика' : 'Выбрать шаблон изображения',
     generations: kind === 'video' ? 'Посмотреть свои видео' : 'Посмотреть свои изображения и примеры',
@@ -75,23 +73,10 @@ export function DesignFeed({
   };
   const [revision, setRevision] = useState(0);
   const [hidden, setHidden] = useState<string[]>([]);
-  const templates = useMemo(
-    () => [
-      ...archive,
-      ...feed.templates.filter(
-        (card) => isGalleryTemplate(card.id) && findTemplateModel(models, card.modelId, card.modelTitle),
-      ),
-    ],
-    [feed, models, archive],
-  );
+  const templates = archive;
   const generations = useMemo(
-    () =>
-      feed.generations.filter(
-        (card) =>
-          (kind !== 'video' || !videoTemplateSources.has(card.src)) &&
-          findTemplateModel(models, card.modelId, card.modelTitle),
-      ),
-    [feed, kind, models],
+    () => feed.filter((card) => findTemplateModel(models, card.modelId, card.modelTitle)),
+    [feed, models],
   );
   const mixed = useMemo(
     () => shuffle([...templates, ...generations]).slice(0, 40),
@@ -101,11 +86,10 @@ export function DesignFeed({
   const feedCards = cards
     .filter((c) => !hidden.includes(c.id))
     .map((card) => {
-      const archived = 'kind' in card;
-      const template = archived || feed.templates.includes(card);
-      const apply = () => (archived ? onApplyArchive(card) : onApply(card));
-      const aspectRatio = archived
-        ? card.previewRatio || card.ratio.replace(':', ' / ')
+      const template = 'kind' in card;
+      const apply = () => (template ? onApplyArchive(card) : onApply(card));
+      const aspectRatio = template
+        ? card.previewRatio || (kind === 'video' ? '16 / 9' : '1')
         : card.previewWidth && card.previewHeight
           ? `${card.previewWidth} / ${card.previewHeight}`
           : kind === 'video'
@@ -113,31 +97,23 @@ export function DesignFeed({
             : '1';
       return (
         <article key={card.id} className="card" data-kind={template ? 'template' : 'gen'}>
-          <button
-            type="button"
-            className="feed-preview"
-            style={{ aspectRatio }}
-            aria-label={(template ? 'Использовать шаблон ' : 'Повторить ') + card.title}
+          <FeedPreview
+            item={{
+              kind,
+              src: card.src,
+              poster: card.poster,
+              previewSrc: template ? card.previewSrc : undefined,
+            }}
+            aspectRatio={aspectRatio}
+            label={(template ? 'Использовать шаблон ' : 'Повторить ') + card.title}
+            title={template ? card.title : card.modelTitle}
+            action={template ? 'Использовать шаблон' : 'Создать похожее'}
             disabled={busy}
-            onClick={apply}
-          >
-            <TemplateMedia
-              key={card.src}
-              item={{
-                kind,
-                src: card.src,
-                poster: card.poster,
-                previewSrc: archived ? card.previewSrc : undefined,
-              }}
-            />
-            <span className="card-overlay">
-              <span className="card-title">{template ? card.title : card.modelTitle}</span>
-              <span className="card-cta">{template ? 'Использовать шаблон' : 'Создать похожее'}</span>
-            </span>
-          </button>
+            onOpen={apply}
+          />
           {!template && (
             <div className="card-actions">
-              <a className="icon-btn" href={card.src} download aria-label="Скачать">
+              <a className="icon-btn" href={storefrontOriginal(card.src)} download aria-label="Скачать">
                 <Download />
               </a>
               <button className="icon-btn" aria-label="Повторить" disabled={busy} onClick={apply}>

@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { catalogProvider, catalogResponse } from './modelCatalog';
 import { test, expect, type Page } from '@playwright/test';
@@ -60,7 +61,7 @@ async function setup(
     messages: [] as any[],
     uploads: 0,
   };
-  await page.route('**/api/**', async (route) => {
+  await mockApi(page, async (route) => {
     if (new URL(route.request().url()).pathname === '/api/task' && route.request().method() === 'GET')
       return route.fulfill({ json: [] });
     const req = route.request(),

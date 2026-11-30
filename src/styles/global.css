@@ -8,6 +8,9 @@
   --surface: #151617;
   --raised: #202123;
   --line: #292a2c;
+  --field-background: #101113;
+  --field-inactive-background: #1a1b1d;
+  --field-inactive-border: #303337;
   --muted: #97999f;
   --accent: #d1fe17;
   --focus-border: rgba(221, 249, 74, 0.35);
@@ -70,10 +73,30 @@ input,
 select,
 textarea {
   color: inherit;
-  background: #101113;
+  background: var(--field-background);
   border: 1px solid var(--line);
   border-radius: 9px;
   outline: none;
+}
+/* Keep inactive field colors consistent across feature-specific form layouts. */
+:is(
+  input:not([type]),
+  input:is([type='text'], [type='search'], [type='url'], [type='email'], [type='password'], [type='tel']),
+  input:is(
+    [type='number'],
+    [type='date'],
+    [type='time'],
+    [type='datetime-local'],
+    [type='month'],
+    [type='week']
+  ),
+  textarea,
+  select
+):is([readonly], :disabled, [inert] *) {
+  background-color: var(--field-inactive-background) !important;
+  border-color: var(--field-inactive-border) !important;
+  color: var(--gf-text-3, var(--muted)) !important;
+  opacity: 1;
 }
 input:focus,
 select:focus,
@@ -1032,8 +1055,8 @@ a svg {
 .setting-field select {
   font-size: 10px;
   padding: 10px;
-  background: #1a1b1d;
-  border-color: #303337;
+  background: var(--field-background);
+  border-color: var(--line);
   min-width: 0;
 }
 .toggle-field {
@@ -1322,6 +1345,18 @@ a svg {
   padding: 12px;
   border-radius: 7px;
   margin-top: 15px;
+}
+.loading-button-label {
+  display: inline-grid;
+  place-items: center;
+}
+.loading-button-label > span {
+  grid-area: 1 / 1;
+}
+.image-history-loader {
+  min-height: 40px;
+  display: grid;
+  place-items: center;
 }
 .spinner {
   width: 14px;
@@ -2217,8 +2252,9 @@ a svg,
   height: var(--control-height);
   appearance: none;
   padding: 0 40px 0 12px;
-  background: #1a1b1d;
-  border: 1px solid #303337;
+  background: var(--field-background);
+  color: var(--gf-text, #f4f4f5);
+  border: 1px solid var(--line);
   border-radius: 9px;
   font-size: 13px;
   text-overflow: ellipsis;

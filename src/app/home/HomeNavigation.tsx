@@ -1,3 +1,4 @@
+import { templateIdFromPath, templateListPath } from '../templateRoute';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ActiveJobs } from '../../components/ActiveJobs';
@@ -14,6 +15,7 @@ export const modes = [
 
 export function HomeShell({ children, title = 'Главная' }: { children: ReactNode; title?: string }) {
   const pathname = useLocation().pathname.replace(/\/+$/, '').toLowerCase() || '/';
+  const activePath = templateIdFromPath(pathname) ? templateListPath : pathname;
   const auth = useAuth();
   const [collapsed, setCollapsed] = useState(() => localStorage.getItem('gf-home-sidebar-collapsed') === '1');
   const [mobile, setMobile] = useState(() => matchMedia('(max-width:780px)').matches);
@@ -52,8 +54,8 @@ export function HomeShell({ children, title = 'Главная' }: { children: Re
       to={to}
       onClick={() => setOpen(false)}
       aria-label={label}
-      aria-current={to === pathname ? 'page' : undefined}
-      className={'gf-nav-item' + (to === pathname ? ' gf-is-active' : '')}
+      aria-current={to === activePath ? 'page' : undefined}
+      className={'gf-nav-item' + (to === activePath ? ' gf-is-active' : '')}
     >
       <span className="gf-nav-icon">{icons[icon]}</span>
       <span className="gf-nav-label">{label}</span>
@@ -109,6 +111,14 @@ export function HomeShell({ children, title = 'Главная' }: { children: Re
             <div className="gf-nav-divider" />
             {nav('library', '/library', 'Библиотека')}
             {nav('history', '/artifacts', 'История')}
+            {(auth.canEditTemplates || auth.canGrantCredits) && (
+              <div role="group" aria-label="Администрирование">
+                <div className="gf-nav-divider" />
+                <div className="gf-nav-section-title">Администрирование</div>
+                {auth.canEditTemplates && nav('templates', '/admin/templates', 'Шаблоны')}
+                {auth.canGrantCredits && nav('wallet', '/admin/credits', 'Выдача кредитов')}
+              </div>
+            )}
           </nav>
           <div className="gf-sidebar-foot">
             {auth.user ? (

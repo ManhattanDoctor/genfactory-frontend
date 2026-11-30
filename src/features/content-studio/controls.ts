@@ -38,3 +38,8 @@ export function ratioSizes(model?: IModelDescription): Map<string, string> {
   for (const size of sizes) if (!pairs.has(sizeRatio(size))) pairs.set(sizeRatio(size), size);
   return pairs;
 }
+
+export function modelRatios(model?: IModelDescription): string[] {
+  const field = model?.schema.properties?.options?.properties?.aspectRatio;
+  return field ? choices(field, suggestedRatios) : Array.from(ratioSizes(model).keys());
+}

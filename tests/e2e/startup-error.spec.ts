@@ -23,7 +23,7 @@ test('a pending video poster cannot replace an interactive home page', async ({ 
   await page.setViewportSize({ width: 1280, height: 800 });
   let started!: () => void;
   const pending = new Promise<void>((resolve) => (started = resolve));
-  await page.route('**/media/home/studio-poster.jpg', () => started());
+  await page.route('**/showcase/modes/studio-poster.jpg', () => started());
   await page.clock.install();
   await page.goto('/', { waitUntil: 'domcontentloaded' });
   await pending;

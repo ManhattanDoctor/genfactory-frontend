@@ -1,0 +1,15 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "experimentalDecorators": true,
+    "useDefineForClassFields": false,
+    "composite": true,
+    "skipLibCheck": true,
+    "noCheck": true,
+    "rootDir": "vendor/gnosis-common",
+    "outDir": ".gnosis-client"
+  },
+  "include": ["vendor/gnosis-common/**/*.ts"]
+}

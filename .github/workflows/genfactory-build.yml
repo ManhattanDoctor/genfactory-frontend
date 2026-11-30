@@ -54,7 +54,7 @@ jobs:
       - run: npm ci
       - run: npm run build
         env:
-          VITE_API_BASE: ${{ inputs.demo && 'https://api.genfactory.ru/api' || '/api' }}
+          VITE_SHOWCASE_URL: ${{ vars[inputs.demo && 'SHOWCASE_URL' || 'DEMO_SHOWCASE_URL'] }}
       - uses: docker/setup-buildx-action@v3
       - uses: docker/login-action@v3
         with:

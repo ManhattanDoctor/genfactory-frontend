@@ -9,7 +9,6 @@ import { syncTemplateDuration, templateTimingError } from '../src/features/conte
 const item: ITemplate = {
   id: 'test',
   title: 'Test',
-  genre: '',
   src: '/test.mp4',
   ratio: '9:16',
   kind: 'video',

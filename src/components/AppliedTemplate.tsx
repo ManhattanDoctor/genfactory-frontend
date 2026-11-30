@@ -1,3 +1,4 @@
+import { TemplateChip } from './TemplateChip';
 import { ComposerAttachmentRow } from './ComposerAttachment';
 import { ComposerTemplateFields } from '../features/content-studio/ComposerTemplateFields';
 import type { ComponentProps, ReactNode } from 'react';
@@ -32,12 +33,7 @@ export function AppliedTemplate({
   return (
     <>
       <div className="feed-template-chips">
-        <span>
-          {title}
-          <button type="button" disabled={disabled} onClick={onReset} aria-label="Сбросить шаблон">
-            ×
-          </button>
-        </span>
+        <TemplateChip text={title} disabled={disabled} onClick={onReset} removeLabel="Сбросить шаблон" />
       </div>
       {fields && fields.recipe.variables.length > 0 && (
         <ComposerTemplateFields {...fields} disabled={disabled} />

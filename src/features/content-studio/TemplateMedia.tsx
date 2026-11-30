@@ -10,7 +10,7 @@ export function TemplateMedia({
 }): ReactElement {
   const isVideo = item.kind === 'video';
   const preview = item.previewSrc || item.src;
-  const poster = isVideo ? item.poster || item.src.replace(/\.mp4$/, '.jpg') : item.src;
+  const poster = isVideo ? item.poster || item.src.replace(/\.mp4$/, '.jpg') : preview;
   const [active, setActive] = useState(false);
   const [requested, setRequested] = useState(false);
   const [playing, setPlaying] = useState(false);

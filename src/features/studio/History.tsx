@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { AssetCardSkeleton } from '../../components/Skeleton';
 import { Masonry } from '../../components/Masonry';
 import { groupBy } from 'lodash';
@@ -231,8 +232,8 @@ export function History(): ReactElement {
             />
           </div>
           {(list.isPending || searching) && (
-            <p className="history-feedback" role="status">
-              Загружаем беседы…
+            <p className="history-feedback">
+              <LoadingIndicator label="Загружаем беседы" />
             </p>
           )}
           {list.error && (

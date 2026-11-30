@@ -1,3 +1,4 @@
+import { templateListPath } from '../../app/templateRoute';
 import { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
@@ -34,7 +35,12 @@ export function AuthCallback() {
         if (typeof result.token?.access !== 'string' || !result.token.access)
           throw new Error('Не удалось завершить вход.');
         auth.acceptSession(result.token);
-        navigate('/image', { replace: true });
+        const templateId = stored.templateId;
+        const target =
+          typeof templateId === 'string' && /^[1-9]\d*$/.test(templateId)
+            ? `${templateListPath}/${templateId}`
+            : '/image';
+        navigate(target, { replace: true });
       } catch (e) {
         setError(e instanceof Error ? e.message : 'Не удалось войти');
       }

@@ -1,30 +1,51 @@
 import type { ITemplateVideoReference } from './materials';
-import { mediaTemplates as templates } from './templateCatalog';
+import { useQuery } from '@tanstack/react-query';
+import { publishedTemplate } from './publishedTemplates';
+import { savedTemplateId } from './templateCatalog';
 import { FileReferenceType, type IFileReference, type IGnosisFile } from '../../lib/types';
 
 export type TemplatePublicReference = Pick<IGnosisFile, 'name' | 'path' | 'type' | 'mime' | 'size'> & {
   isExternal: true;
 };
-/** Resolve only catalogue assets; localhost URLs are not reachable by the video provider. */
-export function templatePublicReference(
-  templateId: string,
-  origin = window.location.origin,
-): TemplatePublicReference | undefined {
-  const item = templates.find((candidate) => candidate.id === templateId);
-  if (!item || item.kind !== 'video' || !('referenceVideoSrc' in item) || !item.referenceVideoSrc) return;
-  const base = new URL(origin);
-  const publicOrigin =
-    base.protocol === 'https:' &&
-    !['localhost', '127.0.0.1', '[::1]', 'host.docker.internal'].includes(base.hostname)
-      ? base.origin
-      : 'https://genfactory.gnosisai.ru';
+const previousReferences: Readonly<Record<string, string>> = {
+  '/media/templates/2026-11-13/video/references/03.mp4': '299',
+  '/media/templates/2026-11-13/video/05.mp4': '301',
+  '/media/templates/2026-11-13/video/references/08.mp4': '304',
+};
+
+export function referenceTemplateId(value?: ITemplateVideoReference): string | undefined {
+  if (value?.source !== 'public') return;
+  if (value.templateId) return savedTemplateId(value.templateId);
+  if (!value.reference?.url) return;
+  const url = new URL(value.reference.url, window.location.origin);
+  if (
+    ![window.location.origin, 'https://genfactory.ru', 'https://genfactory.gnosisai.ru'].includes(url.origin)
+  )
+    return;
+  return previousReferences[url.pathname];
+}
+
+export async function loadReference(id: string): Promise<ITemplateVideoReference> {
+  const template = await publishedTemplate(id);
+  if (!template.referenceVideoSrc) throw new Error('У шаблона нет видеореференса.');
   return {
-    isExternal: true,
-    name: `${item.title} - референс.mp4`,
-    path: new URL(item.referenceVideoSrc, publicOrigin).href,
-    type: 'VIDEO',
-    mime: 'video/mp4',
-    size: 'referenceVideoSize' in item ? item.referenceVideoSize : undefined,
+    source: 'public',
+    reference: { type: FileReferenceType.URL, url: template.referenceVideoSrc, mime: 'video/mp4' },
+    size: template.referenceVideoSize,
+  };
+}
+
+export function usePublicReference(value?: ITemplateVideoReference) {
+  const id = referenceTemplateId(value);
+  const query = useQuery({
+    queryKey: ['template-video-reference', id],
+    enabled: !!id,
+    queryFn: () => loadReference(id!),
+  });
+  return {
+    file: resolvePublicReference(id ? query.data : value),
+    pending: !!id && query.isPending,
+    error: id && query.error ? query.error.message : undefined,
   };
 }
 
@@ -40,13 +61,8 @@ export function restoredPublicReference(references?: IFileReference[]): ITemplat
 
 export function resolvePublicReference(value?: ITemplateVideoReference): TemplatePublicReference | undefined {
   if (value?.source !== 'public') return;
-  if (value.templateId) return templatePublicReference(value.templateId);
   const reference = value.reference;
   if (reference?.type !== FileReferenceType.URL || !reference.url) return;
-  const known = templates
-    .map((item) => templatePublicReference(item.id))
-    .find((item) => item?.path === reference.url);
-  if (known) return known;
   const mime = reference.mime;
   if (!mime) throw new Error('В сохранённых параметрах отсутствует формат внешнего референса.');
   return {
@@ -55,6 +71,6 @@ export function resolvePublicReference(value?: ITemplateVideoReference): Templat
     path: reference.url,
     mime,
     type: mime.startsWith('image/') ? 'IMAGE' : 'VIDEO',
-    size: undefined,
+    size: value.size,
   };
 }

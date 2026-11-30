@@ -2,11 +2,13 @@
 
 ## Локальное окружение
 
-Frontend: `http://127.0.0.1:5173`. Backend задаётся `GNOSIS_API_TARGET` только для Vite proxy. `VITE_API_BASE` по умолчанию `/api`; все переменные с `VITE_` публичны, provider keys и client secrets туда не помещаются.
+Локальный фронтенд доступен на `http://127.0.0.1:5173`. `GENFACTORY_API_TARGET` задаёт адрес Genfactory Backend для Vite. Браузер получает адрес Gnosis через `GET /genfactory/api/config`.
 
 Существующий backend на 3015 в рабочем окружении может быть запущен со старой версией кода. Контракты нужно сверять с выбранным процессом и опубликованным OpenAPI. Сам frontend не меняет backend, его БД или серверную конфигурацию при старте.
 
-## Production
+## Стенды Genfactory
+
+С 27 ноября 2026 года прод Genfactory — `https://genfactory.ru/`, демо-стенд — `https://genfactory.gnosisai.ru/`.
 
 Схема GitHub Actions BUILD → DEPLOY, Docker runtime, SSH secrets и откат описаны в [CICD.md](CICD.md).
 
@@ -88,7 +90,7 @@ Reverse proxy должен:
 
 Закрыты история баланса (настоящие проводки, направление операции, источник, точная сумма и подтверждённая разбивка), фильтр периода, блокировка нового шаблона из-за чужой активной беседы и отступы истории работ. Для DATE-фильтра API требуется timestamp в миллисекундах, а не ISO-строка. Точные денежные суммы форматируются через BigInt, без потери дробных копеек. Проверки: 37 unit и 72 e2e, production build; страницы баланса и истории просмотрены на 1440/390px без переполнения и ошибок JavaScript.
 
-Production домен нового клиента — `https://genfactory.gnosisai.ru`; внешний vhost хранится в `gnosis-frontend/nginx/gnosisai.ru`. Контейнер `genfactory-frontend`, loopback-порт 8081, API `https://api.gnosisai.ru`. Для CI используется текущий SSH-ключ, по указанию пользователя; секреты хранятся в репозитории, приватный ключ не входит в код. Основной `gnosisai.ru` остаётся на прежнем контейнере/порту 8080.
+При первом выпуске production-доменом нового клиента был `https://genfactory.gnosisai.ru`; внешний vhost хранится в `gnosis-frontend/nginx/gnosisai.ru`. Контейнер `genfactory-frontend`, loopback-порт 8081, API `https://api.gnosisai.ru`. Для CI используется текущий SSH-ключ, по указанию пользователя; секреты хранятся в репозитории, приватный ключ не входит в код. Основной `gnosisai.ru` остаётся на прежнем контейнере/порту 8080.
 
 Локальный API использует БД `gnosis`, production API — `gnosisai`. Тестовые локальные беседы, файлы и балансы не переносятся автоматически. На production показываются аккаунты и данные production gnosis. Старые данные Genfactory и локальные тестовые данные не мигрировались.
 

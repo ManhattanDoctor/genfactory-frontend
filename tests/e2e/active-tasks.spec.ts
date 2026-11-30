@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -63,7 +64,7 @@ async function setup(page: Page) {
       }
     });
   });
-  await page.route('**/api/**', async (route) => {
+  await mockApi(page, async (route) => {
     const request = route.request(),
       url = new URL(request.url()),
       path = url.pathname;
@@ -276,7 +277,7 @@ for (const confirmed of [false, true]) {
       }),
     );
     await page.goto('/account');
-    await page.getByRole('button', { name: 'Детали операции' }).click();
+    await page.getByRole('button', { name: 'Детали' }).click();
     const details = page.locator('.transaction-details');
     if (confirmed) {
       await expect(details.getByText('Точная сумма операции', { exact: true })).toBeVisible();

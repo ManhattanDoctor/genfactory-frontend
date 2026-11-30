@@ -1,3 +1,4 @@
+import { LoadingButtonLabel } from './LoadingIndicator';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { api, getSession, safeMediaUrl } from '../lib/api';
 import type { PreviewFile } from './MediaPreview';
@@ -111,13 +112,9 @@ export function FileShareButton({
       aria-busy={busy}
       onClick={() => void share()}
     >
-      {busy
-        ? mode === 'file'
-          ? 'Загружаем файл для отправки…'
-          : 'Открываем…'
-        : mode === 'file'
-          ? 'Отправить файл'
-          : 'Поделиться ссылкой'}
+      <LoadingButtonLabel busy={busy}>
+        {mode === 'file' ? 'Отправить файл' : 'Поделиться ссылкой'}
+      </LoadingButtonLabel>
     </button>
   );
 }

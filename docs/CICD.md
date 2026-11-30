@@ -6,12 +6,12 @@
 
 ## Workflows
 
-| Workflow                         | Когда запускается                  | Результат                                                                                                       |
-| -------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| Frontend checks (`ci.yml`)       | push, pull request, BUILD, вручную | Форматирование, production build, unit, браузерный smoke, service worker, shell, Docker/nginx и container smoke |
-| GENFACTORY — BUILD               | вручную или из RELEASE             | После checks собирает выбранный commit, публикует `latest` и `sha-<commit>` в GHCR, возвращает digest           |
-| GENFACTORY — DEPLOY              | вручную на демо с digest или из RELEASE    | По SSH обновляет только контейнер `genfactory-frontend`, проверяет health, при неудаче возвращает предыдущий    |
-| GENFACTORY — RELEASE             | вручную                            | BUILD → DEPLOY именно того digest, который вернула сборка                                                       |
+| Workflow                   | Когда запускается                       | Результат                                                                                                       |
+| -------------------------- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Frontend checks (`ci.yml`) | push, pull request, BUILD, вручную      | Форматирование, production build, unit, браузерный smoke, service worker, shell, Docker/nginx и container smoke |
+| GENFACTORY — BUILD         | вручную или из RELEASE                  | После checks собирает выбранный commit, публикует `latest` и `sha-<commit>` в GHCR, возвращает digest           |
+| GENFACTORY — DEPLOY        | вручную на демо с digest или из RELEASE | По SSH обновляет только контейнер `genfactory-frontend`, проверяет health, при неудаче возвращает предыдущий    |
+| GENFACTORY — RELEASE       | вручную                                 | BUILD → DEPLOY именно того digest, который вернула сборка                                                       |
 
 Образ: `ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend`. Для деплоя используется `@sha256:…`, а не изменяемый тег `latest`. Checkout использует выбранную при запуске ветку/commit, без жёсткой привязки к `master`. Деплои сериализованы и не отменяют друг друга посередине замены контейнера.
 
@@ -35,7 +35,7 @@ Variables environment `production`:
 | `API_URL`       | `https://api.gnosisai.ru` | Origin backend, без завершающего `/`, пути `/api`, query и credentials |
 | `FRONTEND_PORT` | `8081`                    | Порт frontend на loopback сервера: `127.0.0.1:8081`                    |
 
-Vite собирается с `VITE_API_BASE=/api`. `API_URL` задаётся при запуске контейнера, поэтому смена backend не требует пересборки frontend. `GNOSIS_API_TARGET` используется только локальным dev-server и не управляет production контейнером. Пользовательский браузер обращается к API и socket на том же origin сайта; контейнер проксирует их на `API_URL`, сохраняя пути `/api/…` и `/socket.io/…`.
+Перед выпуском должен быть доступен `GET /genfactory/api/config`. В Genfactory Backend настройте `GNOSIS_PUBLIC_API_URL` для окружения. Для прода прежний адрес — `https://api.genfactory.ru/api`, для демо — `/api` через существующий прокси. При абсолютном URL браузер подключается к указанному домену и для HTTP, и для Socket.IO.
 
 На сервере должны быть Docker, Bash, доступ к GHCR и указанному API. Новый сервис не использует имя `gnosisai-frontend` и его порт 8080; backend и старый сайт workflow не изменяет.
 
@@ -72,7 +72,7 @@ bash scripts/container-smoke.sh genfactory-check
 
 Smoke поднимает изолированный тестовый API, проверяет SPA fallback, OAuth route, проксирование API и Upgrade header, 404 отсутствующего asset, cache policy, отсутствие query в access log и отказ при некорректном API_URL. Реальный backend и платные инструменты не вызываются. Unit-тесты deploy-скрипта проверяют замену контейнера, откат при ошибке старта и отклонение неприкреплённого к digest образа.
 
-Production Genfactory: `https://genfactory.gnosisai.ru`, сервер `178.208.65.196`, внешний nginx — файл `gnosis-frontend/nginx/gnosisai.ru`. SSH secrets и variables для первого выпуска настроены в репозитории. Для CI используется текущий SSH-ключ пользователя, сохранённый в GitHub secret `SSH_KEY`. Отдельный ключ не используется.
+На момент первого выпуска использовался домен `https://genfactory.gnosisai.ru`, сервер `178.208.65.196`, внешний nginx — файл `gnosis-frontend/nginx/gnosisai.ru`. SSH secrets и variables для первого выпуска настроены в репозитории. Для CI используется текущий SSH-ключ пользователя, сохранённый в GitHub secret `SSH_KEY`. Отдельный ключ не используется.
 
 Runner зафиксирован на Ubuntu 24.04: Playwright 1.58 не поддерживает Ubuntu 26.04, на которую перешёл `ubuntu-latest`. Обновление ОС runner и Playwright следует проверять вместе.
 
@@ -93,3 +93,5 @@ BUILD сначала ищет push-запуск `ci.yml` с точным `head_s
 По согласованию пользователя push/PR и BUILD выполняют `npm run test:e2e:smoke`: 18 сценариев с тегом `@smoke`. Проверяются прямой OAuth-вход и callback/state, ошибка подключения и повтор, подтверждение/отмена выхода и SSO, отправка изображения/видео, восстановление принятого запроса без повторной оплаты, поздний результат, библиотека с пакетной загрузкой, история и серверные отметки, биллинг и мобильная навигация. API в этих сценариях замокан; они не запускают платные генерации. Остальные обязательные проверки (сборка, unit, service worker, Docker, nginx, proxy) сохранены. Публикация по-прежнему требует успешной проверки точного commit.
 
 Полный регресс остаётся доступен локально командой `npm run test:e2e` и вручную в GitHub: **Frontend checks → Run workflow → full_regression=true** (по умолчанию включено для ручного запуска). Он не запускается на каждый push и не блокирует обычную выкладку. В BUILD при отсутствии push-проверки reusable workflow получает `full_regression=false`; ручной запуск BUILD не включает полный набор неявно.
+
+При сборке для `genfactory.gnosisai.ru` адрес витрины задаёт `DEMO_SHOWCASE_URL`, для `genfactory.ru` — `SHOWCASE_URL`. Если переменная стенда пуста, фронт загружает медиа с `/showcase/` своего домена.

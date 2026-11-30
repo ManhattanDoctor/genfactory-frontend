@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 
@@ -7,7 +8,7 @@ const sample = readFileSync(new URL('../fixtures/rainbow.heic', import.meta.url)
 for (const width of [1440, 390]) {
   test(`real HEIC converts to a browser-readable JPEG at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 900 });
-    await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+    await mockApi(page, (route) => route.fulfill({ json: {} }));
     await page.goto('/');
     const result = await page.evaluate(async (base64) => {
       const modulePath = '/src/lib/image-upload.ts';
@@ -39,7 +40,7 @@ for (const width of [1440, 390]) {
 }
 
 test('a corrupt HEIC is rejected by the real browser decoder', async ({ page }) => {
-  await page.route('**/api/**', (route) => route.fulfill({ json: {} }));
+  await mockApi(page, (route) => route.fulfill({ json: {} }));
   await page.goto('/');
   const message = await page.evaluate(async () => {
     const modulePath = '/src/lib/image-upload.ts';

@@ -1,3 +1,4 @@
+import { LoadingButtonLabel } from '../../components/LoadingIndicator';
 import { LazyImage } from '../../components/LazyImage';
 import { Masonry } from '../../components/Masonry';
 import { FileReferenceType } from '../../lib/types';
@@ -500,9 +501,10 @@ function PromptEditor(): ReactElement {
           <button
             className="button"
             disabled={messages.isFetchingNextPage}
+            aria-busy={messages.isFetchingNextPage}
             onClick={() => void messages.fetchNextPage()}
           >
-            Загрузить ещё
+            <LoadingButtonLabel busy={messages.isFetchingNextPage}>Загрузить ещё</LoadingButtonLabel>
           </button>
         )}
       </div>

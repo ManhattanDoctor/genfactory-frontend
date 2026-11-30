@@ -140,7 +140,7 @@ export function MediaModelPicker({
         <ModelDigest detail={digest} onClose={() => setInfo(undefined)}>
           <button
             type="button"
-            className="gf-btn-primary"
+            className="button primary full"
             onClick={() => {
               onSelect(modelKey(info));
               close();

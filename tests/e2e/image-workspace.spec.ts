@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { mediaTaskResponse } from './mediaTaskMock';
 import { catalogProvider, catalogPage, catalogResponse } from './modelCatalog';
@@ -46,7 +47,7 @@ async function setup(page: Page, guest = false) {
     conversation: undefined as any,
     uploads: 0,
   };
-  await page.route('**/api/**', async (route) => {
+  await mockApi(page, async (route) => {
     if (new URL(route.request().url()).pathname === '/api/task' && route.request().method() === 'GET')
       return route.fulfill({ json: [] });
     const request = route.request(),
@@ -118,7 +119,7 @@ test('image canvas matches designer geometry and guest starts direct login from 
   page,
 }) => {
   const state = await setup(page, true);
-  await page.route('**/api/config', (route) =>
+  await page.route('/api/config', (route) =>
     route.fulfill({
       json: { keycloak: { url: 'https://sso.example.test', realm: 'gnosis', clientId: 'gnosis' } },
     }),
@@ -127,7 +128,7 @@ test('image canvas matches designer geometry and guest starts direct login from 
   await page.goto('/image');
   await expect(page.locator('.ds-template-card')).toHaveCount(
     JSON.parse(
-      readFileSync(new URL('../../src/features/content-studio/templates.json', import.meta.url), 'utf8'),
+      readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
     ).filter((item: { kind: string }) => item.kind === 'image').length,
   );
   await expect
@@ -300,7 +301,7 @@ for (const width of [390, 768, 1440, 1920])
     await page.goto('/image');
     await expect(page.locator('.ds-template-card')).toHaveCount(
       JSON.parse(
-        readFileSync(new URL('../../src/features/content-studio/templates.json', import.meta.url), 'utf8'),
+        readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
       ).filter((item: { kind: string }) => item.kind === 'image').length,
     );
     const box = await page.locator('.img-dock').boundingBox();
@@ -323,7 +324,7 @@ for (const width of [320, 390]) {
     await page.goto('/image');
     await expect(page.locator('.ds-template-card')).toHaveCount(
       JSON.parse(
-        readFileSync(new URL('../../src/features/content-studio/templates.json', import.meta.url), 'utf8'),
+        readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
       ).filter((item: { kind: string }) => item.kind === 'image').length,
     );
     const settings = page.locator('.img-settings');
@@ -383,7 +384,7 @@ test('image gallery and composer follow the visual viewport through keyboard dis
   await page.goto('/image');
   await expect(page.locator('[data-masonry-key^="image:"]')).toHaveCount(
     JSON.parse(
-      readFileSync(new URL('../../src/features/content-studio/templates.json', import.meta.url), 'utf8'),
+      readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
     ).filter((item: { kind: string }) => item.kind === 'image').length,
     { timeout: 15000 },
   );

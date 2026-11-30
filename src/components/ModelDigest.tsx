@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { LazyImage } from './LazyImage';
 import { Masonry } from './Masonry';
 import { useId, type ReactNode } from 'react';
@@ -26,18 +27,8 @@ export function ModelDigest({
     <Dialog className="gf-detail" aria-labelledby={titleId} onClose={onClose}>
       <div className="gf-detail-panel">
         <div className="gf-detail-bar">
-          <button type="button" className="gf-btn-back" onClick={onClose}>
-            <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
-              <path
-                d="M15 6 9 12l6 6"
-                stroke="currentColor"
-                strokeWidth="2"
-                fill="none"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-            Назад
+          <button type="button" className="icon-button" aria-label="Назад" title="Назад" onClick={onClose}>
+            <ArrowLeft size={18} aria-hidden="true" />
           </button>
           <h2 className="gf-detail-title" id={titleId}>
             {detail.title}

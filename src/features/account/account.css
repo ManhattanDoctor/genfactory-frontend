@@ -80,7 +80,7 @@
 .account-page .select-control > select {
   border: 1px solid #2c2c31;
   border-radius: 12px;
-  background: #232428;
+  background: var(--field-background);
   color: #f4f4f5;
   min-height: 40px;
 }
@@ -184,6 +184,7 @@
   font-variant-numeric: tabular-nums;
 }
 .account-page .transaction-amount strong {
+  white-space: nowrap;
   line-height: 22px;
 }
 .account-page .transaction-amount span {
@@ -479,14 +480,23 @@
   height: 40px;
   padding: 0 36px 0 14px;
   border: 1px solid rgba(244, 244, 240, 0.1);
-  background: rgba(17, 17, 20, 0.85);
+  background: var(--field-background);
   color: var(--gf-text);
   font-weight: 550;
   font-size: 13px;
 }
 @media (max-width: 780px) {
-  .gf-section-main .account-page .transaction-row .transaction-main {
-    grid-template-columns: 48px minmax(0, 1fr);
+  .account-page .transaction-info {
+    display: contents;
+  }
+  .account-page .transaction-info .transaction-actions {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    margin-top: 0;
+  }
+  .account-page .transaction-amount {
+    grid-column: 3;
+    grid-row: 1;
   }
   .account-page .transaction-filters .select-control > select {
     width: 100%;

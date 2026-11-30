@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { mediaTaskResponse } from './mediaTaskMock';
 import { catalogProvider, catalogPage, catalogResponse } from './modelCatalog';
@@ -72,7 +73,7 @@ async function setup(page: Page, guest = false) {
     messages: [] as any[],
     uploads: 0,
   };
-  await page.route('**/api/**', async (route) => {
+  await mockApi(page, async (route) => {
     if (new URL(route.request().url()).pathname === '/api/task' && route.request().method() === 'GET')
       return route.fulfill({ json: [] });
     const req = route.request(),
@@ -168,7 +169,7 @@ test('Wan keeps audio enabled when restoring a saved draft that requested silenc
 
 test('video canvas shows designer templates, guest composer and responsive geometry', async ({ page }) => {
   const state = await setup(page, true);
-  await page.route('**/api/config', (route) =>
+  await page.route('/api/config', (route) =>
     route.fulfill({
       json: { keycloak: { url: 'https://sso.example.test', realm: 'gnosis', clientId: 'gnosis' } },
     }),
@@ -614,9 +615,7 @@ test('generated video keeps its poster during slow hover playback and releases t
     await gate;
     await route.fulfill({
       contentType: 'video/mp4',
-      body: readFileSync(
-        new URL('../../public/media/templates/2026-11-13/video/previews/17.mp4', import.meta.url),
-      ),
+      body: readFileSync(new URL('../fixtures/legacy-templates/preview-17.mp4', import.meta.url)),
     });
   });
   await page.goto('/video');

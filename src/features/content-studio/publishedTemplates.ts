@@ -1,0 +1,33 @@
+import { useQuery } from '@tanstack/react-query';
+import type { IPagination } from '../../lib/types';
+import type { ITemplate, ITemplateCard } from './materials';
+
+const path = '/genfactory/api/template';
+
+async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
+  const response = await fetch(url, { signal });
+  if (!response.ok) throw new Error('Не удалось загрузить опубликованные шаблоны.');
+  return response.json();
+}
+
+export function usePublishedTemplates(section: 'studio' | 'video' | 'image') {
+  return useQuery({
+    queryKey: ['published-templates', section],
+    queryFn: async ({ signal }) => {
+      const page = (index: number) =>
+        read<IPagination<ITemplateCard>>(
+          `${path}?section=${section}&pageSize=100&pageIndex=${index}`,
+          signal,
+        );
+      const first = await page(0);
+      const rest = await Promise.all(
+        Array.from({ length: Math.max(0, first.pages - 1) }, (_, i) => page(i + 1)),
+      );
+      return [first, ...rest].flatMap((result) => result.items);
+    },
+  });
+}
+
+export async function publishedTemplate(id: string): Promise<ITemplate> {
+  return read<ITemplate>(`${path}/${encodeURIComponent(id)}`);
+}

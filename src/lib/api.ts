@@ -1,3 +1,4 @@
+import { getGnosisApiUrl } from './runtimeConfig';
 import { AI_MODEL_TIMEOUT } from '../../vendor/gnosis-common/ai/requestTimeout.json';
 import { sessionService, SESSION_KEY } from './SessionService';
 export { SESSION_KEY };
@@ -35,7 +36,7 @@ import type {
 } from './types';
 // Leave room for multipart headers under the existing nginx 1 GiB request limit.
 export const MAX_UPLOAD_BYTES = 1_000_000_000;
-const base = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
+
 export class ApiError extends Error {
   constructor(
     message: string,
@@ -66,6 +67,7 @@ export async function request<T>(
   { outcomeHint, ...init }: RequestInit & { outcomeHint?: string } = {},
   sid: string | null = getSession(),
   responseType: 'json' | 'blob' = 'json',
+  apiBase?: string,
 ): Promise<T> {
   const writing = !['GET', 'HEAD'].includes((init.method || 'GET').toUpperCase());
   if (writing) {
@@ -74,6 +76,7 @@ export async function request<T>(
   }
   let dispatched = false;
   try {
+    const base = apiBase ?? (await getGnosisApiUrl());
     const headers = new Headers(init.headers);
     if (sid) headers.set('Authorization', `Bearer ${await sessionService.access(sid)}`);
     if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
@@ -138,6 +141,7 @@ async function uploadFile(
     if (context?.groupId !== undefined) data.append('groupId', String(context.groupId));
     if (context?.directory) data.append('directory', context.directory);
     if (context?.tags !== undefined) data.append('tags', JSON.stringify(context.tags));
+    const base = await getGnosisApiUrl();
     const access = session ? await sessionService.access(session) : null;
     return await new Promise<IGnosisFile>((resolve, reject) => {
       const xhr = new XMLHttpRequest();

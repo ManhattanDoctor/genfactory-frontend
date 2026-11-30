@@ -1,3 +1,4 @@
+import { LoadingIndicator } from './LoadingIndicator';
 import { SelectControl } from './SelectControl';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -78,7 +79,7 @@ export function FileTagFilter({
               <option value="any">Любой из выбранных</option>
             </SelectControl>
           </label>
-          {suggestions.isLoading && <p role="status">Загружаем теги…</p>}
+          {suggestions.isLoading && <LoadingIndicator label="Загружаем теги" />}
           {suggestions.error && (
             <p role="alert">
               Не удалось загрузить теги.{' '}

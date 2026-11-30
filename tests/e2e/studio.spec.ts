@@ -1,3 +1,4 @@
+import { mockApi as interceptApi } from './apiRoutes';
 import { withStudioContext } from '../../src/features/content-studio/studioAgent';
 import { catalogProvider, catalogPage, catalogResponse } from './modelCatalog';
 import { modelTitle } from '../../src/features/catalog/presentation';
@@ -17,7 +18,7 @@ const templates: {
   previewSrc?: string;
   poster?: string;
 }[] = JSON.parse(
-  readFileSync(new URL('../../src/features/content-studio/templates.json', import.meta.url), 'utf8'),
+  readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
 );
 const catalog: IModelDescription[] = JSON.parse(
   readFileSync(new URL('../fixtures/catalog.json', import.meta.url), 'utf8'),
@@ -179,7 +180,7 @@ async function mockApi(page: Page, signedIn = true) {
   await page.route('https://sso.example.test/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<h1>SSO logout</h1>' }),
   );
-  await page.route('**/api/**', async (route) => {
+  await interceptApi(page, async (route) => {
     if (new URL(route.request().url()).pathname === '/api/task' && route.request().method() === 'GET')
       return route.fulfill({ json: [] });
     const url = new URL(route.request().url());
@@ -1064,7 +1065,7 @@ test(
     const sheet = page.getByRole('dialog', { name: 'Шаблоны и настройки', exact: true });
     await expect(sheet).toBeFocused();
     await sheet.getByRole('tab', { name: 'Шаблоны', exact: true }).click();
-    const tags = sheet.getByRole('group', { name: 'Жанры', exact: true });
+    const tags = sheet.getByRole('group', { name: 'Теги', exact: true });
     const list = sheet.locator('#cw-gallery');
     const cards = list.locator('.cw-card');
     await expect(cards.nth(2)).toBeVisible();
@@ -2378,16 +2379,25 @@ test(
     await page.goto('/account');
     const history = page.locator('#balance-history');
     await expect(history.getByText('−9,65 GF', { exact: true })).toBeVisible();
-    await history.getByRole('button', { name: 'Детали операции', exact: true }).click();
+    await history.getByRole('button', { name: 'Детали', exact: true }).click();
     await expect(history.getByText('9,6516 GF', { exact: true })).toBeVisible();
     await expect(history.getByText('Модель вызова · Изображение', { exact: true })).toBeVisible();
     await expect(history.getByText('GPT Image 1 Mini', { exact: true })).toBeVisible();
     await expect(history.getByText('8,219 GF', { exact: true })).toBeVisible();
     await expect(history.getByText('1,4326 GF', { exact: true })).toBeVisible();
-    await expect(history.getByRole('link', { name: 'Беседа №49' })).toHaveAttribute(
+    await expect(history.getByRole('link', { name: 'Беседа', exact: true })).toHaveAttribute(
       'href',
       '/open?conversation=49',
     );
+    for (const width of [320, 390, 780, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const row = history.locator('.transaction-main').first();
+      const title = await row.locator('h3').boundingBox();
+      const amount = await row.locator('.transaction-amount strong').boundingBox();
+      expect(Math.abs(title!.y - amount!.y)).toBeLessThanOrEqual(3);
+      expect(amount!.x).toBeGreaterThanOrEqual(title!.x + title!.width);
+      expect(amount!.x + amount!.width).toBeLessThanOrEqual(width);
+    }
     const bottom = await history.evaluate(
       (el) =>
         el.getBoundingClientRect().bottom -
@@ -3445,7 +3455,7 @@ test(
     await mockApi(page, false);
     let requests = 0;
     let release: (() => void) | undefined;
-    await page.route('**/api/config', async (route) => {
+    await page.route('/api/config', async (route) => {
       requests++;
       if (requests === 1) {
         await new Promise<void>((resolve) => {
@@ -4891,7 +4901,7 @@ test(
       {
         name: 'one.png',
         mimeType: 'image/png',
-        buffer: readFileSync(new URL('../../public/media/templates/2026-11-13/2.png', import.meta.url)),
+        buffer: readFileSync(new URL('../fixtures/legacy-templates/upload.png', import.meta.url)),
       },
       { name: 'broken.pdf', mimeType: 'application/pdf', buffer: Buffer.from('pdf') },
       { name: 'three.mp4', mimeType: 'video/mp4', buffer: Buffer.from('video') },
@@ -4950,7 +4960,7 @@ test(
       Array.from({ length: 4 }, (_, index) => ({
         name: `image-${index}.png`,
         mimeType: 'image/png',
-        buffer: readFileSync(new URL('../../public/media/templates/2026-11-13/2.png', import.meta.url)),
+        buffer: readFileSync(new URL('../fixtures/legacy-templates/upload.png', import.meta.url)),
       })),
     );
     await expect.poll(() => uploads).toBe(4);
@@ -5093,7 +5103,7 @@ for (const pickerMode of [false, true]) {
     await surface.locator('input[type=file]').setInputFiles({
       name: `${'LongName'.repeat(14)}.png`,
       mimeType: 'image/png',
-      buffer: readFileSync(new URL('../../public/media/templates/2026-11-13/2.png', import.meta.url)),
+      buffer: readFileSync(new URL('../fixtures/legacy-templates/upload.png', import.meta.url)),
     });
     const button = surface.getByRole('button', { name: 'Загрузить файл', exact: true });
     try {
@@ -8847,7 +8857,7 @@ for (const path of ['/image', '/chat']) {
 
 test('sign-in error aligns with image cards at desktop and mobile widths', async ({ page }, testInfo) => {
   await mockApi(page, false);
-  await page.route('**/api/config', (route) => route.fulfill({ status: 503, json: {} }));
+  await page.route('/api/config', (route) => route.fulfill({ status: 503, json: {} }));
   await page.goto('/image');
   await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
   const error = page.locator('.sign-in-notice [role="alert"]');
@@ -9600,67 +9610,71 @@ for (const lookupStatus of [200, 404, 503]) {
   });
 }
 
+const publishedImages = [
+  { id: '10', kind: 'image', title: 'Первый шаблон', src: '/media/gallery-1.jpg', prompt: 'Первый промпт' },
+  { id: '11', kind: 'image', title: 'Второй шаблон', src: '/media/gallery-2.jpg', prompt: 'Второй промпт' },
+];
+
+async function mockPublishedImages(page: Page) {
+  await mockApi(page);
+  await page.route('**/genfactory/api/template?*', (route) =>
+    route.fulfill({ json: pagination(publishedImages.map(({ prompt, ...card }) => card)) }),
+  );
+  await page.route(/\/genfactory\/api\/template\/\d+$/, (route) =>
+    route.fulfill({
+      json: publishedImages.find((item) =>
+        route
+          .request()
+          .url()
+          .endsWith('/' + item.id),
+      ),
+    }),
+  );
+}
+
 for (const path of ['/image', '/chat']) {
-  test(`template prompts load on selection and share a kind request on ${path}`, async ({ page }) => {
-    await mockApi(page);
+  test(`template prompts load individually on selection on ${path}`, async ({ page }) => {
+    await mockPublishedImages(page);
     const requests: string[] = [];
     page.on('request', (request) => {
-      if (request.url().includes('/template-prompts/')) requests.push(new URL(request.url()).pathname);
+      if (/\/genfactory\/api\/template\/\d+$/.test(request.url()))
+        requests.push(request.url().split('/').pop()!);
     });
     await page.goto(path);
     if (path === '/chat') await page.getByRole('button', { name: 'Изображение', exact: true }).click();
-    const images = templates.filter((item) => item.kind === 'image');
-    await expect(page.locator('.ds-template-card').first()).toBeVisible();
     expect(requests).toEqual([]);
-    for (const item of images.slice(0, 2)) {
+    for (const item of publishedImages) {
       if (path === '/image')
-        await page.getByRole('button', { name: `Использовать шаблон: ${item.title}`, exact: true }).click();
+        await page.getByRole('button', { name: `Использовать шаблон ${item.title}`, exact: true }).click();
       else await applyVideoTemplate(page, path, item.title);
-      const prompts = JSON.parse(
-        readFileSync(
-          new URL('../../src/features/content-studio/template-prompts/image.json', import.meta.url),
-          'utf8',
-        ),
-      );
-      await expect(page.locator(path === '/image' ? '#img-draft' : '#cw-draft')).toHaveValue(
-        prompts[item.id],
-      );
+      await expect(page.locator(path === '/image' ? '#img-draft' : '#cw-draft')).toHaveValue(item.prompt);
     }
-    expect(requests).toHaveLength(1);
-    expect(requests[0]).toContain('/image.json');
+    expect(requests).toEqual(publishedImages.map((item) => item.id));
   });
 }
 
 test('late template prompt cannot overwrite an edited draft', async ({ page }) => {
-  await mockApi(page);
+  await mockPublishedImages(page);
   let release!: () => void;
   const pending = new Promise<void>((resolve) => {
     release = resolve;
   });
   let started = false;
-  await page.route('**/template-prompts/image.json*', async (route) => {
+  await page.route('**/genfactory/api/template/10', async (route) => {
     started = true;
     await pending;
-    await route.continue();
+    await route.fallback();
   });
   await page.goto('/image');
-  await page
-    .getByRole('button', {
-      name: `Использовать шаблон: ${templates.find((item) => item.kind === 'image')!.title}`,
-      exact: true,
-    })
-    .click();
+  await page.getByRole('button', { name: 'Использовать шаблон Первый шаблон', exact: true }).click();
   await expect.poll(() => started).toBe(true);
   await page.locator('#img-draft').fill('Мой новый текст');
-  const response = page.waitForResponse((response) =>
-    response.url().includes('/template-prompts/image.json'),
-  );
+  const response = page.waitForResponse('**/genfactory/api/template/10');
   release();
   await response;
   await page.evaluate(
     () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
   );
-  await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('#img-draft')).toHaveValue('Мой новый текст');
 });
 

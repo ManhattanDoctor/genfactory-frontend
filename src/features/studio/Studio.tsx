@@ -1,12 +1,10 @@
+import { LoadingIndicator } from '../../components/LoadingIndicator';
+import { savedTemplateId } from '../content-studio/templateCatalog';
 import { LazyImage } from '../../components/LazyImage';
 import { MessageAction } from '../../components/MessageAction';
 import type { VideoComposerTemplate } from './variants';
 import { FileReferenceType } from '../../lib/types';
-import {
-  templatePublicReference,
-  resolvePublicReference,
-  restoredPublicReference,
-} from '../content-studio/templatePublicReference';
+import { restoredPublicReference, usePublicReference } from '../content-studio/templatePublicReference';
 import { syncTemplateDuration, templateTimingError } from '../content-studio/templateRecipe';
 import { catalogQuery } from '../catalog/catalogQuery';
 import type { ITemplateVideoReference } from '../content-studio/materials';
@@ -193,10 +191,11 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const [options, setOptions] = useState<Record<string, unknown>>({});
   const [references, setReferences] = useState<IGnosisFile[]>([]);
   const [templateVideoReference, setTemplateVideoReference] = useState<ITemplateVideoReference>();
-  const publicReference =
-    kind === 'video' && templateVideoReference?.source === 'public'
-      ? resolvePublicReference(templateVideoReference)
-      : undefined;
+  const {
+    file: publicReference,
+    pending: loadingReference,
+    error: referenceError,
+  } = usePublicReference(kind === 'video' ? templateVideoReference : undefined);
   const videoReferences = publicReference ? [publicReference, ...references] : references;
   const fromScratch = freshScope === sourceScope;
   useEffect(() => {
@@ -228,7 +227,8 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const uploadScope = useRef('');
   const uploadEpoch = useRef(0);
   const repeatRequest = useRef<ITaskRequest | null>(null);
-  const busy = creating || (legacy && (pendingSends > 0 || conversation?.status === 'LOADING'));
+  const busy =
+    loadingReference || creating || (legacy && (pendingSends > 0 || conversation?.status === 'LOADING'));
   useEffect(() => {
     if (!focusPrompt || busy) return;
     const frame = requestAnimationFrame(() => {
@@ -562,9 +562,14 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (!pending || pending.key !== currentKey) return;
     pendingDraft.current = null;
     setPrompt(pending.value.prompt);
-    setVideoTemplate(pending.value.videoTemplate);
+    setVideoTemplate(
+      pending.value.videoTemplate && {
+        ...pending.value.videoTemplate,
+        id: savedTemplateId(pending.value.videoTemplate.id),
+      },
+    );
     setVideoTemplateMinimum(pending.value.videoTemplateMinimum || 0);
-    setImageTemplateId(pending.value.imageTemplateId || '');
+    setImageTemplateId(savedTemplateId(pending.value.imageTemplateId || ''));
     setImageTemplateText(pending.value.imageTemplateText || '');
     const sound = model?.schema.properties?.options?.properties?.generateAudio;
     const fixedAudio = sound?.const ?? (sound?.enum?.length === 1 ? sound.enum[0] : undefined);
@@ -725,7 +730,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       setError('Модель отключена администратором. Выберите другую модель.');
       return;
     }
-    if (!model || busy || uploading || submitting.current) return;
+    if (referenceError || !model || busy || uploading || submitting.current) return;
     if (imageBlockedReason) {
       setError(imageBlockedReason);
       return;
@@ -1138,6 +1143,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         retryCatalog={catalogError ? () => void catalog.refetch() : undefined}
         promptInput={promptInput}
         error={
+          referenceError ||
           (catalogError ? 'Не удалось загрузить каталог моделей.' : '') ||
           (digestModel && catalog.isSuccess && !model
             ? 'Модель из дайджеста сейчас недоступна. Выберите другую модель.'
@@ -1159,8 +1165,10 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           if (templateOptions) {
             const chosen = models.find((item) => modelKey(item) === key);
             initializedModel.current = key;
+            const { aspectRatio, size, ...otherOptions } = currentKey === key ? options : {};
             setOptions({
-              ...(currentKey === key ? options : modelDefaults(chosen)),
+              ...modelDefaults(chosen),
+              ...otherOptions,
               ...templateOptions,
               model: value.reference.model,
             });
@@ -1174,16 +1182,19 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         onPrepareTemplate={async (item) => {
           const sid = getSession();
           if (!sid || busy || uploading) return false;
-          const reference = templatePublicReference(item.id);
-          if (item.referenceVideoSrc && !reference) {
-            setError('Видеореференс шаблона недоступен.');
-            return false;
-          }
           draft.changed();
           const previousId = templateVideoReference?.fileId;
           if (previousId) setReferences((current) => current.filter((file) => file.id !== previousId));
           setVideoTemplateMinimum(item.references?.min ?? 0);
-          setTemplateVideoReference(reference ? { templateId: item.id, source: 'public' } : undefined);
+          setTemplateVideoReference(
+            item.referenceVideoSrc
+              ? {
+                  source: 'public',
+                  reference: { type: FileReferenceType.URL, url: item.referenceVideoSrc, mime: 'video/mp4' },
+                  size: item.referenceVideoSize,
+                }
+              : undefined,
+          );
           setError('');
           return true;
         }}
@@ -1847,9 +1858,11 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             />
           ) : idParam && auth.user ? (
             <p className="muted">
-              {conversationId && !conversationQuery.error
-                ? 'Загружаем рабочую беседу…'
-                : 'Выберите беседу в истории или начните новую работу.'}
+              {conversationId && !conversationQuery.error ? (
+                <LoadingIndicator label="Загружаем рабочую беседу" />
+              ) : (
+                'Выберите беседу в истории или начните новую работу.'
+              )}
             </p>
           ) : (
             <div className="studio-empty">

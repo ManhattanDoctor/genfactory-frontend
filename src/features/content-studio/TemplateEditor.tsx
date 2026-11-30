@@ -92,7 +92,7 @@ export function TemplateEditor({
             {item.kind === 'video' ? (
               <video src={item.referenceVideoSrc || item.src} controls playsInline preload="metadata" />
             ) : (
-              <img src={storefrontImage(item.src, 1920)} alt={item.title} />
+              <img src={item.viewSrc || storefrontImage(item.src, 1920)} alt={item.title} />
             )}
             <p className="template-caption">
               {item.referenceVideoSrc
@@ -118,6 +118,7 @@ export function TemplateEditor({
               )}
               {recipe && variables.length > 0 && (
                 <ComposerTemplateFields
+                  fields={item.fields}
                   recipe={recipe}
                   values={values}
                   disabled={false}

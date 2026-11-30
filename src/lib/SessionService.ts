@@ -1,3 +1,4 @@
+import { getGnosisApiUrl } from './runtimeConfig';
 import './transport-polyfills';
 import {
   KeycloakTokenManager,
@@ -7,7 +8,6 @@ import {
 
 export const SESSION_KEY = 'genfactory.session';
 export const TOKEN_KEY = 'genfactory.keycloak.tokens';
-const base = (import.meta.env.VITE_API_BASE || '/api').replace(/\/$/, '');
 
 interface ISession {
   id: string;
@@ -94,6 +94,7 @@ export class SessionService extends OpenIdTokenRefreshableTransport {
     if (!session?.token.refresh) throw new SessionExpiredError();
     // Web Locks serialize rotating refresh tokens across tabs where supported.
     const execute = async () => {
+      const base = await getGnosisApiUrl();
       const current = JSON.parse(localStorage.getItem(TOKEN_KEY) || 'null') as ISession | null;
       if (current?.id !== session.id) throw new DOMException('Сессия изменилась.', 'AbortError');
       if (current.token.refresh !== session.token.refresh) {

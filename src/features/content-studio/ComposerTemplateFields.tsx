@@ -1,3 +1,4 @@
+import type { ITemplate } from './materials';
 import './composer-template.css';
 import { SelectControl } from '../../components/SelectControl';
 import { useState } from 'react';
@@ -9,10 +10,12 @@ const backgroundColors = ['Белый', 'Серый', 'Чёрный'];
 export function ComposerTemplateFields({
   recipe,
   values,
+  fields,
   onChange,
   disabled,
 }: {
   recipe: PromptTemplate;
+  fields?: ITemplate['fields'];
   values: Record<string, string>;
   onChange: (key: string, value: string) => void;
   disabled: boolean;
@@ -22,7 +25,7 @@ export function ComposerTemplateFields({
     <div className="composer-template-fields" role="group" aria-label="Параметры шаблона">
       {recipe.variables.map((key) => {
         const background = /^(BG|BACKGROUND)(?:_COLOR|_SCENE)?$/.test(key) && !recipe.choices.has(key);
-        const label = background ? 'Фон' : templateVariableLabel(key);
+        const label = templateVariableLabel(key, fields);
         const presets = key.endsWith('_COLOR') ? backgroundColors : backgrounds;
         const options = recipe.choices.get(key) || (background ? presets : undefined);
         const value = values[key] || '';

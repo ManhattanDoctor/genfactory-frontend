@@ -6,7 +6,7 @@ import { useRetainedModel } from '../catalog/useRetainedModel';
 import { followsReferenceRatio } from '../catalog/schema';
 import { defaultAssistant } from '../catalog/defaultAssistant';
 import { defaultMediaModels, modelKey } from '../catalog/presentation';
-import { choices, ratioSizes, sizeRatio, suggestedRatios } from './controls';
+import { choices, modelRatios, sizeRatio, suggestedRatios } from './controls';
 import { fields } from './studioConfig';
 import type { IAttachment, StudioMode } from './studioTypes';
 
@@ -115,12 +115,7 @@ export function useStudioModels({
           catalog.data?.[0])
       : undefined);
   const modelProperties = model?.schema.properties?.options?.properties || {};
-  const sizes = ratioSizes(model);
-  const ratioOptions = model
-    ? modelProperties.aspectRatio
-      ? choices(modelProperties.aspectRatio, suggestedRatios)
-      : [...sizes.keys()]
-    : suggestedRatios;
+  const ratioOptions = model ? modelRatios(model) : suggestedRatios;
   const referenceRatio = followsReferenceRatio(
     model,
     attachments.length,

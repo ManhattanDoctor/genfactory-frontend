@@ -116,16 +116,18 @@ function History({ userId }: { userId: number }): ReactElement {
                 <li key={t.id} className="transaction-row">
                   <div className="transaction-main">
                     <TransactionPreview key={t.id} transaction={t} />
-                    <div>
-                      <h3>{transactionTitle(t)}</h3>
-                      <p className="small muted">
-                        <time>{new Date(t.createdDate).toLocaleString('ru-RU')}</time> · №{t.id}
-                      </p>
-                      {t.groupId && <p className="small muted">Группа №{t.groupId}</p>}
+                    <div className="transaction-info">
+                      <div>
+                        <h3>{transactionTitle(t)}</h3>
+                        <p className="small muted">
+                          <time>{new Date(t.createdDate).toLocaleString('ru-RU')}</time> · №{t.id}
+                        </p>
+                        {t.groupId && <p className="small muted">Группа №{t.groupId}</p>}
+                      </div>
                       <div className="transaction-actions">
                         {link && (
                           <Link className="transaction-conversation" to={link}>
-                            Беседа №{t.details!.source!.id}
+                            Беседа
                           </Link>
                         )}
                         <button
@@ -138,7 +140,7 @@ function History({ userId }: { userId: number }): ReactElement {
                             )
                           }
                         >
-                          Детали операции <ChevronDown size={14} />
+                          Детали <ChevronDown size={14} />
                         </button>
                       </div>
                     </div>
@@ -210,7 +212,7 @@ function History({ userId }: { userId: number }): ReactElement {
                             </div>
                           </>
                         )}
-                        {!link && t.details?.source && (
+                        {t.details?.source && t.details.source.type !== 'CONVERSATION' && (
                           <div>
                             <dt>Источник</dt>
                             <dd>

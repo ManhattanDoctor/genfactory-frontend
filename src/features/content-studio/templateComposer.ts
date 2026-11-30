@@ -1,3 +1,4 @@
+import type { ITemplate } from './materials';
 import { PromptTemplate } from './PromptTemplate';
 import { templateVariableLabel } from './templateRecipe';
 
@@ -9,18 +10,27 @@ interface TemplateSlot {
 
 export interface ComposerTemplate {
   text: string;
+  fields?: ITemplate['fields'];
   slots: TemplateSlot[];
   values: Record<string, string>;
 }
 
-function renderSlot(recipe: PromptTemplate, values: Record<string, string>): string {
+function renderSlot(
+  recipe: PromptTemplate,
+  values: Record<string, string>,
+  fields?: ITemplate['fields'],
+): string {
   const missing = recipe.variables.filter((key) => !values[key]?.trim());
   return missing.length
-    ? missing.map((key) => '‹' + templateVariableLabel(key) + '›').join(', ')
+    ? missing.map((key) => '‹' + templateVariableLabel(key, fields) + '›').join(', ')
     : recipe.fill(values);
 }
 
-export function prepareComposerTemplate(source: string, withPhoto: boolean): ComposerTemplate {
+export function prepareComposerTemplate(
+  source: string,
+  withPhoto: boolean,
+  fields?: ITemplate['fields'],
+): ComposerTemplate {
   const recipe = new PromptTemplate(source);
   const values: Record<string, string> = {};
   if (withPhoto) {
@@ -35,11 +45,11 @@ export function prepareComposerTemplate(source: string, withPhoto: boolean): Com
     const start = text.length;
     if (!part.highlighted) text += part.text;
     else {
-      text += renderSlot(new PromptTemplate(part.text), values);
+      text += renderSlot(new PromptTemplate(part.text), values, fields);
       slots.push({ start, end: text.length, expression: part.text });
     }
   }
-  return { text, slots, values };
+  return { text, slots, values, fields };
 }
 
 // Keep bindings outside the edit. Replacing a value directly in the prompt makes that occurrence plain text.
@@ -70,9 +80,9 @@ export function updateComposerField(
   const slots = template.slots.map((slot) => {
     text += template.text.slice(cursor, slot.start);
     const start = text.length;
-    text += renderSlot(new PromptTemplate(slot.expression), values);
+    text += renderSlot(new PromptTemplate(slot.expression), values, template.fields);
     cursor = slot.end;
     return { ...slot, start, end: text.length };
   });
-  return { text: text + template.text.slice(cursor), slots, values };
+  return { ...template, text: text + template.text.slice(cursor), slots, values };
 }

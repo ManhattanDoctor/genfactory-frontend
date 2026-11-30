@@ -1,3 +1,4 @@
+import './prompt-text.css';
 import { useRef, type ReactElement } from 'react';
 import { diffWordsWithSpace } from 'diff';
 import { PromptTemplate, type IPromptPart } from './PromptTemplate';
@@ -31,11 +32,17 @@ export function promptParts(
   return result;
 }
 
-function Parts({ parts }: { parts: Array<IPromptPart> }): ReactElement {
+export function PromptParts({ parts }: { parts: Array<IPromptPart> }): ReactElement {
   return (
     <>
       {parts.map((part, i) =>
-        part.highlighted ? <mark key={i}>{part.text}</mark> : <span key={i}>{part.text}</span>,
+        part.highlighted ? (
+          <mark key={i} className="template-variable">
+            {part.text}
+          </mark>
+        ) : (
+          <span key={i}>{part.text}</span>
+        ),
       )}
     </>
   );
@@ -50,7 +57,7 @@ export function PromptPreview({ parts }: { parts: Array<IPromptPart> }): ReactEl
       aria-readonly="true"
       tabIndex={0}
     >
-      <Parts parts={parts} />
+      <PromptParts parts={parts} />
     </div>
   );
 }
@@ -59,7 +66,15 @@ export function PromptPreview({ parts }: { parts: Array<IPromptPart> }): ReactEl
 export function PromptSource({
   value,
   onChange,
+  label = 'Текст шаблона',
+  id,
+  rows = 7,
+  disabled,
 }: {
+  label?: string;
+  id?: string;
+  rows?: number;
+  disabled?: boolean;
   value: string;
   onChange: (value: string) => void;
 }): ReactElement {
@@ -73,12 +88,14 @@ export function PromptSource({
   return (
     <div className="template-source">
       <pre aria-hidden="true" ref={backdrop}>
-        <Parts parts={parts} />
+        <PromptParts parts={parts} />
         {'\n'}
       </pre>
       <textarea
-        rows={7}
-        aria-label="Текст шаблона"
+        id={id}
+        rows={rows}
+        disabled={disabled}
+        aria-label={label}
         value={value}
         spellCheck={false}
         onScroll={(event) => {

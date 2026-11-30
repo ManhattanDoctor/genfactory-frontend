@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { test, expect } from '@playwright/test';
 const date = '2026-11-05T12:00:00Z';
@@ -34,7 +35,7 @@ for (const width of [390, 1440])
       originals++;
       return route.fulfill({ status: 404, body: '' });
     });
-    await page.route('**/api/**', (route) => {
+    await mockApi(page, (route) => {
       const req = route.request(),
         url = new URL(req.url()),
         path = url.pathname;

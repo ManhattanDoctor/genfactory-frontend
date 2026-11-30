@@ -1,0 +1,31 @@
+.feed-template-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+.template-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(244, 244, 240, 0.08);
+  color: var(--gf-text-2);
+  font-size: 12px;
+}
+.template-chip-remove {
+  background: transparent;
+  color: var(--gf-text-3);
+  border: 0;
+  padding: 0;
+  line-height: 1;
+  cursor: pointer;
+}
+button.template-chip:hover:not(:disabled),
+.template-chip-remove:hover:not(:disabled) {
+  color: var(--gf-text);
+}

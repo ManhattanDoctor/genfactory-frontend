@@ -1,3 +1,4 @@
+import { LoadingButtonLabel } from '../components/LoadingIndicator';
 import type { ReactElement } from 'react';
 import { useState, type ReactNode } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
@@ -86,9 +87,10 @@ export function ConversationNavigation({
               type="button"
               className="agent-nav-project"
               disabled={dialogs.isFetchingNextPage}
+              aria-busy={dialogs.isFetchingNextPage}
               onClick={() => void showMore()}
             >
-              {dialogs.isFetchingNextPage ? 'Загрузка…' : 'Ещё диалоги'}
+              <LoadingButtonLabel busy={dialogs.isFetchingNextPage}>Ещё диалоги</LoadingButtonLabel>
             </button>
           )}
         </div>

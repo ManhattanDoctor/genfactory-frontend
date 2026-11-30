@@ -1,30 +1,34 @@
 import type { IModelDescription, IFileReference } from '../../lib/types';
 import { videoFrames } from '../workspace/videoFrames';
 
+export type TemplateFields = Record<string, { labels: Record<string, string> }>;
+
 export interface ITemplate {
   id: string;
   kind: string;
   title: string;
-  genre: string;
   addedAt?: string;
   prompt: string;
+  fields?: TemplateFields;
   model?: IModelDescription['reference'];
   modelTitle?: string;
   /** Duration from the designer card, or a suggestion for an adaptable recipe. */
   recommendedDuration?: number;
   src: string;
   previewSrc?: string;
+  viewSrc?: string;
   previewRatio?: string;
   poster?: string;
   tags?: string[];
   referenceVideoSrc?: string;
   referenceVideoSize?: number;
-  ratio: string;
+  ratio?: string;
   references?: { min: number; max?: number };
 }
 export type ITemplateCard = Omit<ITemplate, 'prompt'>;
 
 export interface ITemplateVideoReference {
+  size?: number;
   templateId?: string;
   reference?: IFileReference;
   fileId?: number;

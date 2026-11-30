@@ -1,3 +1,4 @@
+import { getGnosisApiUrl } from '../../lib/runtimeConfig';
 import type { QueryClient } from '@tanstack/react-query';
 import type { TransportSocket } from '@ts-core/socket-client';
 import type { ILogger } from '@ts-core/common';
@@ -114,7 +115,7 @@ export class RealtimeService {
   private async connect(generation: number): Promise<void> {
     const { TransportSocket, TransportSocketClient } = await RealtimeService.loadTransport();
     if (!this.isCurrent(generation)) return;
-    const apiBase = new URL(import.meta.env.VITE_API_BASE || '/api', location.origin);
+    const apiBase = new URL(await getGnosisApiUrl(), location.origin);
     const logger: ILogger = {
       log: () => {},
       warn: (message) =>

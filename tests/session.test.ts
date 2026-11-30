@@ -67,7 +67,7 @@ it('coalesces refresh, persists rotated tokens and preserves session identity', 
   vi.stubGlobal('fetch', fetch);
   const first = sessionService.access(id),
     second = sessionService.access(id);
-  expect(fetch).toHaveBeenCalledTimes(1);
+  await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
   resolve(new Response(JSON.stringify({ access: jwt(), refresh: jwt(4000000000, 'rotated') })));
   expect(await Promise.all([first, second])).toEqual([jwt(), jwt()]);
   expect(getSession()).toBe(id);
@@ -86,6 +86,7 @@ it('does not restore tokens when refresh completes after logout', async () => {
     ),
   );
   const request = sessionService.access(id);
+  await vi.waitFor(() => expect(resolve).toBeDefined());
   sessionService.clear();
   resolve(new Response(JSON.stringify({ access: jwt(), refresh: jwt(4000000000, 'rotated') })));
   await expect(request).rejects.toThrow();

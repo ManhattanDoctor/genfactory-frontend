@@ -1,3 +1,4 @@
+import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { test, expect, type Page } from '@playwright/test';
 import { readFileSync } from 'node:fs';
@@ -26,7 +27,7 @@ async function setup(page: Page, delayed = false, fail = false) {
       body: readFileSync(new URL('../fixtures/preview.mp4', import.meta.url)),
     }),
   );
-  await page.route('**/api/**', async (route) => {
+  await mockApi(page, async (route) => {
     if (new URL(route.request().url()).pathname === '/api/task' && route.request().method() === 'GET')
       return route.fulfill({ json: [] });
     const request = route.request(),
