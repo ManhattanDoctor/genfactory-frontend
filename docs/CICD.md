@@ -1,5 +1,7 @@
 # CI/CD Genfactory
 
+С 27 ноября 2026 года прод Genfactory — `https://genfactory.ru/`, демо-стенд — `https://genfactory.gnosisai.ru/`. В форме RELEASE выберите «Демо — genfactory.gnosisai.ru» (по умолчанию) или «Прод — genfactory.ru». Для запуска через CLI передайте выбранную подпись в параметре `target`. В GitHub окружение демо-стенда называется `production`, окружение прода — `genfactory-demo`.
+
 Повторяет схему `gnosis-frontend`: отдельные ручные BUILD и DEPLOY и общий RELEASE, который вызывает их последовательно через reusable workflows. Автоматический production deploy при push не включён.
 
 ## Workflows
@@ -8,7 +10,7 @@
 | -------------------------------- | ---------------------------------- | --------------------------------------------------------------------------------------------------------------- |
 | Frontend checks (`ci.yml`)       | push, pull request, BUILD, вручную | Форматирование, production build, unit, браузерный smoke, service worker, shell, Docker/nginx и container smoke |
 | GENFACTORY — BUILD               | вручную или из RELEASE             | После checks собирает выбранный commit, публикует `latest` и `sha-<commit>` в GHCR, возвращает digest           |
-| GENFACTORY — DEPLOY (PRODUCTION) | вручную с digest или из RELEASE    | По SSH обновляет только контейнер `genfactory-frontend`, проверяет health, при неудаче возвращает предыдущий    |
+| GENFACTORY — DEPLOY              | вручную на демо с digest или из RELEASE    | По SSH обновляет только контейнер `genfactory-frontend`, проверяет health, при неудаче возвращает предыдущий    |
 | GENFACTORY — RELEASE             | вручную                            | BUILD → DEPLOY именно того digest, который вернула сборка                                                       |
 
 Образ: `ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend`. Для деплоя используется `@sha256:…`, а не изменяемый тег `latest`. Checkout использует выбранную при запуске ветку/commit, без жёсткой привязки к `master`. Деплои сериализованы и не отменяют друг друга посередине замены контейнера.

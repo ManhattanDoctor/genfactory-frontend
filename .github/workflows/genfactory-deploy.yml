@@ -1,9 +1,9 @@
-name: GENFACTORY - DEPLOY (PRODUCTION)
+name: GENFACTORY - DEPLOY
 on:
   workflow_dispatch:
     inputs:
       digest:
-        description: Image digest from BUILD (sha256:...)
+        description: Image digest from BUILD (manual deploy to genfactory.gnosisai.ru)
         required: true
         type: string
   workflow_call:
