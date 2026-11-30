@@ -41,6 +41,8 @@ test('an editor can retry one video attachment and save the prepared set togethe
         json: { id: role + '-upload', role, media: role === 'main' ? { src: '/clip.mp4' } : {} },
       });
     }
+    if (url.pathname === '/genfactory/api/admin/template' && req.method() === 'POST')
+      return route.fulfill({ status: 201, json: item });
     if (url.pathname === path) {
       if (req.method() === 'PUT') {
         saved = req.postDataJSON();
@@ -56,7 +58,11 @@ test('an editor can retry one video attachment and save the prepared set togethe
     };
     return route.fulfill({ json: data[url.pathname] ?? { items: [], total: 0, pages: 0 } });
   });
-  await page.goto('/admin/templates/21');
+  await page.goto('/admin/templates');
+  await page.getByRole('button', { name: 'Создать шаблон' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Название').fill('Чашка');
+  await dialog.getByLabel('Тип', { exact: true }).selectOption('video');
   const input = page.locator('input[type=file]');
   const file = (name: string, mimeType: string) => ({ name, mimeType, buffer: Buffer.from('fixture') });
   await input.setInputFiles([
@@ -67,16 +73,15 @@ test('an editor can retry one video attachment and save the prepared set togethe
   await expect(page.getByLabel('Назначение: cup.mp4')).toHaveValue('main');
   await expect(page.getByLabel('Назначение: cover.jpg')).toHaveValue('cover');
   await expect(page.getByLabel('Назначение: steam.mp4')).toHaveValue('reference');
-  const upload = page.getByRole('button', { name: 'Загрузить файлы' });
+  await dialog.getByRole('button', { name: 'Создать шаблон' }).click();
+  await expect(page).toHaveURL(/admin\/templates\/21$/);
   const save = page.getByRole('button', { name: 'Сохранить', exact: true });
-  await upload.click();
+  await save.click();
   await expect(page.getByText('Не удалось загрузить файл.')).toBeVisible();
-  await expect(save).toBeDisabled();
-  await upload.click();
   await expect(save).toBeEnabled();
-  expect(roles.sort()).toEqual(['cover', 'main', 'reference', 'reference']);
   expect(saved).toBeUndefined();
   await save.click();
   await expect.poll(() => saved?.uploads.ids).toEqual(['main-upload', 'cover-upload', 'reference-upload']);
+  expect(roles.sort()).toEqual(['cover', 'main', 'reference', 'reference']);
   expect(saved.lockVersion).toBe(1);
 });

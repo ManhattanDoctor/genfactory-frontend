@@ -1,4 +1,9 @@
-import { TemplateMediaFiles, type TemplateFile } from './TemplateMediaFiles';
+import {
+  TemplateMediaFiles,
+  useTemplateUploads,
+  validTemplateFiles,
+  type TemplateFile,
+} from './TemplateMediaFiles';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { TemplateChip } from '../../components/TemplateChip';
 import { useNavigate } from 'react-router-dom';
@@ -98,6 +103,11 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
     if (next !== id) navigate(next ? `${templateListPath}/${next}` : templateListPath);
   }
   const [creating, setCreating] = useState(false);
+  const [createFiles, setCreateFiles] = useState<TemplateFile[]>([]);
+  const handoff = useRef<{ id: string; files: TemplateFile[] } | undefined>(undefined);
+  useEffect(() => {
+    if (id === handoff.current?.id) handoff.current = undefined;
+  }, [id]);
   const [copyContent, setCopyContent] = useState<TemplateCreateContent>();
   const [title, setTitle] = useState('');
   const [kind, setKind] = useState<'image' | 'video'>('image');
@@ -148,6 +158,8 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
   const create = useMutation({
     mutationFn: () => client.templateCreate(kind, title.trim(), copyContent),
     onSuccess: (item) => {
+      handoff.current = { id: item.id, files: createFiles };
+      setCreateFiles([]);
       setCreating(false);
       setTitle('');
       accept(item);
@@ -155,10 +167,17 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
   });
   function openCreate(title: string, kind: 'image' | 'video', content?: TemplateCreateContent) {
     create.reset();
+    setCreateFiles([]);
     setTitle(title);
     setKind(kind);
     setCopyContent(content);
     setCreating(true);
+  }
+  const canCreate = !create.isPending && !!title.trim() && validTemplateFiles(createFiles);
+  function closeCreate() {
+    if (create.isPending) return;
+    setCreateFiles([]);
+    setCreating(false);
   }
   return (
     <section className={id ? 'template-admin' : 'template-admin page-content library-page'}>
@@ -214,60 +233,59 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
         </header>
       )}
       {creating && (
-        <Modal
-          title="Создать шаблон"
-          onClose={() => {
-            if (!create.isPending) setCreating(false);
-          }}
-        >
+        <Modal title="Создать шаблон" onClose={closeCreate}>
           <form
             className="file-form"
             onSubmit={(event) => {
               event.preventDefault();
-              if (!create.isPending && title.trim()) create.mutate();
+              if (canCreate) create.mutate();
             }}
           >
-            <label>
-              Название
-              <input
-                autoFocus
-                required
-                maxLength={512}
-                value={title}
-                onChange={(e) => setTitle(e.target.value)}
+            <fieldset className="file-form template-create-fields" disabled={create.isPending}>
+              <label>
+                Название
+                <input
+                  autoFocus
+                  required
+                  maxLength={512}
+                  value={title}
+                  onChange={(e) => setTitle(e.target.value)}
+                />
+              </label>
+              <label>
+                Тип
+                <SelectControl
+                  aria-label="Тип"
+                  disabled={!!copyContent || createFiles.length > 0}
+                  value={kind}
+                  onChange={(e) => setKind(e.target.value as typeof kind)}
+                >
+                  <option value="image">Изображение</option>
+                  <option value="video">Видео</option>
+                </SelectControl>
+              </label>
+              {copyContent && (
+                <p className="template-help">
+                  Промпт, теги и настройки будут скопированы. Для копии выберите её файлы.
+                </p>
+              )}
+              <TemplateMediaFiles
+                kind={kind}
+                rows={createFiles}
+                setRows={setCreateFiles}
+                disabled={create.isPending}
               />
-            </label>
-            <label>
-              Тип
-              <SelectControl
-                disabled={!!copyContent}
-                value={kind}
-                onChange={(e) => setKind(e.target.value as typeof kind)}
-              >
-                <option value="image">Изображение</option>
-                <option value="video">Видео</option>
-              </SelectControl>
-            </label>
-            {copyContent && (
-              <p className="template-help">
-                Промпт, теги и настройки будут скопированы. Файлы можно подключить из папки нового шаблона.
-              </p>
-            )}
+            </fieldset>
             {create.isError && (
               <p className="error" role="alert">
                 {errorMessage(create.error)}
               </p>
             )}
             <ModalFooter className="file-form-buttons">
-              <button
-                className="button"
-                type="button"
-                disabled={create.isPending}
-                onClick={() => setCreating(false)}
-              >
+              <button className="button" type="button" disabled={create.isPending} onClick={closeCreate}>
                 Отмена
               </button>
-              <button className="button primary" disabled={create.isPending || !title.trim()}>
+              <button className="button primary" disabled={!canCreate}>
                 Создать шаблон
               </button>
             </ModalFooter>
@@ -278,6 +296,7 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
         detail.data ? (
           <Editor
             key={JSON.stringify([id, detail.data.lockVersion, detail.data.status])}
+            initialFiles={handoff.current?.id === id ? handoff.current.files : []}
             item={detail.data}
             client={client}
             accept={accept}
@@ -425,19 +444,21 @@ function FolderPath({ label, path }: { label: string; path: string }) {
 }
 
 function Editor({
+  initialFiles,
   item,
   client,
   accept,
   duplicate,
   close,
 }: {
+  initialFiles: TemplateFile[];
   item: TemplateDetails;
   client: GenfactoryClient;
   accept: (item: TemplateDetails) => void;
   duplicate: (title: string, kind: 'image' | 'video', content: TemplateCreateContent) => void;
   close: () => void;
 }) {
-  const [files, setFiles] = useState<TemplateFile[]>([]);
+  const { rows: files, setRows: setFiles, uploadFiles } = useTemplateUploads(client, item.id, initialFiles);
   const [title, setTitle] = useState(item.title);
   const [status, setStatus] = useState(item.status);
   const [prompt, setPrompt] = useState(item.content.prompt);
@@ -520,7 +541,7 @@ function Editor({
           title,
           position: position === '' ? null : Number(position),
           ...draftContent(),
-          ...(files.length ? { uploads: { ids: files.map((row) => row.upload!.id) } } : {}),
+          ...(files.length ? { uploads: { ids: await uploadFiles() } } : {}),
           ...(action === 'attach' ? { refreshMedia: true } : {}),
         };
         return client.templateEdit(item, form);
@@ -719,7 +740,13 @@ function Editor({
           </section>
           <section className="template-panel template-editor-files" inert={item.status === 'DELETED'}>
             {item.kind !== 'presentation' && (
-              <TemplateMediaFiles item={item} client={client} rows={files} setRows={setFiles} />
+              <TemplateMediaFiles
+                kind={item.kind}
+                hasMain={!!item.content.media.src}
+                disabled={mutation.isPending}
+                rows={files}
+                setRows={setFiles}
+              />
             )}
             <details>
               <summary>Подключить файлы из существующей папки S3</summary>
@@ -958,11 +985,7 @@ function Editor({
             )}
             <button
               className="button primary"
-              disabled={
-                !dirty ||
-                files.some((row) => !row.upload) ||
-                (files.length > 0 && !item.content.media.src && !files.some((row) => row.role === 'main'))
-              }
+              disabled={!dirty || !validTemplateFiles(files, !!item.content.media.src)}
               onClick={() => mutation.mutate('save')}
             >
               Сохранить

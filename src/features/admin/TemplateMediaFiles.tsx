@@ -3,7 +3,7 @@ import type { Dispatch, SetStateAction } from 'react';
 import { CardPreview } from '../../components/CardPreview';
 import { UploadSurface } from '../../components/UploadSurface';
 import { SelectControl } from '../../components/SelectControl';
-import type { GenfactoryClient, MediaRole, MediaUpload, TemplateDetails } from './GenfactoryClient';
+import type { GenfactoryClient, MediaRole, MediaUpload } from './GenfactoryClient';
 
 export interface TemplateFile {
   key: string;
@@ -43,30 +43,81 @@ function SelectedFilePreview({ file }: { file: File }) {
   );
 }
 
+export function validTemplateFiles(rows: TemplateFile[], hasMain = false): boolean {
+  return (
+    rows.length === 0 ||
+    ((hasMain || rows.some((row) => row.role === 'main')) &&
+      rows.every((row) => row.role && rows.filter((other) => other.role === row.role).length === 1))
+  );
+}
+
+export function useTemplateUploads(client: GenfactoryClient, id: string, initialFiles: TemplateFile[]) {
+  const [rows, setRows] = useState(initialFiles);
+  const requests = useRef(new Set<AbortController>());
+  useEffect(() => {
+    const active = requests.current;
+    return () => {
+      for (const controller of active) controller.abort();
+    };
+  }, []);
+  async function upload(row: TemplateFile): Promise<string> {
+    if (row.upload) return row.upload.id;
+    if (!row.role) throw new Error('Выберите назначение файла.');
+    const controller = new AbortController();
+    requests.current.add(controller);
+    function patch(values: Partial<TemplateFile>) {
+      if (!controller.signal.aborted)
+        setRows((previous) =>
+          previous.map((entry) => (entry.key === row.key ? { ...entry, ...values } : entry)),
+        );
+    }
+    patch({ percent: 0, error: undefined });
+    try {
+      const uploaded = await client.uploadMedia(
+        id,
+        row.role,
+        row.file,
+        (percent) => patch({ percent }),
+        controller.signal,
+      );
+      patch({ upload: uploaded, percent: undefined });
+      return uploaded.id;
+    } catch (error) {
+      patch({ percent: undefined, error: error instanceof Error ? error.message : 'Ошибка загрузки.' });
+      throw error;
+    } finally {
+      requests.current.delete(controller);
+    }
+  }
+  async function uploadFiles(): Promise<string[]> {
+    const results = await Promise.allSettled(rows.map(upload));
+    return results.map((result) => {
+      if (result.status === 'rejected') throw result.reason;
+      return result.value;
+    });
+  }
+  return { rows, setRows, uploadFiles };
+}
+
 export function TemplateMediaFiles({
-  item,
-  client,
+  kind,
+  hasMain = false,
+  disabled,
   rows,
   setRows,
 }: {
-  item: TemplateDetails;
-  client: GenfactoryClient;
+  kind: 'image' | 'video';
+  hasMain?: boolean;
+  disabled: boolean;
   rows: TemplateFile[];
   setRows: Dispatch<SetStateAction<TemplateFile[]>>;
 }) {
   const input = useRef<HTMLInputElement>(null);
-  const requests = useRef(new Map<string, AbortController>());
-  useEffect(() => {
-    const active = requests.current;
-    return () => {
-      for (const operation of active.values()) operation.abort();
-    };
-  }, []);
   function add(files: File[]) {
     setRows((previous) => {
       const next = [...previous];
       for (const file of files) {
-        const choices = roles(file, item.kind);
+        const choices = roles(file, kind);
         const role = choices.find((choice) => !next.some((r) => r.role === choice));
         next.push({ key: crypto.randomUUID(), file, role });
       }
@@ -76,37 +127,11 @@ export function TemplateMediaFiles({
   function patch(key: string, values: Partial<TemplateFile>) {
     setRows((previous) => previous.map((row) => (row.key === key ? { ...row, ...values } : row)));
   }
-  async function upload(row: TemplateFile) {
-    if (!row.role || requests.current.has(row.key)) return;
-    const controller = new AbortController();
-    requests.current.set(row.key, controller);
-    patch(row.key, { percent: 0, error: undefined });
-    try {
-      const uploaded = await client.uploadMedia(
-        item.id,
-        row.role,
-        row.file,
-        (percent) => patch(row.key, { percent }),
-        controller.signal,
-      );
-      patch(row.key, { upload: uploaded, percent: undefined });
-    } catch (error) {
-      if (!controller.signal.aborted)
-        patch(row.key, {
-          error: error instanceof Error ? error.message : 'Ошибка загрузки.',
-          percent: undefined,
-        });
-    } finally {
-      requests.current.delete(row.key);
-    }
-  }
-  const valid = rows.every((row) => row.role && rows.filter((other) => other.role === row.role).length === 1);
-  const pending = rows.filter((row) => !row.upload && row.percent === undefined);
   return (
-    <UploadSurface onFiles={add}>
+    <UploadSurface onFiles={add} disabled={disabled}>
       <h2>Файлы шаблона</h2>
       <p className="template-help">
-        {item.kind === 'video'
+        {kind === 'video'
           ? 'Выберите MP4 с примером результата. Можно добавить обложку и отдельный MP4 для генерации.'
           : 'Выберите JPG, PNG или WebP с примером результата. Обложка создаётся автоматически.'}
       </p>
@@ -116,9 +141,7 @@ export function TemplateMediaFiles({
         type="file"
         multiple
         accept={
-          item.kind === 'video'
-            ? 'video/mp4,image/jpeg,image/png,image/webp'
-            : 'image/jpeg,image/png,image/webp'
+          kind === 'video' ? 'video/mp4,image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp'
         }
         onChange={(e) => {
           add(Array.from(e.target.files || []));
@@ -129,7 +152,7 @@ export function TemplateMediaFiles({
         Выбрать файлы
       </button>
       {rows.map((row) => {
-        const choices = roles(row.file, item.kind);
+        const choices = roles(row.file, kind);
         return (
           <div key={row.key} className="template-panel">
             {choices.length > 0 && <SelectedFilePreview file={row.file} />}
@@ -168,7 +191,6 @@ export function TemplateMediaFiles({
               className="button"
               type="button"
               onClick={() => {
-                requests.current.get(row.key)?.abort();
                 setRows((previous) => previous.filter((r) => r.key !== row.key));
               }}
             >
@@ -177,20 +199,8 @@ export function TemplateMediaFiles({
           </div>
         );
       })}
-      {rows.length > 0 && !item.content.media.src && !rows.some((row) => row.role === 'main') && (
+      {rows.length > 0 && !hasMain && !rows.some((row) => row.role === 'main') && (
         <p role="alert">Выберите основной пример результата.</p>
-      )}
-      {pending.length > 0 && (
-        <button
-          className="button"
-          type="button"
-          disabled={!valid || rows.some((r) => r.percent !== undefined)}
-          onClick={() => {
-            void Promise.all(pending.map(upload));
-          }}
-        >
-          Загрузить файлы
-        </button>
       )}
     </UploadSurface>
   );
