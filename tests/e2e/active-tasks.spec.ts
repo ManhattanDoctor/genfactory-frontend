@@ -248,6 +248,17 @@ for (const confirmed of [false, true]) {
       route.fulfill({
         json: pageOf([
           {
+            id: 241,
+            type: 'CORRECTION',
+            userId: 7,
+            coinId: 'RUB',
+            amount: '10000',
+            debet: 'PR-00',
+            credit: 'CO-00',
+            createdDate: '2026-11-10T12:00:00Z',
+            activatedDate: '2026-11-10T12:00:00Z',
+          },
+          {
             id: 242,
             type: 'TASK_PURCHASE',
             userId: 7,
@@ -277,6 +288,10 @@ for (const confirmed of [false, true]) {
       }),
     );
     await page.goto('/account');
+    const correction = page.locator('.transaction-row').filter({ hasText: 'Корректировка баланса' });
+    await expect(correction).toContainText('+100,00 GF');
+    await expect(correction.getByRole('button', { name: 'Детали' })).toHaveCount(0);
+    await expect(correction.locator('.transaction-details')).toHaveCount(0);
     await page.getByRole('button', { name: 'Детали' }).click();
     const details = page.locator('.transaction-details');
     if (confirmed) {

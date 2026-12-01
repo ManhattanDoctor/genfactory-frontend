@@ -441,7 +441,7 @@ export function MediaPreview({
         )}
         {isText && saved ? (
           textFile.isPending ? (
-            <LoadingIndicator label="Загружаем текст" />
+            <LoadingIndicator centered label="Загружаем текст" />
           ) : textFile.error ? (
             <>
               <FilePlaceholder file={current} />

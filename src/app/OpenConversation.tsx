@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../components/LoadingIndicator';
 import type { ReactElement } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -26,7 +27,7 @@ export function OpenConversation(): ReactElement {
   return (
     <div className="page-content">
       {loading || (user && result.isPending) ? (
-        <p role="status">Открываем беседу…</p>
+        <LoadingIndicator centered label="Открываем беседу…" />
       ) : !user ? (
         <button className="button" onClick={() => void signIn()}>
           Войти

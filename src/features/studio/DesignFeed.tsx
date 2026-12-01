@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { storefrontOriginal } from '../../lib/storefrontImage';
 import { useMemo, useState, type ComponentProps, type ReactElement } from 'react';
 import { Download, RotateCcw, Trash2 } from 'lucide-react';
@@ -48,6 +49,7 @@ export function DesignFeed({
   tab,
   onTab,
   archive,
+  loadingTemplates,
   onApplyArchive,
   onApply,
   busy,
@@ -59,6 +61,7 @@ export function DesignFeed({
   tab: FeedTab;
   onTab: (tab: FeedTab) => void;
   archive: ITemplateCard[];
+  loadingTemplates: boolean;
   onApplyArchive: (card: ITemplateCard) => void;
   onApply: (card: FeedCard) => void;
   busy: boolean;
@@ -157,6 +160,9 @@ export function DesignFeed({
         </div>
       </div>
       <div className={tab === 'generations' ? 'wall generation-wall' : 'wall'} role="tabpanel">
+        {loadingTemplates && tab !== 'generations' && content.length === 0 && (
+          <LoadingIndicator centered label="Загружаем шаблоны" />
+        )}
         <Masonry {...layout} ordered={tab !== 'generations'}>
           {content}
         </Masonry>

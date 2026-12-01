@@ -300,7 +300,7 @@
   color: var(--gf-text);
   font-size: 15px;
   line-height: 1.4;
-  padding: 4px 8px 6px;
+  padding: 4px 0 6px;
 }
 .gf-section-main .image-workspace .img-dock textarea::placeholder {
   color: var(--gf-text-3);
@@ -506,7 +506,7 @@
   color: var(--gf-text);
   font-size: 15px;
   line-height: 1.4;
-  padding: 4px 8px 6px;
+  padding: 4px 0 6px;
 }
 .gf-section-main .content-studio #cw-draft::placeholder {
   color: var(--gf-text-3);
@@ -1335,7 +1335,7 @@
     padding: 8px 10px 12px;
   }
 }
-dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog) {
+dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .template-create-dialog) {
   --modal-gutter: 18px;
   width: min(440px, calc(100% - 40px));
   max-height: min(90dvh, 640px);
@@ -1346,7 +1346,7 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog) {
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   overflow: auto;
 }
-:is(.account-topup, .folder-create-dialog, .file-move-dialog)::backdrop {
+:is(.account-topup, .folder-create-dialog, .file-move-dialog, .template-create-dialog)::backdrop {
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(6px);
 }
@@ -1354,7 +1354,7 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog) {
   align-items: center;
   margin-bottom: 12px;
 }
-:is(.account-topup, .folder-create-dialog, .file-move-dialog) .modal-head h2 {
+:is(.account-topup, .folder-create-dialog, .file-move-dialog, .template-create-dialog) .modal-head h2 {
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -1410,7 +1410,7 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog) {
 }
 .gf-section-main .content-studio #creative-workspace #cw-draft {
   height: auto;
-  padding: 4px 8px 6px;
+  padding: 4px 0 6px;
   min-height: 44px;
   max-height: 140px;
   font-size: 15px;
@@ -1808,7 +1808,7 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog) {
   height: auto;
   min-height: 44px;
   max-height: 120px;
-  padding: 4px 8px 6px;
+  padding: 4px 0 6px;
   color: var(--gf-text);
   font: inherit;
   font-size: 15px;
@@ -1898,6 +1898,11 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog) {
   background: rgba(18, 18, 22, 0.97);
   color: var(--gf-text);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+}
+.image-aspect-popup > .aspect-title {
+  margin-inline: -10px;
+  padding-inline: 20px;
+  border-bottom: 1px solid var(--gf-border);
 }
 .aspect-title {
   padding: 6px 10px 8px;
@@ -2020,9 +2025,8 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog) {
   }
   .design-image-settings > .modal-head {
     position: static;
-    margin: 0 0 10px;
-    padding: 0;
-    border: 0;
+    margin: 0 -16px 10px;
+    padding: 0 16px 10px;
   }
   .design-image-settings .modal-head h2 {
     font-size: 15px;
@@ -2172,7 +2176,7 @@ dialog.modal.folder-create-dialog {
 .folder-create-dialog .file-form {
   gap: 16px;
 }
-.folder-create-dialog .file-form label {
+:is(.folder-create-dialog, .template-create-dialog) .file-form label {
   gap: 6px;
   font-size: 13px;
   line-height: 1.45;
@@ -2181,7 +2185,7 @@ dialog.modal.folder-create-dialog {
 .folder-create-dialog .file-form-buttons > button {
   flex: none;
 }
-.folder-create-dialog .file-form input {
+:is(.folder-create-dialog, .template-create-dialog) .file-form input {
   height: 44px;
   padding: 0 12px;
   border-radius: 12px;
@@ -2232,7 +2236,7 @@ dialog.modal.folder-create-dialog {
     height: min(78dvh, 720px);
     max-height: 100dvh;
     margin: 0;
-    padding: 12px 16px 24px;
+    padding: 12px 0 24px;
     border: 1px solid var(--gf-border);
     border-radius: 20px 20px 0 0;
     color: var(--gf-text);
@@ -2255,8 +2259,9 @@ dialog.modal.folder-create-dialog {
     display: flex;
     flex-direction: column;
     flex: none;
-    padding: 0;
+    padding: 0 16px 8px;
     gap: 0;
+    border-bottom: 1px solid var(--gf-border);
   }
   .gf-section-main .studio-gallery-sheet .mobile-gallery-close {
     display: block;
@@ -2296,7 +2301,7 @@ dialog.modal.folder-create-dialog {
   }
   .gf-section-main .studio-gallery-sheet .cw-gallery-body {
     height: auto;
-    padding: 12px 0 0;
+    padding: 12px 16px 0;
   }
 }
 .library-section-heading h2 {
@@ -2362,13 +2367,12 @@ dialog.modal.folder-create-dialog {
   opacity: 0.45;
 }
 
-dialog:is(.account-topup, .folder-create-dialog) .modal-head {
+dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-head {
   position: static;
-  margin: 0 0 var(--dialog-head-gap, 12px);
-  padding: 0;
-  border: 0;
+  margin: 0 calc(-1 * var(--modal-gutter)) var(--dialog-head-gap, 12px);
+  padding: 0 var(--modal-gutter) 12px;
 }
-dialog:is(.account-topup, .folder-create-dialog) .modal-head .icon-button {
+dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-head .icon-button {
   width: 44px;
   height: 44px;
   border: 0;
@@ -2376,11 +2380,11 @@ dialog:is(.account-topup, .folder-create-dialog) .modal-head .icon-button {
   background: rgba(244, 244, 240, 0.06);
   color: var(--gf-text-2);
 }
-dialog:is(.account-topup, .folder-create-dialog) .modal-head .icon-button:hover {
+dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-head .icon-button:hover {
   background: rgba(244, 244, 240, 0.1);
   color: var(--gf-text);
 }
-dialog:is(.account-topup, .folder-create-dialog) .modal-head svg {
+dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-head svg {
   width: 18px;
   height: 18px;
   stroke-width: 1.7;
@@ -2418,20 +2422,21 @@ dialog.account-topup .topup-field input {
   font-variant-numeric: tabular-nums;
 }
 dialog.account-topup .topup-field input:focus,
-.folder-create-dialog .file-form input:focus {
+:is(.folder-create-dialog, .template-create-dialog) .file-form input:focus {
   outline: none;
   border-color: var(--focus-border);
   box-shadow: var(--focus-shadow);
 }
-dialog.modal:is(.account-topup, .folder-create-dialog) .modal-footer {
+dialog.modal:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-footer {
   position: static;
-  margin: 0;
-  padding: 0;
-  border: 0;
+  margin: 0 calc(-1 * var(--modal-gutter));
+  padding: 14px var(--modal-gutter) 0;
   background: transparent;
   gap: 8px;
 }
-dialog:is(.account-topup, .library-picker, .folder-create-dialog) .modal-footer .button {
+dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-create-dialog)
+  .modal-footer
+  .button {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid rgba(244, 244, 240, 0.1);
@@ -2441,12 +2446,16 @@ dialog:is(.account-topup, .library-picker, .folder-create-dialog) .modal-footer 
   font-weight: 650;
   border-radius: 12px;
 }
-dialog:is(.account-topup, .library-picker, .folder-create-dialog) .modal-footer .primary {
+dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-create-dialog)
+  .modal-footer
+  .primary {
   border: 0;
   background: var(--gf-accent);
   color: #111;
 }
-dialog:is(.account-topup, .library-picker, .folder-create-dialog) .modal-footer .primary:disabled {
+dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-create-dialog)
+  .modal-footer
+  .primary:disabled {
   opacity: 0.4;
   cursor: not-allowed;
 }
@@ -2483,6 +2492,12 @@ dialog:is(.account-topup, .library-picker, .folder-create-dialog) .modal-footer 
   width: 44px;
   height: 44px;
   flex: 0 0 44px;
+  border-radius: 12px;
+  border: 1px solid rgba(244, 244, 240, 0.08);
+  background: rgba(244, 244, 240, 0.05);
+}
+.gf-section-main .library-page > .file-browser .file-toolbar button[aria-busy='true'] {
+  min-height: 44px;
   border-radius: 12px;
   border: 1px solid rgba(244, 244, 240, 0.08);
   background: rgba(244, 244, 240, 0.05);

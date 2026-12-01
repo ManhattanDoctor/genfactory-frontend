@@ -110,6 +110,7 @@ function History({ userId }: { userId: number }): ReactElement {
           <ol className="transaction-list">
             {query.data.items.map((t) => {
               const link = conversationLink(t);
+              const hasDetails = t.type !== 'CORRECTION';
               const parts = breakdown(t);
               const expense = direction(t) === 'expense';
               return (
@@ -124,25 +125,29 @@ function History({ userId }: { userId: number }): ReactElement {
                         </p>
                         {t.groupId && <p className="small muted">Группа №{t.groupId}</p>}
                       </div>
-                      <div className="transaction-actions">
-                        {link && (
-                          <Link className="transaction-conversation" to={link}>
-                            Беседа
-                          </Link>
-                        )}
-                        <button
-                          className="transaction-conversation transaction-toggle"
-                          aria-expanded={expanded.includes(t.id)}
-                          aria-controls={`transaction-detail-${t.id}`}
-                          onClick={() =>
-                            setExpanded((v) =>
-                              v.includes(t.id) ? v.filter((id) => id !== t.id) : [...v, t.id],
-                            )
-                          }
-                        >
-                          Детали <ChevronDown size={14} />
-                        </button>
-                      </div>
+                      {(link || hasDetails) && (
+                        <div className="transaction-actions">
+                          {link && (
+                            <Link className="transaction-conversation" to={link}>
+                              Беседа
+                            </Link>
+                          )}
+                          {hasDetails && (
+                            <button
+                              className="transaction-conversation transaction-toggle"
+                              aria-expanded={expanded.includes(t.id)}
+                              aria-controls={`transaction-detail-${t.id}`}
+                              onClick={() =>
+                                setExpanded((v) =>
+                                  v.includes(t.id) ? v.filter((id) => id !== t.id) : [...v, t.id],
+                                )
+                              }
+                            >
+                              Детали <ChevronDown size={14} />
+                            </button>
+                          )}
+                        </div>
+                      )}
                     </div>
                     <div className={`transaction-amount ${expense ? 'expense' : 'income'}`}>
                       <strong>
@@ -154,86 +159,88 @@ function History({ userId }: { userId: number }): ReactElement {
                       </span>
                     </div>
                   </div>
-                  <div
-                    id={`transaction-detail-${t.id}`}
-                    className="transaction-details"
-                    hidden={!expanded.includes(t.id)}
-                  >
-                    <div className="details-content">
-                      {parts && (
-                        <>
-                          <div className="cost-line">
-                            <span>Точная сумма {t.activatedDate ? 'операции' : 'к проведению'}</span>
-                            <strong>{transactionAmount(t.amount, t.coinId, true)}</strong>
-                          </div>
-                          <div className="cost-breakdown">
-                            {parts.map((part, index) => (
-                              <div className="cost-line" key={index}>
-                                <span>{part.label}</span>
-                                <span>{transactionAmount(part.amount, t.coinId, true)}</span>
-                              </div>
-                            ))}
-                          </div>
-                          <p className="small muted">Входит в общую сумму.</p>
-                        </>
-                      )}
-                      <dl className="transaction-facts">
-                        {t.details?.options?.model && (
-                          <div>
-                            <dt>
-                              {t.details.model?.includes('CONVERSATION') ? 'Модель ассистента' : 'Модель'}
-                            </dt>
-                            <dd>
-                              {modelTitle({
-                                reference: {
-                                  provider: t.details.model || '',
-                                  model: t.details.options.model,
-                                },
-                                name: t.details.options.model,
-                              })}
-                            </dd>
-                          </div>
-                        )}
-                        {transactionModels(t).map((item, index) => (
-                          <div key={index}>
-                            <dt>{item.label}</dt>
-                            <dd>{modelTitle({ reference: item.reference, name: item.reference.model })}</dd>
-                          </div>
-                        ))}
-                        {t.details?.consumption?.model && (
+                  {hasDetails && (
+                    <div
+                      id={`transaction-detail-${t.id}`}
+                      className="transaction-details"
+                      hidden={!expanded.includes(t.id)}
+                    >
+                      <div className="details-content">
+                        {parts && (
                           <>
-                            <div>
-                              <dt>Входящие токены</dt>
-                              <dd>{t.details.consumption.model.input?.toLocaleString('ru-RU') ?? '-'}</dd>
+                            <div className="cost-line">
+                              <span>Точная сумма {t.activatedDate ? 'операции' : 'к проведению'}</span>
+                              <strong>{transactionAmount(t.amount, t.coinId, true)}</strong>
                             </div>
-                            <div>
-                              <dt>Исходящие токены</dt>
-                              <dd>{t.details.consumption.model.output?.toLocaleString('ru-RU') ?? '-'}</dd>
+                            <div className="cost-breakdown">
+                              {parts.map((part, index) => (
+                                <div className="cost-line" key={index}>
+                                  <span>{part.label}</span>
+                                  <span>{transactionAmount(part.amount, t.coinId, true)}</span>
+                                </div>
+                              ))}
                             </div>
+                            <p className="small muted">Входит в общую сумму.</p>
                           </>
                         )}
-                        {t.details?.source && t.details.source.type !== 'CONVERSATION' && (
-                          <div>
-                            <dt>Источник</dt>
-                            <dd>
-                              {t.details.source.type === 'FILE'
-                                ? 'Файл'
-                                : t.details.source.type === 'AGENT_GRAPH_RUN'
-                                  ? 'Запуск агента'
-                                  : t.details.source.type}{' '}
-                              №{t.details.source.id}
-                            </dd>
-                          </div>
-                        )}
-                        {t.activatedDate && (
-                          <div>
-                            <dt>Проведена</dt>
-                            <dd>{new Date(t.activatedDate).toLocaleString('ru-RU')}</dd>
-                          </div>
-                        )}
-                      </dl>
+                        <dl className="transaction-facts">
+                          {t.details?.options?.model && (
+                            <div>
+                              <dt>
+                                {t.details.model?.includes('CONVERSATION') ? 'Модель ассистента' : 'Модель'}
+                              </dt>
+                              <dd>
+                                {modelTitle({
+                                  reference: {
+                                    provider: t.details.model || '',
+                                    model: t.details.options.model,
+                                  },
+                                  name: t.details.options.model,
+                                })}
+                              </dd>
+                            </div>
+                          )}
+                          {transactionModels(t).map((item, index) => (
+                            <div key={index}>
+                              <dt>{item.label}</dt>
+                              <dd>{modelTitle({ reference: item.reference, name: item.reference.model })}</dd>
+                            </div>
+                          ))}
+                          {t.details?.consumption?.model && (
+                            <>
+                              <div>
+                                <dt>Входящие токены</dt>
+                                <dd>{t.details.consumption.model.input?.toLocaleString('ru-RU') ?? '-'}</dd>
+                              </div>
+                              <div>
+                                <dt>Исходящие токены</dt>
+                                <dd>{t.details.consumption.model.output?.toLocaleString('ru-RU') ?? '-'}</dd>
+                              </div>
+                            </>
+                          )}
+                          {t.details?.source && t.details.source.type !== 'CONVERSATION' && (
+                            <div>
+                              <dt>Источник</dt>
+                              <dd>
+                                {t.details.source.type === 'FILE'
+                                  ? 'Файл'
+                                  : t.details.source.type === 'AGENT_GRAPH_RUN'
+                                    ? 'Запуск агента'
+                                    : t.details.source.type}{' '}
+                                №{t.details.source.id}
+                              </dd>
+                            </div>
+                          )}
+                          {t.activatedDate && (
+                            <div>
+                              <dt>Проведена</dt>
+                              <dd>{new Date(t.activatedDate).toLocaleString('ru-RU')}</dd>
+                            </div>
+                          )}
+                        </dl>
+                      </div>
                     </div>
-                  </div>
+                  )}
                 </li>
               );
             })}

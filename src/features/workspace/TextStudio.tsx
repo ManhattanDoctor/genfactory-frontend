@@ -640,6 +640,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
               Ваш запрос
             </label>
             <textarea
+              data-generation-prompt
               id="text-prompt"
               rows={7}
               maxLength={24000}
@@ -697,7 +698,9 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
                     setToolIds([]);
                   }}
                 >
-                  {!models.data?.length && <option>Загружаем модели…</option>}
+                  {!models.data?.length && (
+                    <option>{models.isLoading ? 'Загружаем модели…' : 'Нет доступных моделей'}</option>
+                  )}
                   {[...(models.data || [])]
                     .sort((a, b) => modelTitle(a).localeCompare(modelTitle(b), 'ru', { numeric: true }))
                     .map((m) => (

@@ -39,6 +39,7 @@ export function ComposerTextarea({
   return (
     <textarea
       {...props}
+      data-generation-prompt
       ref={inputRef}
       value={value}
       style={{

@@ -93,7 +93,9 @@ textarea {
   textarea,
   select
 ):is([readonly], :disabled, [inert] *) {
-  background-color: var(--field-inactive-background) !important;
+  &:not([data-generation-prompt]) {
+    background-color: var(--field-inactive-background) !important;
+  }
   border-color: var(--field-inactive-border) !important;
   color: var(--gf-text-3, var(--muted)) !important;
   opacity: 1;
@@ -1366,6 +1368,20 @@ a svg {
   border-right-color: transparent;
   border-radius: 50%;
   animation: spin 0.8s linear infinite;
+}
+.loading-region {
+  width: 100%;
+  min-height: 96px;
+  display: grid;
+  place-items: center;
+}
+.loading-region > .spinner,
+.media-preview-loader > .spinner,
+.empty-state > .spinner {
+  width: 32px;
+  height: 32px;
+  border-width: 3px;
+  color: var(--accent);
 }
 .library-toolbar {
   display: flex;

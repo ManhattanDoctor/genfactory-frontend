@@ -172,6 +172,7 @@ export function AgentWorkspace({
           </div>
         )}
         <textarea
+          data-generation-prompt
           id="agent-draft"
           ref={area}
           aria-label="Вопрос"

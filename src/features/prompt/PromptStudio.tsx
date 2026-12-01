@@ -551,6 +551,7 @@ function PromptEditor(): ReactElement {
           </div>
         )}
         <textarea
+          data-generation-prompt
           id="gp-note"
           aria-label="Что сохранить или изменить?"
           rows={3}

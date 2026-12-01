@@ -373,6 +373,7 @@ function AudioEditor(): ReactElement {
                 Текст для озвучки
               </label>
               <textarea
+                data-generation-prompt
                 id="audio-text"
                 rows={8}
                 value={text}

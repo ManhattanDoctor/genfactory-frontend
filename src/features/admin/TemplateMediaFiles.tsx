@@ -1,3 +1,4 @@
+import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
 import { CardPreview } from '../../components/CardPreview';
@@ -129,35 +130,37 @@ export function TemplateMediaFiles({
   }
   return (
     <UploadSurface onFiles={add} disabled={disabled}>
-      <h2>Файлы шаблона</h2>
-      <p className="template-help">
-        {kind === 'video'
-          ? 'Выберите MP4 с примером результата. Можно добавить обложку и отдельный MP4 для генерации.'
-          : 'Выберите JPG, PNG или WebP с примером результата. Обложка создаётся автоматически.'}
-      </p>
-      <input
-        hidden
-        ref={input}
-        type="file"
-        multiple
-        accept={
-          kind === 'video' ? 'video/mp4,image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp'
-        }
-        onChange={(e) => {
-          add(Array.from(e.target.files || []));
-          e.target.value = '';
-        }}
-      />
-      <button className="button" type="button" onClick={() => input.current?.click()}>
-        Выбрать файлы
-      </button>
+      <div className="template-upload-controls">
+        <h2>Файлы шаблона</h2>
+        <p className="template-help">
+          {kind === 'video'
+            ? 'Выберите MP4 с примером результата. Можно добавить обложку и отдельный MP4 для генерации.'
+            : 'Выберите JPG, PNG или WebP с примером результата. Обложка создаётся автоматически.'}
+        </p>
+        <input
+          hidden
+          ref={input}
+          type="file"
+          multiple
+          accept={
+            kind === 'video' ? 'video/mp4,image/jpeg,image/png,image/webp' : 'image/jpeg,image/png,image/webp'
+          }
+          onChange={(e) => {
+            add(Array.from(e.target.files || []));
+            e.target.value = '';
+          }}
+        />
+        <button className="button" type="button" onClick={() => input.current?.click()}>
+          Выбрать файлы
+        </button>
+      </div>
       {rows.map((row) => {
         const choices = roles(row.file, kind);
         return (
-          <div key={row.key} className="template-panel">
+          <div key={row.key} className="template-upload-file">
             {choices.length > 0 && <SelectedFilePreview file={row.file} />}
             <label>
-              {row.file.name}
+              <span title={row.file.name}>{row.file.name}</span>
               <SelectControl
                 aria-label={'Назначение: ' + row.file.name}
                 value={row.role || ''}
@@ -188,13 +191,15 @@ export function TemplateMediaFiles({
             {row.upload && <span role="status">Готов к сохранению</span>}
             {row.error && <p role="alert">{row.error}</p>}
             <button
-              className="button"
+              className="icon-button template-upload-remove"
               type="button"
+              aria-label={'Убрать файл ' + row.file.name}
+              title="Убрать файл"
               onClick={() => {
                 setRows((previous) => previous.filter((r) => r.key !== row.key));
               }}
             >
-              Убрать файл
+              <X size={16} aria-hidden="true" />
             </button>
           </div>
         );

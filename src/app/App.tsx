@@ -73,7 +73,9 @@ export function App(): ReactElement {
     '/admin/credits': [
       'Выдача кредитов',
       auth.creditAccessLoading ? (
-        <LoadingIndicator label="Проверяем права доступа" />
+        <div className="empty-state">
+          <LoadingIndicator label="Проверяем права доступа" />
+        </div>
       ) : auth.canGrantCredits && auth.session ? (
         <AdminCredits key={auth.session} session={auth.session} />
       ) : (
@@ -85,7 +87,9 @@ export function App(): ReactElement {
     '/admin/templates': [
       'Шаблоны',
       auth.templateAccessLoading ? (
-        <LoadingIndicator label="Проверяем права доступа" />
+        <div className="empty-state">
+          <LoadingIndicator label="Проверяем права доступа" />
+        </div>
       ) : auth.canEditTemplates ? (
         <AdminTemplates id={templateId} key={auth.session} session={auth.session!} />
       ) : (

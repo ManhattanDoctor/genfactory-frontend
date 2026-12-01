@@ -231,11 +231,7 @@ export function History(): ReactElement {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-          {(list.isPending || searching) && (
-            <p className="history-feedback">
-              <LoadingIndicator label="Загружаем беседы" />
-            </p>
-          )}
+          {searching && !list.isPending && <LoadingIndicator centered label="Загружаем беседы" />}
           {list.error && (
             <p className="error" role="alert">
               Не удалось загрузить беседы.{' '}
@@ -313,7 +309,12 @@ export function History(): ReactElement {
               </div>
             </div>
           )}
-          <div className="history-list">
+          <div className="history-list" aria-busy={list.isPending}>
+            {list.isPending && (
+              <span className="sr-only" role="status">
+                Загружаем беседы
+              </span>
+            )}
             {list.isPending && !visible.length && (
               <Masonry ordered>
                 {Array.from({ length: 8 }, (_, index) => (

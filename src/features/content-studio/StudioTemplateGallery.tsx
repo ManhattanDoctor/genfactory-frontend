@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { memo, useMemo, type ReactElement } from 'react';
 import { Heart } from 'lucide-react';
 import type { ITemplateCard } from './materials';
@@ -12,6 +13,7 @@ interface Props {
   toggleFavorite: (id: string) => void;
   tags: string[];
   visible: ITemplateCard[];
+  loading: boolean;
   busy: boolean;
   pick: (item: ITemplateCard) => Promise<void>;
 }
@@ -24,6 +26,7 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
   toggleFavorite,
   tags,
   visible,
+  loading,
   busy,
   pick,
 }: Props): ReactElement {
@@ -123,7 +126,8 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
             ))}
           </Masonry>
         )}
-        {!visible.length && (
+        {loading && <LoadingIndicator centered label="Загружаем шаблоны" />}
+        {!loading && !visible.length && (
           <p className="cw-gallery-empty">
             {favoritesOnly ? 'В избранном пока ничего нет.' : 'Таких шаблонов нет.'}
           </p>

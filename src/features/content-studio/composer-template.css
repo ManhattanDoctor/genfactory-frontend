@@ -1,7 +1,7 @@
 .feed-template-fields .composer-template-fields {
   max-height: min(28dvh, 220px);
   overflow-y: auto;
-  margin-bottom: 8px;
+  margin-bottom: 0;
 }
 .composer-template-fields {
   display: grid;

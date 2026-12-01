@@ -79,7 +79,7 @@ export function FileTagFilter({
               <option value="any">Любой из выбранных</option>
             </SelectControl>
           </label>
-          {suggestions.isLoading && <LoadingIndicator label="Загружаем теги" />}
+          {suggestions.isLoading && <LoadingIndicator centered label="Загружаем теги" />}
           {suggestions.error && (
             <p role="alert">
               Не удалось загрузить теги.{' '}

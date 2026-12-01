@@ -2,8 +2,8 @@ import { mockApi } from './apiRoutes';
 import { expect, test } from '@playwright/test';
 import { mockSession } from './session';
 
-for (const access of ['denied', 'exact', 'search']) {
-  const allowed = access !== 'denied';
+for (const access of ['denied', 'no-search', 'exact', 'search']) {
+  const allowed = access === 'exact' || access === 'search';
   test(`credit administration enforces access and confirms the exact amount (${access})`, async ({
     page,
   }) => {
@@ -19,14 +19,23 @@ for (const access of ['denied', 'exact', 'search']) {
       if (path === '/api/init') data = { user: { id: 7 }, balances: { RUB: '0' } };
       if (path === '/genfactory/api/session') data = { resources: { genfactory: [] } };
       if (path === '/api/openId/resources')
-        data = allowed
-          ? [
-              { name: 'coin-balance', scopes: ['edit', 'read'] },
-              { name: 'user', scopes: access === 'search' ? ['read', 'search'] : ['read'] },
-            ]
-          : [];
+        data =
+          access !== 'denied'
+            ? [
+                { name: 'coin-balance', scopes: ['edit', 'read'] },
+                { name: 'user', scopes: allowed ? ['read', 'search'] : ['read'] },
+              ]
+            : [];
       if (decodeURIComponent(path) === '/api/userSearch/Мария')
-        data = [{ id: 14, login: 'credit-test@example.test', preferences: { name: 'Мария' } }];
+        data = [
+          {
+            id: 14,
+            login: 'credit-test@example.test',
+            preferences: { name: 'Мария', picture: 'https://avatar.example.test/photo' },
+          },
+          { id: 15, preferences: { name: 'Мария', picture: 'https://avatar.example.test/missing' } },
+          { id: 16, preferences: { name: 'Мария' } },
+        ];
       if (path === '/api/management/user/14') data = { id: 14, login: 'credit-test@example.test' };
       if (path === '/api/coin/14/accounts') data = { RUB: credits.length ? '125025' : '0' };
       if (path === '/api/coin/balance') {
@@ -50,25 +59,61 @@ for (const access of ['denied', 'exact', 'search']) {
       available: el.parentElement!.clientWidth,
     }));
     expect(layout.page).toBe(layout.available);
+    let release!: () => void;
+    const balanceGate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/coin/14/accounts', async (route) => {
+      await balanceGate;
+      await route.fallback();
+    });
     if (access === 'search') {
       await page.setViewportSize({ width: 390, height: 844 });
+      await page.route('https://avatar.example.test/*', (route) => {
+        expect(route.request().headers().referer).toBeUndefined();
+        if (route.request().url().endsWith('/missing')) return route.fulfill({ status: 404, body: '' });
+        return route.fulfill({
+          contentType: 'image/svg+xml',
+          body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>',
+        });
+      });
       const input = page.getByRole('combobox', { name: 'Получатель кредитов' });
       await input.fill('Мария');
       await expect(page.getByRole('option', { name: /Мария.*ID 14/ })).toBeVisible();
+      await expect
+        .poll(() => page.locator('#credit-match-14 img').evaluate((el: HTMLImageElement) => el.naturalWidth))
+        .toBe(24);
+      for (const id of [15, 16]) await expect(page.locator('#credit-match-' + id + ' svg')).toBeVisible();
       await expect(page.getByRole('option', { selected: true })).toContainText('Мария');
       await input.press('Enter');
       await expect(input).toHaveValue('14');
     } else {
-      await page.getByLabel('Логин или ID пользователя').fill('14');
+      await page.getByLabel('Получатель кредитов').fill('14');
       await page.getByRole('button', { name: 'Найти' }).click();
+    }
+    try {
+      const loader = page.getByRole('status', { name: 'Загружаем пользователя и баланс' });
+      await expect(loader).toBeVisible();
+      const offset = await loader.evaluate((el) => {
+        const card = el.parentElement!.getBoundingClientRect();
+        const spinner = el.getBoundingClientRect();
+        return Math.max(
+          Math.abs(spinner.x + spinner.width / 2 - card.x - card.width / 2),
+          Math.abs(spinner.y + spinner.height / 2 - card.y - card.height / 2),
+        );
+      });
+      expect(offset).toBeLessThan(1);
+    } finally {
+      release();
     }
     await expect(page.getByRole('heading', { name: 'credit-test@example.test' })).toBeVisible();
     const amount = page.getByLabel('Сумма начисления, GF');
-    const grant = page.getByRole('button', { name: 'Начислить кредиты' });
+    const grant = page.getByRole('button', { name: 'Начислить', exact: true });
     await amount.fill('-1');
     await expect(grant).toBeDisabled();
     await amount.fill('1250,25');
     await page.screenshot({ path: test.info().outputPath('credit-form.png'), animations: 'disabled' });
+    expect((await grant.boundingBox())!.y).toBeCloseTo((await amount.boundingBox())!.y, 0);
     await grant.click();
     await page.getByRole('button', { name: 'Отмена' }).click();
     expect(credits).toHaveLength(0);

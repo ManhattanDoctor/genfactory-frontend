@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 
-export function LoadingIndicator({ label }: { label: string }) {
-  return <span className="spinner" role="status" aria-label={label} />;
+export function LoadingIndicator({ label, centered = false }: { label: string; centered?: boolean }) {
+  const spinner = <span className="spinner" role="status" aria-label={label} />;
+  return centered ? <span className="loading-region">{spinner}</span> : spinner;
 }
 
 export function LoadingButtonLabel({ busy, children }: { busy: boolean; children: ReactNode }) {

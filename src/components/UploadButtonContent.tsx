@@ -17,18 +17,15 @@ export function UploadButtonContent({
   const percent = progress?.total
     ? Math.min(99, Math.floor((progress.loaded / progress.total) * 100))
     : undefined;
-  const label =
-    progress?.phase === 'processing'
-      ? 'Сохранение…'
-      : percent !== undefined
-        ? `Загрузка… ${percent}%`
-        : progress
-          ? 'Загрузка…'
-          : 'Подготовка…';
+  const label = progress?.phase === 'processing' ? 'Сохранение…' : progress ? 'Загрузка…' : 'Подготовка…';
+  const showPercent = progress?.phase !== 'processing' && percent !== undefined;
   return (
     <span className="upload-button-status" role="status">
       <LoaderCircle size={17} className="upload-button-spinner" aria-hidden="true" />
-      <span className={compact ? 'sr-only' : undefined}>{label}</span>
+      <span className={compact ? 'sr-only' : undefined}>
+        <span className={showPercent ? 'upload-phase-with-percent' : undefined}>{label}</span>
+        {showPercent && ` ${percent}%`}
+      </span>
     </span>
   );
 }

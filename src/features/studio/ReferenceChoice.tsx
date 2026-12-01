@@ -1,3 +1,4 @@
+import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { IConversation, IGnosisFile } from '../../lib/types';
@@ -44,7 +45,7 @@ export function ReferenceChoice({
           Выберите исходное изображение или создайте новый результат с нуля. После выбора проверьте запрос и
           нажмите кнопку создания.
         </p>
-        {results.isPending && <p role="status">Ищем последнее изображение в беседе…</p>}
+        {results.isPending && <LoadingIndicator centered label="Ищем последнее изображение в беседе…" />}
         {results.error && (
           <div role="alert">
             <p>Не удалось загрузить предыдущий результат.</p>

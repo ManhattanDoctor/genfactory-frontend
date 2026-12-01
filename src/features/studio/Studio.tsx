@@ -1495,6 +1495,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
               Ваша идея
             </label>
             <textarea
+              data-generation-prompt
               id="prompt"
               ref={promptInput}
               value={prompt}
@@ -1859,7 +1860,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           ) : idParam && auth.user ? (
             <p className="muted">
               {conversationId && !conversationQuery.error ? (
-                <LoadingIndicator label="Загружаем рабочую беседу" />
+                <LoadingIndicator centered label="Загружаем рабочую беседу" />
               ) : (
                 'Выберите беседу в истории или начните новую работу.'
               )}

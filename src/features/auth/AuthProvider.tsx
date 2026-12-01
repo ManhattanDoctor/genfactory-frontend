@@ -165,7 +165,8 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
         canGrantCredits:
           permissions.has(session, 'coin-balance', 'edit') &&
           permissions.has(session, 'coin-balance', 'read') &&
-          permissions.has(session, 'user', 'read'),
+          permissions.has(session, 'user', 'read') &&
+          permissions.has(session, 'user', 'search'),
         creditAccessLoading: !!session && gnosisAccess.isPending,
         creditAccessError: gnosisAccess.error,
         canEditTemplates: templateAccess.data === true,

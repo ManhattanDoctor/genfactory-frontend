@@ -1384,6 +1384,7 @@ export function ContentStudio(): ReactElement {
               toggleFavorite={toggleFavorite}
               tags={tags}
               visible={visible}
+              loading={published.isPending}
               busy={busy}
               pick={pick}
             />
@@ -1629,10 +1630,7 @@ export function ContentStudio(): ReactElement {
         text={localMessage.text}
         status={
           localMessage.status === 'accepted' ? undefined : (
-            <small
-              className={localMessage.status === 'sending' ? 'small muted' : undefined}
-              role="status"
-            >
+            <small className={localMessage.status === 'sending' ? 'small muted' : undefined} role="status">
               <UploadButtonContent busy={uploading && !!uploadProgress} progress={uploadProgress}>
                 {localMessage.status === 'failed' ? 'Отправка не подтверждена' : 'Отправляется…'}
               </UploadButtonContent>

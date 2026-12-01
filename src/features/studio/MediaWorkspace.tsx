@@ -832,6 +832,7 @@ export function MediaWorkspace({
         {!banana && !seedance && (
           <DesignFeed
             archive={imageTemplates}
+            loadingTemplates={gallery.isPending}
             onApplyArchive={(card) => void applyTemplate(card)}
             models={models}
             key={kind}

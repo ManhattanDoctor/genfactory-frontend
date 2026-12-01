@@ -18,6 +18,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Folder,
   FolderUp,
+  RotateCcw,
+  X,
   Upload,
   ArrowLeft,
   CircleAlert,
@@ -476,7 +478,9 @@ export function FileBrowser({
           ))}
         {(query || !!selectedTags.length) && <span> / Результаты поиска во всех папках</span>}
       </nav>
-      {onDestination && files.isPending && user && <LoadingIndicator label="Загружаем содержимое папки" />}
+      {onDestination && files.isPending && user && (
+        <LoadingIndicator centered label="Загружаем содержимое папки" />
+      )}
       {movedFile &&
         trail === initialTrail &&
         !query &&
@@ -607,26 +611,34 @@ export function FileBrowser({
         <div className="file-upload-failures" role="alert">
           {visibleFailures.map((item) => (
             <div key={failedUploads.indexOf(item)}>
-              <strong>{item.file.name}</strong>
-              <p>{item.message}</p>
+              <CircleAlert size={18} className="file-upload-warning" aria-hidden="true" />
+              <div className="file-upload-details">
+                <strong>{item.file.name}</strong>
+                <span>{item.message}</span>
+              </div>
               <button
                 type="button"
-                className="button"
+                className="icon-button"
+                aria-label="Повторить"
+                aria-description={item.file.name}
+                title="Повторить загрузку"
                 disabled={busy}
                 onClick={() => void uploadFiles([item.file])}
               >
-                Повторить
-              </button>{' '}
+                <RotateCcw size={16} aria-hidden="true" />
+              </button>
               <button
                 type="button"
-                className="button"
+                className="icon-button"
+                aria-label={`Удалить из списка ошибок: ${item.file.name}`}
+                title="Удалить из списка ошибок"
                 disabled={busy}
                 onClick={() => {
                   setFailedUploads((current) => current.filter((failure) => failure !== item));
                   setNotice('');
                 }}
               >
-                Удалить
+                <X size={16} aria-hidden="true" />
               </button>
             </div>
           ))}

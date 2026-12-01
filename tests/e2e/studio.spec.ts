@@ -8182,15 +8182,16 @@ for (const { width, mediaType } of [
     await page.route('**/api/file/12', (route) => route.fulfill({ json: generated }));
     state.generated = [generated];
     await page.goto(mediaType === 'VIDEO' ? '/video' : '/library', { waitUntil: 'domcontentloaded' });
-    if (mediaType === 'VIDEO')
+    if (mediaType === 'VIDEO') {
+      await page.getByRole('tab', { name: 'Генерации', exact: true }).click();
       await page
         .getByRole('button', { name: `Открыть ${name}`, exact: true })
         .first()
         .press('Enter');
-    else
+    } else
       await page
         .locator('.library-card')
-        .filter({ has: page.locator('b', { hasText: name }) })
+        .filter({ has: page.getByRole('heading', { name, exact: true }) })
         .click();
     const dialog = page.getByRole('dialog', { name, exact: true });
     const loader = dialog.getByRole('status', { name: 'Загрузка файла' });
@@ -8210,16 +8211,18 @@ for (const { width, mediaType } of [
     await expect(dialog.locator('.media-preview img, .media-preview video')).toBeVisible();
     expect(await dialog.boundingBox()).toEqual(before);
     await settings.click();
-    await expect(dialog.getByText('A calm forest', { exact: true })).toBeVisible();
+    const settingsDialog = page.getByRole('dialog', { name: 'Параметры генерации', exact: true });
+    await expect(settingsDialog.getByText('A calm forest', { exact: true })).toBeVisible();
     expect(await dialog.boundingBox()).toEqual(before);
     await page.screenshot({ path: testInfo.outputPath(`file-preview-settings-${width}.png`) });
     await page.keyboard.press('Escape');
-    await expect(dialog.getByText('A calm forest', { exact: true })).not.toBeVisible();
+    await expect(settingsDialog).toHaveCount(0);
     await expect(dialog).toBeVisible();
     await openViewerActions(page);
+    await openFileMenuGroup(page);
     await settings.click();
-    await heading.click();
-    await expect(dialog.getByText('A calm forest', { exact: true })).not.toBeVisible();
+    await settingsDialog.getByRole('button', { name: 'Закрыть' }).click();
+    await expect(settingsDialog).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 }

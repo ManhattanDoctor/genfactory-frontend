@@ -1,12 +1,28 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useAuth } from '../auth/AuthProvider';
-import { Search } from 'lucide-react';
+import { Search, UserRound } from 'lucide-react';
 import { CoinId } from '../../../.gnosis-client/coin/CoinId';
+import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { Modal, ModalFooter } from '../../components/Modal';
 import { formatBalance } from '../../lib/money';
 import { GenfactoryClient } from './GenfactoryClient';
 import './admin.css';
+
+function RecipientAvatar({ src }: { src?: string }) {
+  const [failed, setFailed] = useState(false);
+  return src && !failed ? (
+    <img
+      src={src}
+      width={24}
+      height={24}
+      alt=""
+      referrerPolicy="no-referrer"
+      onError={() => setFailed(true)}
+    />
+  ) : (
+    <UserRound size={24} aria-hidden="true" />
+  );
+}
 
 function minorUnits(input: string): string | undefined {
   const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(input.trim());
@@ -26,7 +42,6 @@ export default function AdminCredits({ session }: { session: string }) {
   const submitting = useRef(false);
   const [notice, setNotice] = useState('');
   const [uncertain, setUncertain] = useState(false);
-  const canSearch = useAuth().hasPermission('user', 'search');
   const [focused, setFocused] = useState(false);
   const [term, setTerm] = useState('');
   const [active, setActive] = useState(0);
@@ -35,8 +50,7 @@ export default function AdminCredits({ session }: { session: string }) {
     const timer = setTimeout(() => setTerm(query), 500);
     return () => clearTimeout(timer);
   }, [query]);
-  const suggesting =
-    canSearch && focused && !lookup && !!query && query !== '.' && query !== '..' && term === query;
+  const suggesting = focused && !lookup && !!query && query !== '.' && query !== '..' && term === query;
   const matches = useQuery({
     queryKey: ['credit-user-search', session, term],
     queryFn: () => client.userSearch(encodeURIComponent(term)),
@@ -105,17 +119,17 @@ export default function AdminCredits({ session }: { session: string }) {
           choose(value);
         }}
       >
-        <label htmlFor="credit-user">{canSearch ? 'Получатель кредитов' : 'Логин или ID пользователя'}</label>
-        <div className="credit-lookup">
+        <label htmlFor="credit-user">Получатель кредитов</label>
+        <div className="credit-field-row">
           <div className="credit-search">
             <input
               id="credit-user"
-              role={canSearch ? 'combobox' : undefined}
-              aria-autocomplete={canSearch ? 'list' : undefined}
-              aria-expanded={canSearch ? options.length > 0 : undefined}
-              aria-controls={canSearch ? 'credit-matches' : undefined}
+              role="combobox"
+              aria-autocomplete="list"
+              aria-expanded={options.length > 0}
+              aria-controls="credit-matches"
               aria-activedescendant={options[active] ? 'credit-match-' + options[active].id : undefined}
-              placeholder={canSearch ? 'Имя, email, телефон или ID' : undefined}
+              placeholder="Имя, email, телефон или ID"
               onFocus={() => setFocused(true)}
               onBlur={() => setFocused(false)}
               onKeyDown={(event) => {
@@ -148,35 +162,31 @@ export default function AdminCredits({ session }: { session: string }) {
                 setAmount('');
               }}
             />
-            {canSearch && (
-              <div
-                id="credit-matches"
-                role="listbox"
-                aria-label="Найденные пользователи"
-                hidden={!options.length}
-              >
-                {options.map((match, index) => (
-                  <button
-                    key={match.id}
-                    id={'credit-match-' + match.id}
-                    role="option"
-                    aria-selected={index === active}
-                    type="button"
-                    tabIndex={-1}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => choose(String(match.id))}
-                  >
-                    {match.preferences?.picture && (
-                      <img src={match.preferences.picture} width={24} height={24} alt="" />
-                    )}
-                    <span>
-                      {match.preferences?.name || match.login || match.preferences?.email || 'Пользователь'}
-                    </span>
-                    <small>ID {match.id}</small>
-                  </button>
-                ))}
-              </div>
-            )}
+            <div
+              id="credit-matches"
+              role="listbox"
+              aria-label="Найденные пользователи"
+              hidden={!options.length}
+            >
+              {options.map((match, index) => (
+                <button
+                  key={match.id}
+                  id={'credit-match-' + match.id}
+                  role="option"
+                  aria-selected={index === active}
+                  type="button"
+                  tabIndex={-1}
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => choose(String(match.id))}
+                >
+                  <RecipientAvatar key={match.preferences?.picture} src={match.preferences?.picture} />
+                  <span>
+                    {match.preferences?.name || match.login || match.preferences?.email || 'Пользователь'}
+                  </span>
+                  <small>ID {match.id}</small>
+                </button>
+              ))}
+            </div>
           </div>
           <button className="button" disabled={pending || !input.trim() || recipient.isFetching}>
             <Search size={16} />
@@ -188,7 +198,11 @@ export default function AdminCredits({ session }: { session: string }) {
           <small role="status">Подсказки недоступны. Введите точный логин или ID.</small>
         )}
       </form>
-      {lookup && recipient.isPending && <p role="status">Ищем пользователя…</p>}
+      {lookup && recipient.isPending && (
+        <div className="empty-state">
+          <LoadingIndicator label="Загружаем пользователя и баланс" />
+        </div>
+      )}
       {recipient.isError && (
         <p className="error" role="alert">
           {Number((recipient.error as { code?: number }).code) === 404
@@ -204,17 +218,20 @@ export default function AdminCredits({ session }: { session: string }) {
             if (minor && !uncertain && !pending) setConfirming(true);
           }}
         >
-          <header>
-            <h2>{user.login}</h2>
-            <small>ID {user.id}</small>
+          <header className="credit-recipient">
+            <div>
+              <h2>{user.login}</h2>
+              <small>ID {user.id}</small>
+            </div>
+            <div className="credit-balance">
+              <span>Текущий баланс</span>
+              <strong>{formatBalance(user.balance, 'RUB')} GF</strong>
+            </div>
           </header>
-          <div className="credit-balance">
-            <span>Текущий баланс</span>
-            <strong>{formatBalance(user.balance, 'RUB')} GF</strong>
-          </div>
-          <label>
-            Сумма начисления, GF
+          <label htmlFor="credit-amount">Сумма начисления, GF</label>
+          <div className="credit-field-row">
             <input
+              id="credit-amount"
               value={amount}
               maxLength={20}
               inputMode="decimal"
@@ -222,16 +239,16 @@ export default function AdminCredits({ session }: { session: string }) {
               disabled={pending || uncertain}
               onChange={(e) => setAmount(e.target.value)}
             />
-          </label>
+            <button
+              className="button primary"
+              disabled={!minor || pending || uncertain || recipient.isFetching}
+            >
+              Начислить
+            </button>
+          </div>
           {amount && !minor && (
             <p className="error">Введите положительную сумму, до двух знаков после запятой.</p>
           )}
-          <button
-            className="button primary"
-            disabled={!minor || pending || uncertain || recipient.isFetching}
-          >
-            Начислить кредиты
-          </button>
         </form>
       )}
       {notice && <p role={uncertain ? 'alert' : 'status'}>{notice}</p>}

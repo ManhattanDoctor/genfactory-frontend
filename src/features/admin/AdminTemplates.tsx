@@ -233,7 +233,7 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
         </header>
       )}
       {creating && (
-        <Modal title="Создать шаблон" onClose={closeCreate}>
+        <Modal className="template-create-dialog" title="Создать шаблон" onClose={closeCreate}>
           <form
             className="file-form"
             onSubmit={(event) => {
@@ -241,46 +241,48 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
               if (canCreate) create.mutate();
             }}
           >
-            <fieldset className="file-form template-create-fields" disabled={create.isPending}>
-              <label>
-                Название
-                <input
-                  autoFocus
-                  required
-                  maxLength={512}
-                  value={title}
-                  onChange={(e) => setTitle(e.target.value)}
+            <div className="template-create-body">
+              <fieldset className="file-form template-create-fields" disabled={create.isPending}>
+                <label>
+                  Название
+                  <input
+                    autoFocus
+                    required
+                    maxLength={512}
+                    value={title}
+                    onChange={(e) => setTitle(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Тип
+                  <SelectControl
+                    aria-label="Тип"
+                    disabled={!!copyContent || createFiles.length > 0}
+                    value={kind}
+                    onChange={(e) => setKind(e.target.value as typeof kind)}
+                  >
+                    <option value="image">Изображение</option>
+                    <option value="video">Видео</option>
+                  </SelectControl>
+                </label>
+                {copyContent && (
+                  <p className="template-help">
+                    Промпт, теги и настройки будут скопированы. Для копии выберите её файлы.
+                  </p>
+                )}
+                <TemplateMediaFiles
+                  kind={kind}
+                  rows={createFiles}
+                  setRows={setCreateFiles}
+                  disabled={create.isPending}
                 />
-              </label>
-              <label>
-                Тип
-                <SelectControl
-                  aria-label="Тип"
-                  disabled={!!copyContent || createFiles.length > 0}
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as typeof kind)}
-                >
-                  <option value="image">Изображение</option>
-                  <option value="video">Видео</option>
-                </SelectControl>
-              </label>
-              {copyContent && (
-                <p className="template-help">
-                  Промпт, теги и настройки будут скопированы. Для копии выберите её файлы.
+              </fieldset>
+              {create.isError && (
+                <p className="error" role="alert">
+                  {errorMessage(create.error)}
                 </p>
               )}
-              <TemplateMediaFiles
-                kind={kind}
-                rows={createFiles}
-                setRows={setCreateFiles}
-                disabled={create.isPending}
-              />
-            </fieldset>
-            {create.isError && (
-              <p className="error" role="alert">
-                {errorMessage(create.error)}
-              </p>
-            )}
+            </div>
             <ModalFooter className="file-form-buttons">
               <button className="button" type="button" disabled={create.isPending} onClick={closeCreate}>
                 Отмена
@@ -315,15 +317,15 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
               >
                 <ArrowLeft size={18} aria-hidden="true" />
               </button>
-              {!detail.isError && <LoadingIndicator label="Загружаем шаблон" />}
             </header>
+            {!detail.isError && <LoadingIndicator centered label="Загружаем шаблон" />}
             {detail.isError && <p role="alert">{errorMessage(detail.error)}</p>}
           </>
         )
       ) : (
         <>
           {list.isPending ? (
-            <LoadingIndicator label="Загружаем шаблоны" />
+            <LoadingIndicator centered label="Загружаем шаблоны" />
           ) : !list.data ? (
             <p role="alert">{errorMessage(list.error)}</p>
           ) : (
