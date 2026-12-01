@@ -70,7 +70,8 @@ async function setup(page: Page) {
       path = url.pathname;
     if (request.method() !== 'GET') state.writes.push(path);
     let body: any = {};
-    if (path === '/api/init') body = { user: { id: 7 }, balances: { RUB: '10000' } };
+    if (path === '/genfactory/api/template') body = pageOf([]);
+    else if (path === '/api/init') body = { user: { id: 7 }, balances: { RUB: '10000' } };
     else if (path === '/api/aimodels')
       body = catalog.filter((model: any) => model.reference.provider === catalogProvider(url));
     else if (path === '/api/task') {
