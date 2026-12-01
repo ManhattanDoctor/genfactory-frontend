@@ -2219,7 +2219,9 @@ dialog.modal.folder-create-dialog {
   border-radius: 0;
   background: transparent;
 }
-.gf-section-main .history-menu[popover] {
+.gf-section-main :is(.history-menu[popover], .credit-search [role='listbox']) {
+  padding: 6px;
+  gap: 2px;
   border-radius: 14px;
   background: #17171b;
   border: 1px solid rgba(244, 244, 240, 0.12);
@@ -2346,7 +2348,7 @@ dialog.modal.folder-create-dialog {
   }
 }
 
-.gf-section-main .history-menu :is(button, a) {
+.gf-section-main :is(.history-menu :is(button, a), .credit-search [role='option']) {
   min-height: 40px;
   padding: 0 12px;
   border-radius: 10px;

@@ -250,20 +250,16 @@
 .credit-search [role='listbox']:not([hidden]) {
   display: grid;
   position: absolute;
-  inset: 100% 0 auto;
+  inset: calc(100% + 6px) 0 auto;
   z-index: 3;
   overflow: auto;
   max-height: min(320px, 40vh);
-  border: 1px solid var(--gf-border);
-  border-radius: 12px;
-  background: #17181b;
 }
 .credit-search [role='option'] {
   display: flex;
   align-items: center;
   gap: 8px;
   text-align: left;
-  padding: 8px 12px;
   overflow-wrap: anywhere;
   background: transparent;
   border: 0;
@@ -282,7 +278,7 @@
 }
 .credit-search [role='option']:hover,
 .credit-search [aria-selected='true'] {
-  background: rgb(255 255 255 / 9%);
+  background: var(--line);
 }
 .credit-recipient {
   justify-content: space-between;
