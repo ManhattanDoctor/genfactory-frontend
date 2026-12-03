@@ -3,12 +3,14 @@ import { withStudioContext } from '../../src/features/content-studio/studioAgent
 import { catalogProvider, catalogPage, catalogResponse } from './modelCatalog';
 import { modelTitle } from '../../src/features/catalog/presentation';
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
+import { CoinId } from '../../.gnosis-client/coin/CoinId';
 import { readFileSync } from 'node:fs';
 import {
   FileReferenceType,
   type IConversation,
   type IConversationMessage,
   type IModelDescription,
+  type ISessionGroup,
 } from '../../src/lib/types';
 const templates: {
   id: string;
@@ -109,6 +111,15 @@ function authTokens(sub = 'test-session') {
   return { access: authToken(sub), refresh: authToken(`${sub}-refresh`), id: authToken(`${sub}-id`) };
 }
 
+function sessionFixture(groups: Partial<ISessionGroup>[] = []) {
+  return { user: { id: 7 }, balances: { RUB: '1250.50' }, groups, resources: { gnosis: [], genfactory: [] } };
+}
+
+async function mockTeams(page: Page, groups: Partial<ISessionGroup>[]) {
+  await page.route('**/api/group', (route) => route.fulfill({ json: groups }));
+  await page.route('**/genfactory/api/session', (route) => route.fulfill({ json: sessionFixture(groups) }));
+}
+
 async function mockApi(page: Page, signedIn = true) {
   await page.route('**/test-video.mp4', (route) =>
     route.fulfill({
@@ -192,8 +203,8 @@ async function mockApi(page: Page, signedIn = true) {
     let status = 200;
     const messageMatch = path.match(/^\/api\/conversation\/(\d+)\/message$/);
     const conversationMatch = path.match(/^\/api\/conversation\/(\d+)$/);
-    if (path === '/genfactory/api/session' && method === 'GET')
-      body = { user: { id: 7 }, balances: { RUB: '1250.50' }, resources: { gnosis: [], genfactory: [] } };
+    if (path === '/genfactory/api/session' && method === 'GET') body = sessionFixture();
+    else if (path === '/api/group' && method === 'GET') body = [];
     else if (path === '/genfactory/api/template' && method === 'GET') {
       const section = url.searchParams.get('section');
       const items = templates
@@ -450,9 +461,7 @@ test(
 );
 test('output team for a direct image is independent of conversation settings', async ({ page }) => {
   const state = await mockApi(page);
-  await page.route('**/api/group', (route) =>
-    route.fulfill({ json: [{ id: 3, name: 'Студия', ownerId: 7 }] }),
-  );
+  await mockTeams(page, [{ id: 3, name: 'Студия', ownerId: 7 }]);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/image');
   await page.getByRole('button', { name: 'Настройки генерации. Счёт списания: личный' }).click();
@@ -532,9 +541,7 @@ test('session supplies teams across workspaces without duplicate reads', async (
 
 test('content studio saves team access for the conversation', async ({ page }) => {
   const state = await mockApi(page);
-  await page.route('**/api/group', (route) =>
-    route.fulfill({ json: [{ id: 3, name: 'Студия', ownerId: 7, coinId: 'RUB' }] }),
-  );
+  await mockTeams(page, [{ id: 3, name: 'Студия', ownerId: 7, coinId: CoinId.RUB }]);
   const folder = { ...file, id: 80, uid: 'campaign-results', name: 'Кампания', type: 'DIRECTORY' };
   await page.route('**/api/file?*', (route) => {
     const conditions = JSON.parse(new URL(route.request().url()).searchParams.get('conditions') || '{}');
@@ -739,9 +746,7 @@ test('library reference is attached to the direct generation task', async ({ pag
 test('a team member can use a published library file as an image reference', async ({ page }) => {
   const state = await mockApi(page);
   const shared = { ...file, userId: 8, groupId: 3 };
-  await page.route('**/api/group', (route) =>
-    route.fulfill({ json: [{ id: 3, name: 'Студия', ownerId: 8 }] }),
-  );
+  await mockTeams(page, [{ id: 3, name: 'Студия', ownerId: 8 }]);
   await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([shared]) }));
   await page.route('**/api/file/12', (route) => route.fulfill({ json: shared }));
   await page.goto('/library');
@@ -765,9 +770,7 @@ test('library owner can publish a file and withdraw it without deleting the orig
   const teamName = 'Команда с очень длинным названием для проверки отображения в меню';
   let groupId: number | null = null;
   const methods: string[] = [];
-  await page.route('**/api/group', (route) =>
-    route.fulfill({ json: [{ id: 3, name: teamName, ownerId: 8 }] }),
-  );
+  await mockTeams(page, [{ id: 3, name: teamName, ownerId: 8 }]);
   await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([{ ...file, groupId }]) }));
   await page.route('**/api/file/12/group/3', (route) => {
     methods.push(route.request().method());
@@ -875,9 +878,7 @@ test('a team socket event removes a withdrawn file from the open library and vie
   const state = await mockApi(page);
   let available = true;
   const shared = { ...file, userId: 8, groupId: 3 };
-  await page.route('**/api/group', (route) =>
-    route.fulfill({ json: [{ id: 3, name: 'Студия', ownerId: 8 }] }),
-  );
+  await mockTeams(page, [{ id: 3, name: 'Студия', ownerId: 8 }]);
   await page.route('**/api/file?*', (route) =>
     route.fulfill({ json: pagination(available ? [shared] : []) }),
   );
@@ -5326,7 +5327,7 @@ test(
       const conditions = JSON.parse(new URL(route.request().url()).searchParams.get('conditions')!);
       return route.fulfill({ json: pagination(typeof conditions.directory === 'string' ? [] : [folder]) });
     });
-    await page.route('**/api/group', (route) => route.fulfill({ json: [{ id: 17, name: 'Редакция' }] }));
+    await mockTeams(page, [{ id: 17, name: 'Редакция' }]);
     const requests: string[] = [];
     await page.route('**/api/file', async (route) => {
       requests.push(route.request().postDataBuffer()!.toString());
@@ -5422,8 +5423,13 @@ test(
         const header = (await picker.locator('.modal-head').boundingBox())!;
         const searchField = (await picker.locator('.library-search').boundingBox())!;
         const controls = (await picker.locator('.file-controls').boundingBox())!;
-        expect(controls.y - header.y - header.height).toBeCloseTo(0, 0);
-        expect(searchField.y - header.y - header.height).toBeLessThanOrEqual(16);
+        const toolbar = (await picker.locator('.file-toolbar').boundingBox())!;
+        const inset = await picker.evaluate((el) =>
+          parseFloat(getComputedStyle(el).getPropertyValue('--modal-gutter')),
+        );
+        expect(controls.y - header.y - header.height).toBeCloseTo(inset, 0);
+        expect(searchField.y).toBeGreaterThanOrEqual(toolbar.y);
+        expect(searchField.y + searchField.height).toBeLessThanOrEqual(toolbar.y + toolbar.height + 1);
         const card = (await picker.locator('.file-entry').first().boundingBox())!;
         expect(card.width).toBeGreaterThanOrEqual(140);
         const bounds = await button.boundingBox();
@@ -5442,7 +5448,7 @@ test(
     }
     await expect(picker.getByRole('alert')).toContainText('Достигнут лимит количества файлов');
     await expect(picker.getByRole('alert')).not.toContainText('FileAmountExceedError');
-    await expect(picker.locator('.file-browser > [role=status]')).toHaveText('Загружено: 0 из 4');
+    await expect(page.locator('.app-toast [role=status]')).toHaveText('Загружено: 0 из 4');
     await expect(button).toHaveAttribute('aria-busy', 'false');
     await expect(button).toBeEnabled();
   },
@@ -11732,9 +11738,7 @@ for (const path of ['/image', '/video', '/chat']) {
 
 test('library toolbar alignment across viewport sizes', async ({ page }) => {
   await mockApi(page);
-  await page.route('**/api/group', (route) =>
-    route.fulfill({ json: [{ id: 3, name: 'Команда с длинным названием в библиотеке' }] }),
-  );
+  await mockTeams(page, [{ id: 3, name: 'Команда с длинным названием в библиотеке' }]);
   await page.goto('/library');
   await page.getByLabel('Библиотека', { exact: true }).waitFor();
   for (const width of [320, 390, 768, 820, 1024, 1440]) {
