@@ -23,6 +23,7 @@ for (const administrator of [true, false]) {
     const startupRequests: string[] = [];
     let personalBalance = '10025';
     const transfers: unknown[] = [];
+    const groupReads: string[] = [];
     await mockApi(page, (route) => {
       const req = route.request(),
         path = decodeURIComponent(new URL(req.url()).pathname);
@@ -66,6 +67,25 @@ for (const administrator of [true, false]) {
         teams[1].members.push(other);
         body = other;
       }
+      if (path.endsWith('/paymentTransaction') && path.startsWith('/api/group/')) {
+        groupReads.push(path);
+        const conditions = JSON.parse(new URL(req.url()).searchParams.get('conditions')!);
+        expect(conditions.userId).toBeUndefined();
+        expect(conditions.debet.value).toBe('GR-00');
+        const transaction = {
+          id: 80,
+          groupId: 4,
+          userId: 14,
+          amount: '1250',
+          coinId: 'RUB',
+          debet: 'GR-00',
+          credit: 'PR-00',
+          type: 'GROUP_TOP_UP_PERSONAL',
+          createdDate: '2026-12-03T08:00:00Z',
+          activatedDate: '2026-12-03T08:00:00Z',
+        };
+        body = { items: [transaction, { ...transaction, id: 81, userId: 99 }], total: 2, pages: 1 };
+      }
       if (path.includes('transaction')) body = { items: [], total: 0, pages: 0 };
       return route.fulfill({ json: body });
     });
@@ -82,7 +102,32 @@ for (const administrator of [true, false]) {
       await page.locator('.team-page').screenshot({ path: test.info().outputPath('team-page.png') });
     }
     await expect(page.getByRole('link', { name: 'Студия', exact: true })).toBeVisible();
+    async function typography(name: string) {
+      return page.getByRole('heading', { name, exact: true }).evaluate((element) => {
+        const style = getComputedStyle(element);
+        return [
+          style.fontFamily,
+          style.fontSize,
+          style.fontWeight,
+          style.lineHeight,
+          style.letterSpacing,
+          style.color,
+        ];
+      });
+    }
+    const primaryStyle = await typography('Баланс');
+    const listStyle = await typography('Все операции');
+    expect(await typography('Ваш аккаунт')).toEqual(primaryStyle);
+    expect(await typography('Команды')).toEqual(listStyle);
     expect(startupRequests).toEqual(['/genfactory/api/session']);
+    if (administrator) {
+      for (const width of [390, 768, 1440]) {
+        await page.setViewportSize({ width, height: 844 });
+        const plus = (await create.locator('svg').boundingBox())!;
+        const arrow = (await page.locator('.team-list-item svg').first().boundingBox())!;
+        expect(arrow.x + arrow.width / 2).toBeCloseTo(plus.x + plus.width / 2, 0);
+      }
+    }
     if (!administrator) {
       await expect(create).toHaveCount(0);
       await page.getByRole('link', { name: 'Студия', exact: true }).click();
@@ -91,6 +136,8 @@ for (const administrator of [true, false]) {
       await expect(page.getByRole('heading', { name: 'Моё участие' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Добавить участника' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Пополнить баланс команды' })).toHaveCount(0);
+      await expect(page.locator('#balance-history')).toHaveCount(0);
+      expect(groupReads).toEqual([]);
       await checkLayout();
       await page.getByRole('link', { name: 'К командам' }).click();
       await expect(page).toHaveURL(/\/account#teams$/);
@@ -110,6 +157,20 @@ for (const administrator of [true, false]) {
     await expect(page).toHaveURL(/\/group\/4$/);
     await expect(page.getByRole('heading', { name: 'Новая команда' })).toBeVisible();
     await expect(page.getByText('maria', { exact: true })).toBeVisible();
+    const first = page.locator('#balance-history .transaction-row').first();
+    await expect(first).toContainText('+12,50 GF');
+    await expect(first).toContainText('Инициатор: maria');
+    await expect(page.locator('#balance-history .transaction-row').last()).toContainText(
+      'Инициатор: Пользователь № 99',
+    );
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      expect(await typography('Участники')).toEqual(await typography('Все операции'));
+      expect(await typography('Баланс команды')).toEqual(primaryStyle);
+      const members = await page.getByRole('heading', { name: 'Участники' }).boundingBox();
+      const transactions = await page.getByRole('heading', { name: 'Все операции' }).boundingBox();
+      expect(members!.x).toBe(transactions!.x);
+    }
     await checkLayout();
     await page.getByRole('button', { name: 'Пополнить баланс команды' }).click();
     const dialog = page.getByRole('dialog');

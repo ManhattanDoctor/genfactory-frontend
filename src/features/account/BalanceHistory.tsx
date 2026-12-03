@@ -1,3 +1,6 @@
+import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
+import { memberName } from './memberName';
+import { SectionHeading } from '../../components/SectionHeading';
 import { DetailsToggle } from '../../components/DetailsToggle';
 import { LoadingRows } from '../../components/Skeleton';
 import type { ReactElement } from 'react';
@@ -18,35 +21,59 @@ import {
   transactionTitle,
   transactionModels,
 } from './transactions';
-export function BalanceHistory(): ReactElement | null {
+type HistoryTeam = Pick<IGroupGetDtoResponse, 'id' | 'coinId' | 'members'>;
+
+export function BalanceHistory({ team }: { team?: HistoryTeam }): ReactElement | null {
   const { user } = useAuth();
-  return user ? <History key={user.id} userId={user.id} /> : null;
+  return user ? <History key={`${user.id}:${team?.id ?? 'personal'}`} userId={user.id} team={team} /> : null;
 }
-function History({ userId }: { userId: number }): ReactElement {
+
+function History({ userId, team }: { userId: number; team?: HistoryTeam }): ReactElement {
+  const groupId = team?.id;
+  const currency = team?.coinId ?? 'RUB';
   const [expanded, setExpanded] = useState<number[]>([]);
   const [page, setPage] = useState(0);
   const [kind, setKind] = useState('all');
-  const currency = 'RUB';
+  const account = groupId === undefined ? 'PR-00' : 'GR-00';
   const [since, setSince] = useState('');
   const [period, setPeriod] = useState('all');
   const query = useQuery({
-    queryKey: ['transactions', userId, page, kind, currency, since],
+    queryKey: [
+      ...(groupId === undefined ? ['transactions', userId] : ['group-transactions', userId, groupId]),
+      page,
+      kind,
+      currency,
+      since,
+    ],
     queryFn: async ({ signal }) => {
-      const data = await api.transactions(userId, page, { direction: kind, currency, since }, signal);
-      if (data.items.some((t) => t.userId !== userId || direction(t) === 'other'))
+      const data = await api.transactions(
+        userId,
+        page,
+        { direction: kind, currency, since },
+        signal,
+        groupId,
+      );
+      if (
+        data.items.some(
+          (t) =>
+            (groupId === undefined ? t.userId !== userId : t.groupId !== groupId) ||
+            direction(t, account) === 'other',
+        )
+      )
         throw new Error('Сервер вернул операции другого счёта. История не отображена.');
       return data;
     },
   });
   useEffect(() => {
+    if (groupId !== undefined) return;
     const refresh = () => void query.refetch();
     window.addEventListener('genfactory:generation-finished', refresh);
     return () => window.removeEventListener('genfactory:generation-finished', refresh);
-  }, [userId, page, kind, currency, since]);
+  }, [userId, groupId, page, kind, currency, since]);
   return (
-    <section id="balance-history" className="balance-history account-card">
-      <div className="transaction-filters">
-        <h2>Все операции</h2>
+    <section id="balance-history" className="balance-history account-card account-list-card">
+      <div className="transaction-filters account-list-header">
+        <SectionHeading>Все операции</SectionHeading>
         <div className="transaction-filter-controls">
           <SelectControl
             aria-label="Операции"
@@ -110,21 +137,33 @@ function History({ userId }: { userId: number }): ReactElement {
         <>
           <ol className="transaction-list">
             {query.data.items.map((t) => {
-              const link = conversationLink(t);
+              const link = t.userId === userId && conversationLink(t);
               const hasDetails = t.type !== 'CORRECTION';
               const parts = breakdown(t);
-              const expense = direction(t) === 'expense';
+              const expense = direction(t, account) === 'expense';
               return (
                 <li key={t.id} className="transaction-row">
                   <div className="transaction-main">
-                    <TransactionPreview key={t.id} transaction={t} />
+                    <TransactionPreview key={t.id} transaction={t} account={account} />
                     <div className="transaction-info">
                       <div>
                         <h3>{transactionTitle(t)}</h3>
                         <p className="small muted">
                           <time>{new Date(t.createdDate).toLocaleString('ru-RU')}</time> · №{t.id}
                         </p>
-                        {t.groupId && <p className="small muted">Группа №{t.groupId}</p>}
+                        {team && (
+                          <p className="small muted">
+                            Инициатор:{' '}
+                            {memberName(
+                              team.members?.find((member) => member.userId === t.userId) ?? {
+                                userId: t.userId,
+                              },
+                            )}
+                          </p>
+                        )}
+                        {groupId === undefined && t.groupId && (
+                          <p className="small muted">Группа №{t.groupId}</p>
+                        )}
                       </div>
                       {(link || hasDetails) && (
                         <div className="transaction-actions">

@@ -14,7 +14,6 @@
 }
 dialog.modal.library-picker > .library-selection-bar {
   background: inherit;
-  border-color: rgba(244, 244, 240, 0.08);
   align-items: center;
   gap: 8px;
   padding-block: 12px max(12px, env(safe-area-inset-bottom));

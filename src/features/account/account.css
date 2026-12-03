@@ -346,7 +346,7 @@
 }
 .account-page .transaction-list .transaction-row {
   padding: 14px 4px;
-  border-color: rgba(244, 244, 240, 0.06);
+  border-color: var(--gf-list-divider);
 }
 .account-page .transaction-row:first-child {
   border-top: 0;
@@ -411,9 +411,6 @@
 .account-page .transaction-filter-controls .select-control {
   width: auto;
 }
-.account-page .transaction-filters h2 {
-  line-height: 1.45;
-}
 .account-page .transaction-filters .select-control > select {
   field-sizing: content;
   width: auto;
@@ -445,10 +442,8 @@
 }
 
 .account-teams {
+  --team-action-size: 44px;
   margin-bottom: 14px;
-}
-.account-teams > .balance-head {
-  margin-bottom: 12px;
 }
 .team-list {
   display: grid;
@@ -461,7 +456,11 @@
   align-items: center;
   gap: 12px;
 }
+.account-teams .account-list-header > .icon-button {
+  inline-size: var(--team-action-size);
+}
 .team-list-item {
+  grid-template-columns: minmax(0, 1fr) var(--team-action-size);
   min-height: 48px;
   padding: 8px 0;
   background: transparent;
@@ -478,6 +477,7 @@
   border-top: 1px solid var(--line);
 }
 .team-list-item svg {
+  justify-self: center;
   color: var(--gf-text-3);
 }
 .team-list-item:hover,
@@ -577,9 +577,6 @@
   padding: 16px 0 0;
   border-top: 1px solid var(--line);
   border-bottom: 0;
-}
-.team-page-heading + .team-member {
-  margin-top: 12px;
 }
 
 .account-form-dialog .amount-presets {

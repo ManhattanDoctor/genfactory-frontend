@@ -1,3 +1,4 @@
+import { SectionHeading } from './SectionHeading';
 import { showNotification } from './Notification';
 import { SelectControl } from './SelectControl';
 import { LoadingIndicator } from './LoadingIndicator';
@@ -681,7 +682,7 @@ export function FileBrowser({
       )}
       {layout && sectionTitle && (
         <header className="library-section-heading">
-          <h2>{sectionTitle}</h2>
+          <SectionHeading>{sectionTitle}</SectionHeading>
           {!!files.data?.total && (
             <span>
               {files.data.total} {fileCountLabel(files.data.total)}

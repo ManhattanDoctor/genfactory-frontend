@@ -82,7 +82,7 @@ test('home removes search/history and folded navigation keeps centered icons', a
   ).toHaveCount(0);
   await page.getByRole('button', { name: 'Свернуть меню', exact: true }).click();
   await page.waitForTimeout(650);
-  const geometry = await page.locator('.gf-nav-item.gf-is-active').evaluate((el) => {
+  const geometry = await page.locator('.gf-nav a[href="/library"]').evaluate((el) => {
     const icon = el.querySelector('svg')!.getBoundingClientRect(),
       row = el.getBoundingClientRect();
     return { dx: Math.abs(icon.x + icon.width / 2 - (row.x + row.width / 2)), width: icon.width };
@@ -90,6 +90,60 @@ test('home removes search/history and folded navigation keeps centered icons', a
   expect(geometry.width).toBe(20);
   expect(geometry.dx).toBeLessThan(2);
 });
+test('sidebar dividers follow the row insets and the scrollbar reaches the edge', async ({ page }) => {
+  await setup(page);
+  await page.route('**/genfactory/api/session', (route) =>
+    route.fulfill({
+      json: {
+        user: { id: 7 },
+        balances: {},
+        groups: [],
+        resources: { gnosis: [], genfactory: [{ name: 'template', scopes: ['edit'] }] },
+      },
+    }),
+  );
+  await page.goto('/');
+  const sidebar = page.locator('.gf-sidebar');
+  await expect(sidebar.locator('.gf-nav-divider')).toHaveCount(2);
+  for (const [width, toggle] of [
+    [1440, null],
+    [1440, 'Свернуть меню'],
+    [390, 'Открыть меню'],
+  ] as const) {
+    await page.setViewportSize({ width, height: 360 });
+    if (toggle) await page.getByRole('button', { name: toggle, exact: true }).click();
+    await expect
+      .poll(() =>
+        sidebar.evaluate((el) => {
+          const nav = el.querySelector('nav')!;
+          const box = el.getBoundingClientRect();
+          const bounds = nav.getBoundingClientRect();
+          const inset = parseFloat(getComputedStyle(el).getPropertyValue('--gf-nav-inset'));
+          const footer = el.querySelector('.gf-sidebar-foot')!.getBoundingClientRect();
+          const edges = Array.from(nav.querySelectorAll('.gf-nav-divider')).every((divider) => {
+            const rect = divider.getBoundingClientRect();
+            return (
+              Math.abs(rect.left - bounds.left - inset) < 1 &&
+              Math.abs(rect.width - nav.clientWidth + 2 * inset) < 1
+            );
+          });
+          return (
+            Math.abs(bounds.left - box.left) < 1 &&
+            Math.abs(bounds.width - el.clientWidth) < 1 &&
+            edges &&
+            Math.abs(footer.left - box.left - inset) < 1 &&
+            Math.abs(footer.width - el.clientWidth + 2 * inset) < 1 &&
+            nav.scrollHeight > nav.clientHeight &&
+            el.scrollWidth <= el.clientWidth
+          );
+        }),
+      )
+      .toBe(true);
+    await sidebar.locator('nav').evaluate((nav) => (nav.scrollTop = nav.scrollHeight));
+    await expect.poll(() => sidebar.locator('nav').evaluate((nav) => nav.scrollTop)).toBeGreaterThan(0);
+  }
+});
+
 test('image and video templates populate the composer and reset without sending a request', async ({
   page,
 }) => {

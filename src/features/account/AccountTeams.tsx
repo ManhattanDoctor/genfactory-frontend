@@ -1,4 +1,7 @@
+import { memberName } from './memberName';
+import { SectionHeading } from '../../components/SectionHeading';
 import './account.css';
+import { BalanceHistory } from './BalanceHistory';
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
@@ -19,9 +22,6 @@ type Editor =
   | { kind: 'create' }
   | { kind: 'rename' | 'add'; teamId: number }
   | { kind: 'edit' | 'remove'; teamId: number; memberId: number };
-function memberName(member: GroupMember) {
-  return member.user?.preferences?.name || member.user?.login || `Пользователь № ${member.userId}`;
-}
 
 export function AccountTeams({ userId, session }: { userId: number; session: string }) {
   const { hasPermission, groups: teams } = useAuth();
@@ -29,9 +29,9 @@ export function AccountTeams({ userId, session }: { userId: number; session: str
   const [creating, setCreating] = useState(false);
   const canCreate = hasPermission('group', 'add');
   return (
-    <section className="account-card account-teams" id="teams">
-      <div className="balance-head">
-        <h2>Команды</h2>
+    <section className="account-card account-teams account-list-card" id="teams">
+      <div className="balance-head account-list-header">
+        <SectionHeading>Команды</SectionHeading>
         {canCreate && (
           <button
             type="button"
@@ -133,7 +133,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
             </header>
             <div className="team-detail">
               <div className="team-balance">
-                <span className="form-label">Баланс команды</span>
+                <SectionHeading primary>Баланс команды</SectionHeading>
                 <div className="team-balance-actions">
                   <strong>
                     {team.budget} {currencyLabel(team.coinId)}
@@ -155,9 +155,9 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
         )}
       </section>
       {team && !detail.isError && (
-        <section className="account-card">
-          <header className="team-page-heading">
-            <h2>{team.members?.length ? 'Участники' : 'Моё участие'}</h2>
+        <section className="account-card account-list-card">
+          <header className="team-page-heading account-list-header">
+            <SectionHeading>{team.members?.length ? 'Участники' : 'Моё участие'}</SectionHeading>
             {manage && canSearch && (
               <button
                 type="button"
@@ -210,6 +210,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
           ))}
         </section>
       )}
+      {team && (team.ownerId === userId || team.member?.role === 'ADMIN') && <BalanceHistory team={team} />}
       {funding && manage && team && (
         <TeamTransfer
           key={team.id}
@@ -280,6 +281,7 @@ function TeamTransfer({
       if (!connected) {
         void cache.invalidateQueries({ queryKey: ['account', session] });
         void cache.invalidateQueries({ queryKey: ['transactions', userId] });
+        void cache.invalidateQueries({ queryKey: ['group-transactions', userId, team.id] });
       }
       showNotification(`На счёт команды переведено ${formatBalance(minor, team.coinId)} ${unit}`);
       onClose();

@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import {
   TemplateMediaFiles,
@@ -773,7 +774,7 @@ function Editor({
             {fieldError('media')}
           </section>
           <section className="template-panel" inert={item.status === 'DELETED'}>
-            <h2>Подписи параметров</h2>
+            <SectionHeading>Подписи параметров</SectionHeading>
             {fieldError('fields')}
             {!parsed?.variables.length ? (
               <p className="template-help">

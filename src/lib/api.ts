@@ -224,22 +224,24 @@ export const api = {
     page: number,
     filter: { direction: string; currency: string; since: string },
     signal?: AbortSignal,
+    groupId?: number,
   ) => {
-    const personal = { condition: 'EQUAL', value: 'PR-00', union: 'OR' };
+    const account = groupId === undefined ? 'PR-00' : 'GR-00';
+    const either = { condition: 'EQUAL', value: account, union: 'OR' };
     const conditions = {
-      userId,
+      ...(groupId === undefined ? { userId } : {}),
       ...(filter.direction === 'expense'
-        ? { credit: 'PR-00' }
+        ? { credit: account }
         : filter.direction === 'income'
-          ? { debet: 'PR-00' }
-          : { debet: personal, credit: personal }),
+          ? { debet: account }
+          : { debet: either, credit: either }),
       ...(filter.currency ? { coinId: filter.currency } : {}),
       ...(filter.since
         ? { createdDate: { condition: 'MORE_OR_EQUAL', value: Date.parse(filter.since), type: 'DATE' } }
         : {}),
     };
     return request<IPagination<IPaymentTransaction>>(
-      `/paymentTransaction?${new URLSearchParams({ pageIndex: String(page), pageSize: '20', sort: JSON.stringify({ createdDate: false, id: false }), conditions: JSON.stringify(conditions) })}`,
+      `${groupId === undefined ? '' : `/group/${groupId}`}/paymentTransaction?${new URLSearchParams({ pageIndex: String(page), pageSize: '20', sort: JSON.stringify({ createdDate: false, id: false }), conditions: JSON.stringify(conditions) })}`,
       { signal },
     );
   },

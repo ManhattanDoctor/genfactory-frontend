@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
@@ -131,7 +132,7 @@ export function TemplateMediaFiles({
   return (
     <UploadSurface onFiles={add} disabled={disabled}>
       <div className="template-upload-controls">
-        <h2>Файлы шаблона</h2>
+        <SectionHeading>Файлы шаблона</SectionHeading>
         <p className="template-help">
           {kind === 'video'
             ? 'Выберите MP4 с примером результата. Можно добавить обложку и отдельный MP4 для генерации.'

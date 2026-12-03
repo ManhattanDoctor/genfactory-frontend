@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { isLibraryFile } from '../../lib/files';
 import { MODEL_SEARCH_MIN_COUNT } from '../catalog/presentation';
 import { ModelBrowser } from '../catalog/ModelBrowser';
@@ -368,7 +369,9 @@ function AudioEditor(): ReactElement {
               }
             }}
           />
-          <h2>{mode === 'tts' ? 'Текст для озвучки' : 'Аудио или видео для расшифровки'}</h2>
+          <SectionHeading>
+            {mode === 'tts' ? 'Текст для озвучки' : 'Аудио или видео для расшифровки'}
+          </SectionHeading>
           {mode === 'tts' ? (
             <>
               <label className="prompt-label" htmlFor="audio-text">

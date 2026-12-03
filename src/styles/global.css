@@ -8,6 +8,9 @@
   --surface: #151617;
   --raised: #202123;
   --line: #292a2c;
+  --gf-divider-inset: 10px;
+  --modal-divider-color: #393b3e;
+  --modal-divider: 1px solid var(--modal-divider-color);
   --field-background: #101113;
   --field-inactive-background: #1a1b1d;
   --field-inactive-border: #303337;
@@ -864,7 +867,7 @@ a svg {
   gap: 12px;
   margin: calc(-1 * var(--modal-padding)) calc(-1 * var(--modal-padding)) 20px;
   padding: 16px var(--modal-gutter);
-  border-bottom: 1px solid #393b3e;
+  border-bottom: var(--modal-divider);
 }
 .modal-head h2 {
   flex: 1;

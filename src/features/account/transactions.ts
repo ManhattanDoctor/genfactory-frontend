@@ -28,10 +28,10 @@ export function transactionAmount(amount: string, currency: string, precise = fa
   }
   return `${formatted} ${currency === 'RUB' ? 'GF' : '$'}`;
 }
-export function direction(t: IPaymentTransaction) {
-  return t.credit === 'PR-00' && t.debet !== 'PR-00'
+export function direction(t: IPaymentTransaction, account: 'PR-00' | 'GR-00' = 'PR-00') {
+  return t.credit === account && t.debet !== account
     ? 'expense'
-    : t.debet === 'PR-00' && t.credit !== 'PR-00'
+    : t.debet === account && t.credit !== account
       ? 'income'
       : 'other';
 }
@@ -53,6 +53,9 @@ export function transactionTitle(t: IPaymentTransaction) {
     PURCHASE: 'Пополнение',
     CORRECTION: 'Корректировка баланса',
     REGISTRATION_BONUS: 'Приветственный бонус',
+    GROUP_TOP_UP: 'Пополнение баланса команды',
+    GROUP_TOOL_PURCHASE: 'Работа инструмента',
+    GROUP_AGENT_PURCHASE: 'Работа агента',
     GROUP_TOP_UP_PERSONAL: 'Перевод на баланс группы',
     TOOL_PURCHASE: 'Работа инструмента',
     AGENT_PURCHASE: 'Работа агента',
@@ -66,7 +69,7 @@ export function transactionTitle(t: IPaymentTransaction) {
   if (provider.includes('CONVERSATION') || provider.includes('TEXT')) return 'Работа ассистента';
   if (provider.includes('IMAGE')) return 'Создание изображения';
   if (provider.includes('VIDEO')) return 'Создание видео';
-  return t.type === 'TASK_PURCHASE' ? 'Выполнение задачи' : t.type;
+  return t.type === 'TASK_PURCHASE' || t.type === 'GROUP_TASK_PURCHASE' ? 'Выполнение задачи' : t.type;
 }
 export function conversationLink(t: IPaymentTransaction) {
   const source = t.details?.source;

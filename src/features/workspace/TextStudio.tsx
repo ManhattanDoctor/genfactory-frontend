@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import { isLibraryFile } from '../../lib/files';
 import { MODEL_SEARCH_MIN_COUNT } from '../catalog/presentation';
@@ -599,13 +600,13 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
               busy={busy || uploading}
               onRestore={(value) => void restoreDraft(value)}
             />
-            <h2>
+            <SectionHeading>
               {mode === 'chat'
                 ? 'О чём поговорим?'
                 : mode === 'prompt'
                   ? 'Что нужно получить?'
                   : 'Бриф для сценария'}
-            </h2>
+            </SectionHeading>
             {mode === 'prompt' && (
               <>
                 <div className="settings-grid">

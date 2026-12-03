@@ -5414,7 +5414,7 @@ test(
     await expect.poll(() => uploads).toBe(4);
     const button = picker.getByRole('button', { name: 'Загрузить файл', exact: true });
     try {
-      for (const width of [390, 1440]) {
+      for (const width of [390, 768, 1440]) {
         await page.setViewportSize({ width, height: 844 });
         await expect(button).toHaveAttribute('aria-busy', 'true');
         await expect(button.locator('.file-upload-count')).toHaveText('4/4');
@@ -5425,7 +5425,19 @@ test(
         const inset = await picker.evaluate((el) =>
           parseFloat(getComputedStyle(el).getPropertyValue('--modal-gutter')),
         );
-        expect(controls.y - header.y - header.height).toBeCloseTo(inset, 0);
+        const filters = (await picker.locator('.file-filters').boundingBox())!;
+        expect(Math.min(toolbar.y, filters.y) - header.y - header.height).toBeCloseTo(inset, 0);
+        expect(controls.x - header.x).toBeCloseTo(inset, 0);
+        const divider = await picker
+          .locator('.modal-head')
+          .evaluate((el) => getComputedStyle(el).borderBottom);
+        await expect(picker.locator('.modal-footer')).toHaveCSS('border-top', divider);
+        const line = await picker
+          .locator('.modal-head')
+          .evaluate((el) => getComputedStyle(el).borderImageSource);
+        expect(line).toContain('10px');
+        await expect(picker.locator('.modal-footer')).toHaveCSS('border-image-source', line);
+        await expect(picker.locator('.modal-head')).toHaveCSS('border-image-slice', '1 0');
         expect(searchField.y).toBeGreaterThanOrEqual(toolbar.y);
         expect(searchField.y + searchField.height).toBeLessThanOrEqual(toolbar.y + toolbar.height + 1);
         const card = (await picker.locator('.file-entry').first().boundingBox())!;

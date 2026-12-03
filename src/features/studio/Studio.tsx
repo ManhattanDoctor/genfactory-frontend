@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { PayerType } from '../../../.gnosis-client/group/Payer';
 import { GenerationSettingsButton } from '../../components/GenerationSettingsButton';
 import { userBalanceError } from '../../lib/errorMessages';
@@ -1472,7 +1473,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             />
             <div className="composer-title">
               <Sparkles size={18} />
-              <h2>Что создадим?</h2>
+              <SectionHeading>Что создадим?</SectionHeading>
             </div>
             <div className="source-selection" aria-label="Исходное изображение">
               <strong>

@@ -99,32 +99,38 @@ export function HomeShell({ children, title = 'Главная' }: { children: Re
             </Link>
           </div>
           <nav className="gf-nav" aria-label="Основное меню">
-            {modes.map((m) =>
-              m.to === '/chat' && auth.user ? (
-                <ConversationNavigation
-                  key={auth.user.id}
-                  path="/chat"
-                  tag="content-studio"
-                  label="Студии контента"
-                  menuVisible={mobile ? open : !collapsed}
-                  onNavigate={() => setOpen(false)}
-                >
-                  {nav(m.icon, m.to, m.label)}
-                </ConversationNavigation>
-              ) : (
-                nav(m.icon, m.to, m.label)
-              ),
-            )}
+            <div className="gf-nav-section">
+              {modes.map((m) =>
+                m.to === '/chat' && auth.user ? (
+                  <ConversationNavigation
+                    key={auth.user.id}
+                    path="/chat"
+                    tag="content-studio"
+                    label="Студии контента"
+                    menuVisible={mobile ? open : !collapsed}
+                    onNavigate={() => setOpen(false)}
+                  >
+                    {nav(m.icon, m.to, m.label)}
+                  </ConversationNavigation>
+                ) : (
+                  nav(m.icon, m.to, m.label)
+                ),
+              )}
+            </div>
             <div className="gf-nav-divider" />
-            {nav('library', '/library', 'Библиотека')}
-            {nav('history', '/artifacts', 'История')}
+            <div className="gf-nav-section">
+              {nav('library', '/library', 'Библиотека')}
+              {nav('history', '/artifacts', 'История')}
+            </div>
             {(auth.canEditTemplates || auth.canGrantCredits) && (
-              <div role="group" aria-label="Администрирование">
+              <>
                 <div className="gf-nav-divider" />
-                <div className="gf-nav-section-title">Администрирование</div>
-                {auth.canEditTemplates && nav('templates', '/admin/templates', 'Шаблоны')}
-                {auth.canGrantCredits && nav('wallet', '/admin/credits', 'Выдача кредитов')}
-              </div>
+                <div className="gf-nav-section" role="group" aria-label="Администрирование">
+                  <div className="gf-nav-section-title">Администрирование</div>
+                  {auth.canEditTemplates && nav('templates', '/admin/templates', 'Шаблоны')}
+                  {auth.canGrantCredits && nav('wallet', '/admin/credits', 'Выдача кредитов')}
+                </div>
+              </>
             )}
           </nav>
           <div className="gf-sidebar-foot">

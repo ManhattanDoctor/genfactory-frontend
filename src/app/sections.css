@@ -863,10 +863,6 @@
   stroke-linejoin: round;
 }
 .gf-section-main .account-page .profile-row h2 {
-  margin: 0;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -905,12 +901,6 @@
   display: flex;
   align-items: center;
   gap: 10px;
-}
-.gf-section-main .account-page .balance-head h2 {
-  margin: 0;
-  font-size: 15px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
 }
 .gf-section-main .account-page .btn-plus {
   width: 44px;
@@ -981,23 +971,17 @@
   stroke-linejoin: round;
 }
 
-.gf-section-main .account-page .balance-history {
-  padding: 18px 18px 8px;
+.gf-section-main .account-page .account-list-card {
+  padding: 18px 22px 8px;
 }
-.gf-section-main .account-page .transaction-filters {
+.gf-section-main .account-page .account-list-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
   margin-bottom: 8px;
-  padding: 0 4px 8px;
-}
-.gf-section-main .account-page .transaction-filters h2 {
-  margin: 0;
-  font-size: 16px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
+  padding: 0 0 8px;
 }
 
 .gf-section-main .account-page .transaction-empty {
@@ -2145,13 +2129,6 @@ dialog.modal.folder-create-dialog {
   gap: 10px;
   margin: 8px 0 12px;
 }
-.library-section-heading h2 {
-  margin: 0;
-  color: var(--gf-text);
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
 .library-section-heading span {
   color: var(--gf-text-3);
   font-size: 13px;
@@ -2251,11 +2228,6 @@ dialog.modal.folder-create-dialog {
     height: auto;
     padding: 12px 16px 0;
   }
-}
-.library-section-heading h2 {
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.02em;
 }
 
 .gf-section-main .content-studio #cw-compose .cw-model-pick {
@@ -2878,6 +2850,9 @@ html:has(dialog:is(.studio-mobile-sheet, .design-image-settings, .studio-gallery
   gap: 12px;
   padding-block: 12px;
 }
+.gf-section-main dialog.library-picker > .file-browser:has(> .file-breadcrumbs:empty) > .file-controls {
+  padding-top: 0;
+}
 .gf-section-main .library-page:not(.artifacts-page) .file-controls :is(.file-toolbar, .file-filters) {
   display: flex;
   align-items: center;
@@ -2979,4 +2954,18 @@ html:has(dialog:is(.studio-mobile-sheet, .design-image-settings, .studio-gallery
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+.gf-section-main h2.section-heading {
+  margin: 0;
+  color: var(--gf-text);
+  font-family: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.45;
+}
+.gf-section-main h2.section-heading-primary {
+  font-size: 18px;
+  line-height: 1.3;
 }

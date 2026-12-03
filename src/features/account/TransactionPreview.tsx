@@ -7,14 +7,16 @@ import { Media, MediaPreview } from '../../components/MediaPreview';
 
 export function TransactionPreview({
   transaction,
+  account,
 }: {
   transaction: IPaymentTransaction;
+  account?: 'PR-00' | 'GR-00';
 }): ReactElement | null {
   const [opened, setOpened] = useState(false);
   const files = (transaction.results || []).filter((file) => file.userId === transaction.userId);
   const file = files[0];
   if (!file) {
-    const Icon = direction(transaction) === 'income' ? Plus : MessageSquare;
+    const Icon = direction(transaction, account) === 'income' ? Plus : MessageSquare;
     return (
       <span className="transaction-icon" aria-hidden="true">
         <Icon size={20} strokeWidth={1.7} />

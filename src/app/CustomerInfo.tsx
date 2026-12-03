@@ -2,7 +2,7 @@ import { Link, NavLink } from 'react-router-dom';
 import { topUpAmounts } from '../lib/money';
 import './customer-info.css';
 
-const seller = 'ИП Гришан Артём Юрьевич';
+const seller = 'ООО «Новые Технологии Интеллекта»';
 const pages = {
   '/pricing': 'Услуги и цены',
   '/terms': 'Пользовательское соглашение',
@@ -145,14 +145,24 @@ export function SellerDetails() {
       <dl>
         {[
           ['Продавец услуг GenFactory', seller],
-          ['ИНН', '890512021309'],
-          ['ОГРНИП', '326774600668827'],
+          ['ИНН', '9701332593'],
+          ['ОГРН', '1267700317521'],
+          [
+            'Юридический адрес',
+            '105094, г. Москва, вн. тер. г. муниципальный округ Басманный, наб. Семёновская, д. 2/1, стр. 2, кв. 172',
+          ],
         ].map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
             <dd>{value}</dd>
           </div>
         ))}
+        <div>
+          <dt>Email</dt>
+          <dd>
+            <a href="mailto:artem@ntiai.ru">artem@ntiai.ru</a>
+          </dd>
+        </div>
       </dl>
     </section>
   );

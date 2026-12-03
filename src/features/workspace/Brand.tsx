@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import { SettingsTransfer } from './SettingsTransfer';
 import { useState } from 'react';
@@ -87,7 +88,7 @@ function BrandEditor() {
         {(notice || prefs.error) && <p role="status">{prefs.error || notice}</p>}
         {!!prefs.value.versions.length && (
           <>
-            <h2>Предыдущие версии</h2>
+            <SectionHeading>Предыдущие версии</SectionHeading>
             {prefs.value.versions.map((v, i) => (
               <div className="version-row" key={v.at + String(i)}>
                 <span>

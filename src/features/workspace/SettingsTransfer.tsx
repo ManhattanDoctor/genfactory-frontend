@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import { useRef, useState } from 'react';
 import { usePreferences } from './preferences';
@@ -12,7 +13,7 @@ export function SettingsTransfer({ onImported }: { onImported: (brand: string) =
   const request = useRef(0);
   return (
     <section className="account-card settings-transfer">
-      <h2>Перенос настроек</h2>
+      <SectionHeading>Перенос настроек</SectionHeading>
       <p className="muted">
         Личные шаблоны, правила бренда и избранные модели в JSON. Беседы, файлы и данные входа в экспорт не
         включаются.

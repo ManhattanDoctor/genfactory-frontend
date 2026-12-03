@@ -91,6 +91,7 @@ for (const access of ['denied', 'no-search', 'exact', 'search']) {
       await page.getByLabel('Получатель кредитов').fill('14');
       await page.getByRole('button', { name: 'Найти' }).click();
     }
+    await expect(page.locator('.credit-admin > form').first()).toHaveCSS('border-top-style', 'solid');
     try {
       const loader = page.getByRole('status', { name: 'Загружаем пользователя и баланс' });
       await expect(loader).toBeVisible();
@@ -115,6 +116,9 @@ for (const access of ['denied', 'no-search', 'exact', 'search']) {
     await page.screenshot({ path: test.info().outputPath('credit-form.png'), animations: 'disabled' });
     expect((await grant.boundingBox())!.y).toBeCloseTo((await amount.boundingBox())!.y, 0);
     await grant.click();
+    const dialog = page.getByRole('dialog');
+    const divider = await dialog.locator('.modal-head').evaluate((el) => getComputedStyle(el).borderBottom);
+    await expect(dialog.locator('.modal-footer')).toHaveCSS('border-top', divider);
     await page.getByRole('button', { name: 'Отмена' }).click();
     expect(credits).toHaveLength(0);
     await grant.click();

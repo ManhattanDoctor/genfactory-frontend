@@ -63,6 +63,7 @@ const resources = [
   'artifacts',
   'file-preview',
   'transactions',
+  'group-transactions',
   'transaction-results',
   'conversation-progress',
 ];
@@ -149,6 +150,8 @@ export class QueryRefreshService {
     const listKey = ['groups', this.userId];
     const detail = this.client.getQueryState<Team>(detailKey);
     const list = this.client.getQueryState<Team[]>(listKey);
+    if (!added && (!complete || detail?.data?.budget !== group.budget))
+      this.enqueue([{ resource: 'group-transactions', id }]);
     if (detail) {
       if (complete && detail.fetchStatus === 'idle') this.client.setQueryData(detailKey, group);
       else this.enqueue([{ resource: 'groups', id }]);

@@ -19,8 +19,17 @@ dialog.modal .modal-footer {
   gap: 12px;
   margin: 20px calc(-1 * var(--modal-padding)) calc(-1 * var(--modal-padding));
   padding: 16px var(--modal-gutter);
-  border-top: 1px solid #393b3e;
+  border-top: var(--modal-divider);
   background: #17181b;
+}
+dialog:is(.modal, .gf-detail) :is(.modal-head, .modal-footer, .gf-detail-bar) {
+  border-image-source: linear-gradient(
+    to right,
+    transparent var(--gf-divider-inset),
+    var(--modal-divider-color) var(--gf-divider-inset) calc(100% - var(--gf-divider-inset)),
+    transparent calc(100% - var(--gf-divider-inset))
+  );
+  border-image-slice: 1 0;
 }
 .modal-footer > p {
   margin: 0;

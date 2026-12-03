@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -119,7 +120,7 @@ export default function AdminCredits({ session }: { session: string }) {
         >
           <header className="credit-recipient">
             <div>
-              <h2>{user.login}</h2>
+              <SectionHeading primary>{user.login}</SectionHeading>
               <small>ID {user.id}</small>
             </div>
             <div className="credit-balance">

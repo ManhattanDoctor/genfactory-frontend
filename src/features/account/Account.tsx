@@ -1,3 +1,4 @@
+import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import { AccountTeams } from './AccountTeams';
 import type { ReactElement } from 'react';
@@ -36,7 +37,7 @@ export function Account(): ReactElement {
                 </svg>
               </div>
               <div>
-                <h2>{auth.user.preferences?.name || 'Ваш аккаунт'}</h2>
+                <SectionHeading primary>{auth.user.preferences?.name || 'Ваш аккаунт'}</SectionHeading>
                 <p className="muted">{auth.user.preferences?.email || `Аккаунт № ${auth.user.id}`}</p>
               </div>
               <button
@@ -64,7 +65,7 @@ export function Account(): ReactElement {
                     <circle cx="16.5" cy="14.5" r="1.2" />
                   </svg>
                 </span>
-                <h2>Баланс</h2>
+                <SectionHeading primary>Баланс</SectionHeading>
               </div>
               <div className="account-balance-actions">
                 <button
