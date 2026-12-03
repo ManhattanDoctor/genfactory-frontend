@@ -9,6 +9,7 @@
   --raised: #202123;
   --line: #292a2c;
   --gf-divider-inset: 10px;
+  --icon-button-size: 34px;
   --modal-divider-color: #393b3e;
   --modal-divider: 1px solid var(--modal-divider-color);
   --field-background: #101113;
@@ -243,8 +244,8 @@ a svg {
   margin-top: 25px;
 }
 .icon-button {
-  width: 34px;
-  height: 34px;
+  width: var(--icon-button-size);
+  height: var(--icon-button-size);
   display: inline-flex;
   align-items: center;
   justify-content: center;

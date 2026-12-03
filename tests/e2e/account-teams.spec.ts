@@ -123,6 +123,10 @@ for (const administrator of [true, false]) {
     if (administrator) {
       for (const width of [390, 768, 1440]) {
         await page.setViewportSize({ width, height: 844 });
+        const button = (await create.boundingBox())!;
+        const refresh = (await page.getByRole('button', { name: 'Обновить баланс' }).boundingBox())!;
+        expect(button.width).toBe(button.height);
+        expect(button.width).toBe(refresh.width);
         const plus = (await create.locator('svg').boundingBox())!;
         const arrow = (await page.locator('.team-list-item svg').first().boundingBox())!;
         expect(arrow.x + arrow.width / 2).toBeCloseTo(plus.x + plus.width / 2, 0);

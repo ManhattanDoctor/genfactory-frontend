@@ -75,12 +75,13 @@ test.afterAll(async () => {
 test.beforeEach(() => {
   updated = false;
 });
-async function setup(page: Page, running = false, path = '/agent') {
+async function setup(page: Page, running = false, path = '/agent', accountReady?: Promise<void>) {
   let writes = 0;
   await mockSession(page, 'test-session');
-  await mockApi(page, (route) => {
+  await mockApi(page, async (route) => {
     if (route.request().method() !== 'GET') writes++;
     const url = new URL(route.request().url());
+    if (url.pathname === '/api/init' || url.pathname === '/genfactory/api/session') await accountReady;
     let body: unknown = {};
     if (url.pathname === '/api/init') body = { user: { id: 7 }, balances: { RUB: '100' } };
     else if (url.pathname === '/genfactory/api/session') body = { resources: { genfactory: [] } };
@@ -137,8 +138,18 @@ test('a missing worker activation notification falls back to reload and preserve
       }
     });
   });
-  const writes = await setup(page, false, '/chat');
+  let resolveAccount!: () => void;
+  const accountReady = new Promise<void>((resolve) => {
+    resolveAccount = resolve;
+  });
+  const writes = await setup(page, false, '/chat', accountReady);
   const draft = page.getByLabel('Запрос', { exact: true });
+  try {
+    await expect(page.getByRole('status', { name: 'Загружаем аккаунт' })).toBeVisible();
+    await expect(draft).toHaveCount(0);
+  } finally {
+    resolveAccount();
+  }
   await draft.fill('Сохранить черновик при задержке обновления');
   await release(page);
   await page.evaluate(() => sessionStorage.setItem('test-skip-controller-notification', 'true'));

@@ -151,7 +151,8 @@ export function App(): ReactElement {
         </Link>
       </div>,
     ];
-  const page = privatePaths.has(sectionPath) && !auth.user ? <SignInRequired title={title} /> : content;
+  const needsAccount = privatePaths.has(sectionPath) || (sectionPath === '/chat' && !!auth.session);
+  const page = needsAccount && !auth.user ? <SignInRequired title={title} /> : content;
   return (
     <>
       <HomeShell title={title}>
