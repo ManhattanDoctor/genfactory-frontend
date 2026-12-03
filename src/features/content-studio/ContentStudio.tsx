@@ -1,9 +1,10 @@
+import { observeComposerPanelRoom } from '../../components/observeComposerPanelRoom';
+import { isLibraryFile } from '../../lib/files';
 import { StudioUserBubble } from './StudioUserBubble';
 import { ComposerTextarea } from '../../components/ComposerTextarea';
 import { LazyImage } from '../../components/LazyImage';
-import { VideoDuration } from '../../components/VideoDuration';
-import { Dialog, Modal } from '../../components/Modal';
-import { ImageAspectGrid, ImageAspectPicker } from '../studio/ImageAspectGrid';
+import { Dialog } from '../../components/Modal';
+import { GenerationOptionsPicker } from '../studio/GenerationOptionsPicker';
 import { StudioQueuePanel } from './StudioQueuePanel';
 import { AppliedTemplate } from '../../components/AppliedTemplate';
 import { MediaModelPicker } from '../catalog/MediaModelPicker';
@@ -17,9 +18,11 @@ import {
   restoredPublicReference,
   usePublicReference,
 } from './templatePublicReference';
-import { useQueryClient } from '@tanstack/react-query';
+import { PayerType, type IPayer } from '../../../.gnosis-client/group/Payer';
+import type { IFileOutputSettings } from '../../lib/types';
+import { GenerationSettingsButton } from '../../components/GenerationSettingsButton';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
-import { StudioMenu } from './StudioMenu';
 import { Toggle } from './StudioToggle';
 import { Icon } from './StudioIcon';
 import { StudioTemplateGallery } from './StudioTemplateGallery';
@@ -55,7 +58,7 @@ import { api, getSession, type IUploadProgress } from '../../lib/api';
 import { FileReferenceType, type IGnosisFile, type IFileGeneration } from '../../lib/types';
 import { studioMessagesQuery, useContentConversation } from './useContentConversation';
 import { ContentThread } from './ContentThread';
-import { modelRatios, sizeRatio } from './controls';
+import { extraImageOptions, modelRatios, qualityKeyFor, sizeRatio } from './controls';
 import { referenceLimit, supportsReferences, isSchemaValue } from '../catalog/schema';
 import { templateFrame, type ITemplate, type ITemplateCard, type ITemplateVideoReference } from './materials';
 import {
@@ -95,7 +98,7 @@ interface ISubmittedDraft {
 export function ContentStudio(): ReactElement {
   const published = usePublishedTemplates('studio');
   const templates = published.data ?? emptyTemplates;
-  const { user, session, signIn } = useAuth();
+  const { user, session, signIn, balances, groups: teams } = useAuth();
   const work = useContentConversation();
   const queryClient = useQueryClient();
   const submittedDraft = useRef<ISubmittedDraft | undefined>(undefined);
@@ -188,6 +191,7 @@ export function ContentStudio(): ReactElement {
   });
   const ratio = ratios[mode];
   const setRatio = (value: string) => setRatios((current) => ({ ...current, [mode]: value }));
+  const [modelOptions, setModelOptions] = useState<Record<string, Record<string, unknown>>>({});
   const [imageQuality, setImageQuality] = useState('');
   const [durationOverride, setDuration] = useState(0);
   const [sound, setSound] = useState('');
@@ -312,7 +316,7 @@ export function ContentStudio(): ReactElement {
       element.style.removeProperty('--studio-visible-height');
     };
   }, [mobile]);
-  const [mobileSettings, setMobileSettings] = useState(false);
+
   const [mobileGallery, setMobileGallery] = useState(false);
   const [overlayGallery, setOverlayGallery] = useState(() => matchMedia('(max-width: 900px)').matches);
   const galleryHidden = overlayGallery ? !mobileGallery : desktopGalleryHidden;
@@ -338,7 +342,6 @@ export function ContentStudio(): ReactElement {
       setMobile(query.matches);
       if (!query.matches) {
         setMobileGallery(false);
-        setMobileSettings(false);
       }
     };
     query.addEventListener('change', change);
@@ -392,6 +395,7 @@ export function ContentStudio(): ReactElement {
     selectedModel,
     savedTools: work.conversation?.options.tools,
     resultReference: restoredGeneration?.model,
+    savedSize: restoredGeneration?.options.size,
     attachments,
     ratio,
     imageQuality,
@@ -407,7 +411,6 @@ export function ContentStudio(): ReactElement {
     effectiveRatio,
     qualityOptions,
     effectiveQuality,
-    durations,
     soundOptions,
     effectiveSound,
   } = controls;
@@ -485,6 +488,7 @@ export function ContentStudio(): ReactElement {
       (field.id !== 'quality' || qualityOptions.length > 0),
   );
   const settingsChanged =
+    (model && Object.keys(modelOptions[modelKey(model)] ?? {}).length > 0) ||
     writer !== SCRIPT_WRITER_ENABLED ||
     visibleFields.some((field) =>
       field.id === 'quality'
@@ -509,6 +513,7 @@ export function ContentStudio(): ReactElement {
       ),
       ...(mode === 'video' ? { quality: '' } : {}),
     }));
+    setModelOptions({});
     setRatio('');
     if (mode === 'image') setImageQuality('');
     if (mode === 'video') {
@@ -525,9 +530,45 @@ export function ContentStudio(): ReactElement {
     (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ===
       'reload',
   );
+  const draftScope = `${user?.id ?? 'guest'}:${work.id ?? `new:${location.key}`}`;
+  const [generationDraft, setGenerationDraft] = useState<{
+    scope: string;
+    settings: { payer: IPayer | null; fileOutput: IFileOutputSettings };
+  }>();
+  const generationSettings =
+    !work.id && generationDraft?.scope === draftScope ? generationDraft.settings : undefined;
+  const saveGenerationSettings = useMutation({
+    scope: { id: 'generation-settings:' + draftScope },
+    mutationFn: ({
+      id,
+      value,
+      output,
+      sid,
+    }: {
+      id: number;
+      value: IPayer | null;
+      output: IFileOutputSettings;
+      sid: string;
+    }) => api.editGenerationSettings(id, value, output, sid),
+    onSuccess: (conversation) =>
+      queryClient.setQueryData(['conversation', conversation.userId, conversation.id], conversation),
+    onError: (error) => work.setError(error.message),
+  });
+  const pendingSettings =
+    saveGenerationSettings.isPending && saveGenerationSettings.variables?.id === work.id
+      ? saveGenerationSettings.variables
+      : undefined;
+  const payer = pendingSettings
+    ? pendingSettings.value
+    : work.id
+      ? work.conversation?.payer
+      : generationSettings?.payer;
+  const fileOutput =
+    pendingSettings?.output ?? (work.id ? work.conversation?.fileOutput : generationSettings?.fileOutput);
   const studioValue = useMemo(
     () => ({
       entryKey: location.key,
+      generationSettings,
       mode,
       selectedModel,
       writer,
@@ -535,6 +576,7 @@ export function ContentStudio(): ReactElement {
       settings,
       ratios,
       imageQuality,
+      modelOptions,
       duration: durationOverride,
       sound,
       shape,
@@ -555,6 +597,7 @@ export function ContentStudio(): ReactElement {
     }),
     [
       location.key,
+      generationSettings,
       mode,
       selectedModel,
       writer,
@@ -562,6 +605,7 @@ export function ContentStudio(): ReactElement {
       settings,
       ratios,
       imageQuality,
+      modelOptions,
       durationOverride,
       sound,
       shape,
@@ -578,8 +622,9 @@ export function ContentStudio(): ReactElement {
     ],
   );
   const initialStudioValue = useRef({ ...studioValue, draft: '' });
+
+  const wallets = teams.data?.filter((group) => group.coinId === 'RUB') ?? [];
   const studioDraft = useDraft(`content-studio.${work.id ?? 'new'}`, studioValue, true);
-  const draftScope = `${user?.id ?? 'guest'}:${work.id ?? `new:${location.key}`}`;
   const requiredPhotos = Math.max(0, (currentTemplate?.references?.min ?? 0) - (publicReference ? 1 : 0));
   const photoCount = attachments.filter(
     (file) => !file.isUnavailable && file.type.startsWith('image/'),
@@ -650,6 +695,7 @@ export function ContentStudio(): ReactElement {
             ),
           ),
         }));
+      setModelOptions(saved.modelOptions ?? {});
       if (typeof saved.imageQuality === 'string') setImageQuality(saved.imageQuality);
       if (typeof saved.duration === 'number' && Number.isFinite(saved.duration)) setDuration(saved.duration);
       if (['', 'Без звука', 'Со звуком'].includes(saved.sound)) setSound(saved.sound);
@@ -678,9 +724,13 @@ export function ContentStudio(): ReactElement {
       if (Array.isArray(saved.references) && saved.references.length) {
         setRestoringReferences({ scope: draftScope, values: saved.references });
       } else setRestoringReferences(undefined);
+      if (!work.id)
+        setGenerationDraft(
+          saved.generationSettings ? { scope: draftScope, settings: saved.generationSettings } : undefined,
+        );
       if (stored) restored.current = work.id;
     }
-    if (!work.id) studioDraft.clear();
+    if (!work.id && !stored) studioDraft.clear();
     createdConversation.current = undefined;
     setReadyScope(draftScope);
   }, [draftScope, readyScope, work.conversation, studioDraft.available, published.isPending]);
@@ -707,7 +757,7 @@ export function ContentStudio(): ReactElement {
         if (id) {
           try {
             const file = await api.file(id, sid);
-            if (file.userId === user.id && (file.type === 'IMAGE' || file.type === 'VIDEO')) {
+            if (isLibraryFile(file, user.id) && (file.type === 'IMAGE' || file.type === 'VIDEO')) {
               return {
                 id: pending[index].id,
                 name: file.name,
@@ -782,7 +832,9 @@ export function ContentStudio(): ReactElement {
       if (typeof options?.duration === 'number') setDuration(options.duration);
       if (typeof options?.generateAudio === 'boolean')
         setSound(options.generateAudio ? 'Со звуком' : 'Без звука');
-      const quality = options?.resolution || options?.quality;
+      if (selected && options)
+        setModelOptions({ [modelKey(selected)]: extraImageOptions(selected, target, options) });
+      const quality = options?.resolution || options?.quality || options?.imageSize;
       if (typeof quality === 'string') {
         if (target === 'image') setImageQuality(quality);
         else setSettings((current) => ({ ...current, quality }));
@@ -792,7 +844,8 @@ export function ContentStudio(): ReactElement {
   }, [work.conversation, catalog.data, retained, mode, readyScope, draftScope]);
   const agent = defaultAssistant(work.agents);
   const attachmentBusy = awaitingAcceptance === work.scope || uploading || preparingFrame || restoringResult;
-  const busy = loadingReference || attachmentBusy || restoringReferences?.scope === draftScope;
+  const preparingInput = loadingReference || attachmentBusy || restoringReferences?.scope === draftScope;
+  const busy = saveGenerationSettings.isPending || preparingInput;
   useEffect(() => {
     if (!busy && focusRestoredDraft.current) {
       focusRestoredDraft.current = false;
@@ -802,11 +855,11 @@ export function ContentStudio(): ReactElement {
   function pickLibraryFiles(files: Array<IGnosisFile>): void {
     const file = files[0];
     if (!file) return;
-    if (!library || library.scope !== draftScope || busy || file.userId !== user?.id) return;
+    if (!library || library.scope !== draftScope || busy || !isLibraryFile(file, user?.id)) return;
     if (
       files.some(
         (item) =>
-          item.userId !== user?.id ||
+          !isLibraryFile(item, user?.id) ||
           !(
             (item.type === 'IMAGE' && /^image\/(jpeg|png|webp)$/.test(item.mime)) ||
             (mode === 'video' && !library.slot && supportsVideoReferences(model) && item.type === 'VIDEO')
@@ -901,7 +954,9 @@ export function ContentStudio(): ReactElement {
       const publicInput = previousId ? await loadReference(previousId) : savedInput;
       const publicFile = resolvePublicReference(publicInput);
       const sources = await Promise.all((file.origin?.sourceFileIds || []).map((id) => api.file(id, sid)));
-      if (sources.some((source) => source.userId !== user.id || !['IMAGE', 'VIDEO'].includes(source.type)))
+      if (
+        sources.some((source) => !isLibraryFile(source, user.id) || !['IMAGE', 'VIDEO'].includes(source.type))
+      )
         throw new Error('Один из исходных файлов недоступен или не является изображением.');
       const properties = selected.schema.properties?.options?.properties || {};
       if (Object.keys(generation.options).some((key) => !properties[key]))
@@ -932,7 +987,9 @@ export function ContentStudio(): ReactElement {
           ? { quality: generation.options.resolution }
           : {}),
       });
-      setImageQuality(typeof generation.options.quality === 'string' ? generation.options.quality : '');
+      setModelOptions({ [modelKey(selected)]: extraImageOptions(selected, target, generation.options) });
+      const quality = generation.options[qualityKeyFor(selected, target)];
+      setImageQuality(target === 'image' && typeof quality === 'string' ? quality : '');
       const options = generation.options;
       setRatios((previous) => ({
         ...previous,
@@ -1161,6 +1218,7 @@ export function ContentStudio(): ReactElement {
         mode,
         model,
         controls,
+        extraOptions: modelOptions[modelKey(model)],
         sourceDraft,
         sourceAttachments,
         savedFiles,
@@ -1177,6 +1235,8 @@ export function ContentStudio(): ReactElement {
       });
       if (!request) return;
       const { body, tools } = request;
+      body.settings.payer = payer ?? null;
+      const defaults = generationSettings?.fileOutput;
       const latestMessages = work.id
         ? await queryClient.ensureQueryData(studioMessagesQuery(user.id, work.id, 0))
         : undefined;
@@ -1208,8 +1268,13 @@ export function ContentStudio(): ReactElement {
       };
       const queue = work.queue;
       if (queue && (work.busy || queue.occupied)) {
+        body.settings.fileOutput ??= {
+          groupId: fileOutput?.groupId ?? null,
+          directory: fileOutput?.directory ?? null,
+          tags: fileOutput?.tags ?? [],
+        };
         setOutgoing(undefined);
-        queue.add(sourceDraft || picked[0]?.title || 'Запрос студии', body, tools);
+        queue.add(sourceDraft || picked[0]?.title || 'Запрос студии', body, tools, defaults);
         pending.clear();
         return;
       }
@@ -1228,6 +1293,7 @@ export function ContentStudio(): ReactElement {
           createdConversation.current = id;
           pending.conversationId = id;
         },
+        defaults,
       );
       if (current() && submittedDraft.current === pending)
         setOutgoing((item) => item && { ...item, status: success ? 'accepted' : 'failed' });
@@ -1259,62 +1325,47 @@ export function ContentStudio(): ReactElement {
     alive,
   });
 
-  const generationControls = (
-    <>
-      {mode === 'video' && (
-        <>
-          {(!model || modelProperties.duration) && (
-            <VideoDuration
-              values={durations}
-              value={duration}
-              disabled={busy || work.busy}
-              mobile={mobile}
-              label="Длительность видео"
-              onChange={(value) => {
-                if (
-                  currentTemplate &&
-                  'prompt' in currentTemplate &&
-                  typeof currentTemplate.prompt === 'string'
-                ) {
-                  const original = currentTemplate.prompt;
-                  setDraft((text) => updateFeedDuration(text, original, duration, value));
-                }
-                setDuration(value);
-              }}
-            />
-          )}
-          {soundOptions.length > 0 && (
-            <StudioMenu disabled={busy} label={effectiveSound} options={soundOptions} onSelect={setSound} />
-          )}
-          <StudioMenu
-            disabled={busy}
-            label={shape}
-            options={['Один кадр', 'Набор сцен']}
-            onSelect={setShape}
-          />
-        </>
-      )}
-      {!mobile && mode !== 'presentation' && ratioOptions.length > 0 && (
-        <ImageAspectPicker
-          disabled={busy || referenceRatio}
-          value={effectiveRatio}
-          referenceRatio={referenceRatio}
-          label={`Стороны: ${referenceRatio ? 'по исходному кадру' : effectiveRatio}`}
-        >
-          {(close) => (
-            <ImageAspectGrid
-              values={ratioOptions}
-              selected={effectiveRatio}
-              disabled={busy || referenceRatio}
-              onSelect={(value) => {
-                setRatio(value);
-                close();
-              }}
-            />
-          )}
-        </ImageAspectPicker>
-      )}
-    </>
+  const qualityKey = qualityKeyFor(model, mode === 'image' ? 'image' : 'video');
+  const generationControls = mode !== 'presentation' && model && (
+    <GenerationOptionsPicker
+      kind={mode}
+      model={model}
+      disabled={busy || work.busy}
+      referenceRatio={referenceRatio}
+      describe={!attachments.length && !publicReference && !currentTemplate}
+      options={{
+        ...modelOptions[modelKey(model)],
+        size: controls.savedSize,
+        aspectRatio: effectiveRatio,
+        [qualityKey]: effectiveQuality,
+        duration,
+        generateAudio: effectiveSound === 'Со звуком',
+      }}
+      shape={shape === 'Набор сцен' ? 'sequence' : 'single'}
+      onShape={(value) => {
+        studioDraft.changed();
+        setShape(value === 'sequence' ? 'Набор сцен' : 'Один кадр');
+      }}
+      onChange={(key, value) => {
+        studioDraft.changed();
+        if (key === 'aspectRatio') setRatio(String(value));
+        else if (key === qualityKey) {
+          if (mode === 'image') setImageQuality(String(value));
+          else setSettings((current) => ({ ...current, quality: String(value) }));
+        } else if (key === 'generateAudio') setSound(value ? 'Со звуком' : 'Без звука');
+        else if (key === 'duration' && typeof value === 'number') {
+          if (currentTemplate && 'prompt' in currentTemplate && typeof currentTemplate.prompt === 'string') {
+            const original = currentTemplate.prompt;
+            setDraft((text) => updateFeedDuration(text, original, duration, value));
+          }
+          setDuration(value);
+        } else
+          setModelOptions((current) => ({
+            ...current,
+            [modelKey(model)]: { ...current[modelKey(model)], [key]: value },
+          }));
+      }}
+    />
   );
   const gallery = (
     <aside id="studio-gallery" className="cw-gallery" aria-label="Галерея шаблонов" data-gallery-view={panel}>
@@ -1518,66 +1569,68 @@ export function ContentStudio(): ReactElement {
                       </div>
                     );
                   })}
-                {visibleFields.map((f) => {
-                  const value = f.id === 'quality' ? effectiveQuality : settings[f.id] || f.options[0];
-                  const thumbs = designSettings.find((g) => g.id === f.id)!.options;
-                  const preview = thumbs.find((o) => o.label === value)?.src;
-                  const open = expandedSetting === f.id;
-                  return (
-                    <div className={'settings-row' + (open ? ' is-open' : '')} key={f.id}>
-                      <button
-                        type="button"
-                        className="settings-row-head"
-                        disabled={busy}
-                        aria-expanded={open}
-                        onClick={() => {
-                          setFrameMenu(undefined);
-                          setExpandedSetting(open ? undefined : f.id);
-                        }}
-                      >
-                        <span className="settings-row-title">{f.label}</span>
-                        <span className="settings-row-value">
-                          {preview && <LazyImage className="settings-row-thumb" alt="" src={preview} />}
-                          <span>{value}</span>
-                        </span>
-                      </button>
-                      {open && (
-                        <div className="settings-row-body">
-                          <p className="settings-hint">{f.hint}</p>
-                          <div className="settings-pick-grid">
-                            {(f.id === 'quality' ? qualityOptions : f.options).map((label) => {
-                              const src = thumbs.find((o) => o.label === label)?.src;
-                              return (
-                                <button
-                                  type="button"
-                                  key={label}
-                                  className={
-                                    'settings-card' +
-                                    (value === label
-                                      ? ['Не задано', 'Авто', 'Нет'].includes(label)
-                                        ? ' is-selected is-quiet'
-                                        : ' is-selected'
-                                      : '')
-                                  }
-                                  disabled={busy}
-                                  aria-pressed={value === label}
-                                  onClick={() => {
-                                    setSettings((current) => ({ ...current, [f.id]: label }));
-                                  }}
-                                >
-                                  <span className="settings-card-preview">
-                                    {src && <LazyImage src={src} loading="lazy" alt="" />}
-                                  </span>
-                                  <span className="settings-card-label">{label}</span>
-                                </button>
-                              );
-                            })}
+                {visibleFields
+                  .filter((f) => f.id !== 'quality')
+                  .map((f) => {
+                    const value = settings[f.id] || f.options[0];
+                    const thumbs = designSettings.find((g) => g.id === f.id)!.options;
+                    const preview = thumbs.find((o) => o.label === value)?.src;
+                    const open = expandedSetting === f.id;
+                    return (
+                      <div className={'settings-row' + (open ? ' is-open' : '')} key={f.id}>
+                        <button
+                          type="button"
+                          className="settings-row-head"
+                          disabled={busy}
+                          aria-expanded={open}
+                          onClick={() => {
+                            setFrameMenu(undefined);
+                            setExpandedSetting(open ? undefined : f.id);
+                          }}
+                        >
+                          <span className="settings-row-title">{f.label}</span>
+                          <span className="settings-row-value">
+                            {preview && <LazyImage className="settings-row-thumb" alt="" src={preview} />}
+                            <span>{value}</span>
+                          </span>
+                        </button>
+                        {open && (
+                          <div className="settings-row-body">
+                            <p className="settings-hint">{f.hint}</p>
+                            <div className="settings-pick-grid">
+                              {f.options.map((label) => {
+                                const src = thumbs.find((o) => o.label === label)?.src;
+                                return (
+                                  <button
+                                    type="button"
+                                    key={label}
+                                    className={
+                                      'settings-card' +
+                                      (value === label
+                                        ? ['Не задано', 'Авто', 'Нет'].includes(label)
+                                          ? ' is-selected is-quiet'
+                                          : ' is-selected'
+                                        : '')
+                                    }
+                                    disabled={busy}
+                                    aria-pressed={value === label}
+                                    onClick={() => {
+                                      setSettings((current) => ({ ...current, [f.id]: label }));
+                                    }}
+                                  >
+                                    <span className="settings-card-preview">
+                                      {src && <LazyImage src={src} loading="lazy" alt="" />}
+                                    </span>
+                                    <span className="settings-card-label">{label}</span>
+                                  </button>
+                                );
+                              })}
+                            </div>
                           </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
+                        )}
+                      </div>
+                    );
+                  })}
               </div>
             )}
             <button className="button" type="button" disabled={busy} onClick={resetSettings}>
@@ -1749,6 +1802,7 @@ export function ContentStudio(): ReactElement {
               <form
                 className="cw-compose studio-compose"
                 id="cw-compose"
+                ref={observeComposerPanelRoom}
                 onSubmit={(e) => {
                   e.preventDefault();
                   void submit();
@@ -1813,7 +1867,6 @@ export function ContentStudio(): ReactElement {
                       photoDisabled={busy || attachments.some((file) => !!file.slot)}
                       photoCount={photoCount}
                       missingPhotos={Math.max(0, requiredPhotos - photoCount)}
-                      video={mode === 'video'}
                       onReset={resetComposerTemplate}
                       onAdd={() => {
                         setFrameSlot(undefined);
@@ -1879,52 +1932,68 @@ export function ContentStudio(): ReactElement {
                       <Plus size={24} />
                     </UploadButtonContent>
                   </button>
-                  <MediaModelPicker
-                    key={mode}
-                    kind={mode}
-                    models={catalog.data || []}
-                    mobile={false}
-                    studio
-                    composer
-                    disabled={busy}
-                    label={model ? modelTitle(model) : 'Выбрать модель'}
-                    selected={model ? modelKey(model) : selectedModel}
-                    name={`Модель: ${model ? modelTitle(model) : selectedModel}`}
-                    onSelect={setSelectedModel}
-                    favorites={prefs.value.favoriteModels}
-                    onFavorite={prefs.toggleFavoriteModel}
-                    error={prefs.error}
-                  />
-                  {mobile && (
-                    <button
-                      type="button"
-                      className="mobile-gallery-toggle"
-                      aria-haspopup="dialog"
-                      aria-expanded={mobileSettings}
-                      onClick={() => setMobileSettings(true)}
-                    >
-                      Ещё
-                    </button>
-                  )}
-                  {!mobile && generationControls}
-                  <button
-                    className="cw-send"
-                    type="submit"
-                    aria-label="Отправить запрос"
-                    aria-busy={busy || (work.busy && !draft.trim() && !picked.length && !attachments.length)}
-                    disabled={
-                      busy ||
-                      missingFields ||
-                      (needsTemplateImages && !currentTemplate) ||
-                      (!draft.trim() && !picked.length && !attachments.length)
-                    }
-                  >
-                    {busy || (work.busy && !draft.trim() && !picked.length && !attachments.length) ? (
-                      <span className="spinner" aria-hidden="true" />
-                    ) : (
-                      <ArrowUp size={24} />
+                  <div className="model-settings-control" role="group" aria-label="Модель и настройки">
+                    <MediaModelPicker
+                      key={mode}
+                      kind={mode}
+                      models={catalog.data || []}
+                      mobile={false}
+                      studio
+                      composer
+                      disabled={busy}
+                      label={model ? modelTitle(model) : 'Выбрать модель'}
+                      selected={model ? modelKey(model) : selectedModel}
+                      name={`Модель: ${model ? modelTitle(model) : selectedModel}`}
+                      onSelect={setSelectedModel}
+                      favorites={prefs.value.favoriteModels}
+                      onFavorite={prefs.toggleFavoriteModel}
+                      error={prefs.error}
+                    />
+                    {generationControls}
+                  </div>
+                  <div className="studio-send-actions">
+                    {user && (
+                      <GenerationSettingsButton
+                        teams={wallets}
+                        balance={balances.RUB}
+                        value={payer?.type === PayerType.GROUP ? payer.id : undefined}
+                        output={fileOutput ?? {}}
+                        disabled={preparingInput || (!!work.id && !work.conversation)}
+                        onChange={(id, output) => {
+                          const value = id === undefined ? null : { type: PayerType.GROUP, id };
+                          if (work.id && session)
+                            saveGenerationSettings.mutate({ id: work.id, value, output, sid: session });
+                          else {
+                            studioDraft.changed();
+                            setGenerationDraft({
+                              scope: draftScope,
+                              settings: { payer: value, fileOutput: output },
+                            });
+                          }
+                        }}
+                      />
                     )}
-                  </button>
+                    <button
+                      className="cw-send"
+                      type="submit"
+                      aria-label="Отправить запрос"
+                      aria-busy={
+                        busy || (work.busy && !draft.trim() && !picked.length && !attachments.length)
+                      }
+                      disabled={
+                        busy ||
+                        missingFields ||
+                        (needsTemplateImages && !currentTemplate) ||
+                        (!draft.trim() && !picked.length && !attachments.length)
+                      }
+                    >
+                      {busy || (work.busy && !draft.trim() && !picked.length && !attachments.length) ? (
+                        <span className="spinner" aria-hidden="true" />
+                      ) : (
+                        <ArrowUp size={24} />
+                      )}
+                    </button>
+                  </div>
                 </div>
                 {work.queue && <StudioQueuePanel queue={work.queue} />}
                 {(referenceError ||
@@ -1989,27 +2058,6 @@ export function ContentStudio(): ReactElement {
               </button>,
               document.getElementById('studio-mobile-actions')!,
             )}
-          {mobile && (
-            <Modal
-              swipeToClose
-              open={mobileSettings}
-              title="Кадр и длина"
-              className="design-image-settings"
-              onClose={() => setMobileSettings(false)}
-            >
-              <p className="aspect-title">Размер кадра</p>
-              <ImageAspectGrid
-                values={ratioOptions}
-                selected={effectiveRatio}
-                disabled={busy || referenceRatio}
-                onSelect={(value) => {
-                  setRatio(value);
-                  setMobileSettings(false);
-                }}
-              />
-              {mode === 'video' && <div className="mobile-generation-controls">{generationControls}</div>}
-            </Modal>
-          )}
           {overlayGallery ? (
             <Dialog
               open={mobileGallery}

@@ -1,0 +1,10 @@
+.generation-settings-panel {
+  box-sizing: border-box;
+  z-index: 20;
+  text-align: start;
+  overscroll-behavior: contain;
+}
+.generation-settings-panel > .panel-scroll > .file-form {
+  gap: 12px;
+  padding-inline: 4px;
+}

@@ -112,8 +112,6 @@
   display: grid;
   gap: 6px;
   min-width: 0;
-  color: var(--gf-text-2);
-  font-size: 13px;
 }
 .template-panel :is(input, textarea):where(:not(.template-source textarea)) {
   width: 100%;
@@ -238,47 +236,6 @@
   display: flex;
   align-items: center;
   gap: 12px;
-}
-.credit-search {
-  position: relative;
-  flex: 1;
-  min-width: 0;
-}
-.credit-search input {
-  width: 100%;
-}
-.credit-search [role='listbox']:not([hidden]) {
-  display: grid;
-  position: absolute;
-  inset: calc(100% + 6px) 0 auto;
-  z-index: 3;
-  overflow: auto;
-  max-height: min(320px, 40vh);
-}
-.credit-search [role='option'] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  text-align: left;
-  overflow-wrap: anywhere;
-  background: transparent;
-  border: 0;
-  color: inherit;
-}
-.credit-search [role='option'] > :is(img, svg) {
-  flex-shrink: 0;
-}
-.credit-search [role='option'] img {
-  border-radius: 4px;
-  object-fit: cover;
-}
-.credit-search [role='option'] small {
-  margin-inline-start: auto;
-  white-space: nowrap;
-}
-.credit-search [role='option']:hover,
-.credit-search [aria-selected='true'] {
-  background: var(--line);
 }
 .credit-recipient {
   justify-content: space-between;

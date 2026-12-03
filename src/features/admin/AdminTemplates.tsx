@@ -1,3 +1,4 @@
+import { showNotification } from '../../components/Notification';
 import {
   TemplateMediaFiles,
   useTemplateUploads,
@@ -432,7 +433,8 @@ function FolderPath({ label, path }: { label: string; path: string }) {
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(path);
-            setNotice('Скопировано');
+            setNotice('');
+            showNotification('Скопировано');
           } catch {
             setNotice('Выделите путь и скопируйте его вручную.');
           }

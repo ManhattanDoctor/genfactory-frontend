@@ -93,6 +93,7 @@ export function useDirectMediaTask(
     onSettled: (_response, error, input) => {
       scheduleRefresh(client, input.userId, input.sid, [
         'files',
+        ...(input.body.payer ? ['groups'] : []),
         ...(error || !connected ? ['account', 'active-tasks', 'transactions'] : []),
       ]);
     },

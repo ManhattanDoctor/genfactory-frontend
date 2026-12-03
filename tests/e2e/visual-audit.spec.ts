@@ -150,7 +150,7 @@ test('balance refresh reports completion, company is populated, and no generatio
   await page.goto('/account');
   await page.getByRole('button', { name: 'Обновить баланс', exact: true }).click();
   await expect(page.getByText('Баланс обновлён', { exact: true })).toBeVisible();
-  await expect(page.locator('.account-refresh-notice')).toHaveCSS('position', 'fixed');
+  await expect(page.locator('.app-toast')).toHaveCSS('position', 'fixed');
   await page.getByRole('button', { name: 'Закрыть уведомление', exact: true }).click();
   await expect(page.getByText('Баланс обновлён', { exact: true })).toHaveCount(0);
   await page.goto('/company');

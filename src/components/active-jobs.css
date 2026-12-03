@@ -6,9 +6,10 @@
   gap: 16px;
 }
 .jobs-modal .active-jobs-content > p {
-  margin: 12px 0 20px;
+  margin: 0;
+  padding: 16px 0;
   text-align: center;
-  color: #9a9aa0;
+  color: var(--gf-text-3);
   font-size: 14px;
 }
 .jobs-modal .jobs-grid {
@@ -17,8 +18,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 50dvh;
-  overflow: auto;
 }
 .jobs-modal .job-card {
   display: grid;
@@ -26,18 +25,18 @@
   align-items: center;
   gap: 12px;
   padding: 12px;
-  border: 1px solid #2c2c31;
+  border: 1px solid var(--gf-border);
   border-radius: 16px;
-  background: #1a1b1e;
-  color: #f4f4f5;
+  background: var(--gf-raised);
+  color: var(--gf-text);
   text-decoration: none;
   transition:
     background 150ms,
     border-color 150ms;
 }
 .jobs-modal .job-card:hover {
-  background: #222326;
-  border-color: #404046;
+  background: var(--gf-surface-2);
+  border-color: var(--gf-border-strong);
 }
 .jobs-modal .job-card:focus-visible {
   outline: 1px solid var(--focus-border);
@@ -50,8 +49,8 @@
   height: 72px;
   overflow: hidden;
   border-radius: 10px;
-  background: #111214;
-  color: #73737c;
+  background: var(--gf-surface);
+  color: var(--gf-text-3);
 }
 .jobs-modal .job-card-preview img,
 .jobs-modal .job-card-preview video {
@@ -94,7 +93,7 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #9a9aa0;
+  color: var(--gf-text-3);
   font-size: 12px;
   line-height: 18px;
 }
@@ -125,7 +124,7 @@
 
 .jobs-modal .job-card-error {
   margin-top: 8px;
-  color: #b9bbc1;
+  color: var(--gf-text-2);
   font-size: 12px;
   line-height: 1.5;
 }
@@ -144,27 +143,21 @@
   overflow-wrap: anywhere;
   font-size: 12px;
 }
-.job-popups {
-  position: fixed;
-  z-index: 50;
-  inset: auto 16px max(16px, env(safe-area-inset-bottom)) auto;
-  width: min(380px, calc(100% - 32px));
+
+.jobs-modal .completed-jobs {
+  display: grid;
+  gap: 8px;
 }
-.job-popup {
-  display: flex;
+.jobs-modal .completed-jobs h3 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.jobs-modal .active-jobs-content {
+  min-width: 0;
+}
+.jobs-modal .modal-footer .button {
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 16px;
-  margin-top: 8px;
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  background: var(--surface);
-  font-size: 13px;
-  overflow-wrap: anywhere;
-}
-.job-popup > .text-button {
-  flex-shrink: 0;
-  white-space: nowrap;
-  overflow-wrap: normal;
+  gap: 8px;
 }

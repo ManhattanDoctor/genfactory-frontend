@@ -1,3 +1,4 @@
+import { showNotification } from '../../components/Notification';
 import { LoadingRows } from '../../components/Skeleton';
 import { VariantsPanel } from './VariantsPanel';
 import { useNavigate } from 'react-router-dom';
@@ -109,7 +110,8 @@ export function ConversationResults({
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(displayMessageText(message.text!));
-                    setCopyNotice('Текст скопирован.');
+                    setCopyNotice('');
+                    showNotification('Текст скопирован.');
                   } catch {
                     setCopyNotice('Не удалось скопировать. Выделите текст сообщения вручную.');
                   }

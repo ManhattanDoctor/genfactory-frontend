@@ -490,7 +490,6 @@
   margin: 8px 0px 0px;
   padding: 0px 12px 8px;
   overflow-x: auto;
-  scrollbar-width: thin;
 }
 .content-studio .cw-genre {
   flex: 0 0 auto;
@@ -1022,8 +1021,7 @@
   background: rgb(42, 43, 48);
 }
 .content-studio .cw-clip:focus-visible {
-  outline: 1px solid transparent;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .content-studio .cw-field:not(:has(.cw-name:not([hidden]))) textarea {
   border-radius: 16px;
@@ -1131,8 +1129,7 @@
 .content-studio .cw-model:focus-visible,
 .content-studio .cw-stepper button:focus-visible,
 .content-studio .cw-mode button:focus-visible {
-  outline: 1px solid transparent;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .content-studio .cw-name input:focus,
 .content-studio .cw-name input:focus-visible,
@@ -2868,9 +2865,7 @@
 }
 .content-studio .studio-compose:focus-within {
   border-color: var(--focus-border);
-  box-shadow:
-    0 16px 32px rgba(0, 0, 0, 0.28),
-    var(--focus-shadow);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.28);
 }
 .content-studio .studio-compose .cw-name input {
   height: 32px;
@@ -3328,7 +3323,6 @@
 }
 .content-studio .studio-compose .cw-model-search:focus {
   border-color: var(--focus-border);
-  box-shadow: var(--focus-shadow);
 }
 .content-studio #cw-model-menu .cw-model-option[aria-selected='true'] {
   background: rgb(42, 43, 48);

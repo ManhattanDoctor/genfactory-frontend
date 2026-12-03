@@ -1,12 +1,15 @@
 import type { ISchema } from '../../lib/types';
 import { SelectControl } from '../../components/SelectControl';
+import { modelOptionLabel } from './modelOptionLabel';
 import { fieldNames } from './schema';
 export function ModelField({
   name,
   schema,
   value,
   onChange,
+  disabled,
 }: {
+  disabled?: boolean;
   name: string;
   schema: ISchema;
   value: unknown;
@@ -17,7 +20,12 @@ export function ModelField({
     return (
       <label className="toggle-field">
         <span>{label}</span>
-        <input type="checkbox" checked={value === true} onChange={(e) => onChange(e.target.checked)} />
+        <input
+          disabled={disabled}
+          type="checkbox"
+          checked={value === true}
+          onChange={(e) => onChange(e.target.checked)}
+        />
         <span className="toggle-track" />
       </label>
     );
@@ -26,6 +34,7 @@ export function ModelField({
       <span>{label}</span>
       {schema.enum ? (
         <SelectControl
+          disabled={disabled}
           aria-label={label}
           value={value === undefined ? '' : JSON.stringify(value)}
           onChange={(e) => onChange(e.target.value === '' ? undefined : JSON.parse(e.target.value))}
@@ -33,12 +42,13 @@ export function ModelField({
           <option value="">По умолчанию</option>
           {schema.enum.map((item) => (
             <option key={JSON.stringify(item)} value={JSON.stringify(item)}>
-              {String(item)}
+              {modelOptionLabel(name, item)}
             </option>
           ))}
         </SelectControl>
       ) : (
         <input
+          disabled={disabled}
           value={value === undefined ? '' : String(value)}
           type={['number', 'integer'].includes(schema.type || '') ? 'number' : 'text'}
           min={schema.minimum}

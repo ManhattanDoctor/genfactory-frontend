@@ -62,24 +62,24 @@ export function ConversationActions({
             to={`/audio?mode=${c.tags?.includes('stt') ? 'stt' : 'tts'}&conversation=${c.id}`}
           >
             <AudioLines size={16} aria-hidden="true" />
-            Аудиостудия
+            <span className="menu-label">Аудиостудия</span>
           </Link>
         )}
         {!c.tags?.includes('content-studio') && !connection(c, 'image') && !connection(c, 'video') && (
           <Link className="button" aria-label="Открыть беседу" to={`/open?conversation=${c.id}`}>
             <MessageCircle size={16} aria-hidden="true" />
-            Беседа
+            <span className="menu-label">Беседа</span>
           </Link>
         )}
         {c.tags?.includes('content-studio') && (
           <Link className="button" aria-label="Обсудить работу" to={`/chat?conversation=${c.id}`}>
             <MessageCircle size={16} aria-hidden="true" />
-            Беседа
+            <span className="menu-label">Беседа</span>
           </Link>
         )}
         <button type="button" className="history-icon-button" disabled={busy} onClick={onDownload}>
           <Download size={16} />
-          Скачать
+          <span className="menu-label">Скачать</span>
         </button>
         <button
           className="history-icon-button"
@@ -88,7 +88,7 @@ export function ConversationActions({
           onClick={onRename}
         >
           <Pencil size={16} />
-          Переименовать
+          <span className="menu-label">Переименовать</span>
         </button>
         <button
           className="history-icon-button"
@@ -96,8 +96,10 @@ export function ConversationActions({
           disabled={busy}
           onClick={onArchive}
         >
-          {!!c.isArchived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
-          {!!c.isArchived ? 'Вернуть из архива' : 'В архив'}
+          <span className="menu-label">
+            {!!c.isArchived ? <ArchiveRestore size={16} /> : <Archive size={16} />}
+          </span>
+          <span className="menu-label">{!!c.isArchived ? 'Вернуть из архива' : 'В архив'}</span>
         </button>
       </div>
     </details>

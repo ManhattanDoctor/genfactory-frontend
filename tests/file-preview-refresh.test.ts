@@ -58,6 +58,17 @@ describe('targeted preview updates', () => {
     unsubscribe();
     client.clear();
   });
+  it('skips an uncached preview and fetches one referenced only by a message attachment', async () => {
+    const client = new QueryClient();
+    const read = vi.spyOn(api, 'file').mockResolvedValue(ready);
+    client.setQueryData(['files', 7, 0], page([{ ...file, id: 20 }]));
+    client.setQueryData(['messages', 7, 101], { pages: [{ items: [{ files: [file] }] }], pageParams: [0] });
+    expect(await refreshFilePreview(client, 7, 42, 'session', () => true)).toBe(true);
+    expect(read).not.toHaveBeenCalled();
+    await refreshFilePreview(client, 7, 12, 'session', () => true);
+    expect(read).toHaveBeenCalledExactlyOnceWith(12, 'session');
+    client.clear();
+  });
   it('updates message attachments and linked files, preserving stale markers and other accounts', () => {
     const client = new QueryClient();
     const message = { id: 101, role: 'USER', files: [file] };

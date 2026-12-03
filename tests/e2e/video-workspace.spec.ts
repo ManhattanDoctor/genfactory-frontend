@@ -142,13 +142,16 @@ async function applyVideoTemplate(page: Page, index: number): Promise<void> {
 
 test('Wan keeps audio enabled when restoring a saved draft that requested silence', async ({ page }) => {
   const state = await setup(page);
+  await page.route('**/genfactory/api/template?*', (route) => route.fulfill({ json: pagination([]) }));
   const wan = catalog.find((model: any) => model.reference.model === 'alibaba/wan-3.0');
   expect(wan).toBeDefined();
   await page.goto('/video');
   await page.getByRole('button', { name: 'Модель', exact: true }).click();
   await page.getByRole('option', { name: modelTitle(wan), exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Звук', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Звук', exact: true })).toHaveCount(0);
   await expect(page.locator('.video-model-limits')).toContainText('Со звуком');
+  await page.keyboard.press('Escape');
   await page.locator('#vd-draft').fill('Чашка медленно поворачивается');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('genfactory.draft.v1.7.video:new:all')))
@@ -160,8 +163,10 @@ test('Wan keeps audio enabled when restoring a saved draft that requested silenc
     localStorage.setItem(key, JSON.stringify(draft));
   });
   await page.reload();
-  await expect(page.getByRole('button', { name: 'Звук', exact: true })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(page.getByRole('combobox', { name: 'Звук', exact: true })).toHaveCount(0);
   await expect(page.locator('.video-model-limits')).toContainText('Со звуком');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect.poll(() => state.tasks.length).toBe(1);
   expect(state.tasks[0].options.generateAudio).toBe(true);
@@ -650,8 +655,34 @@ test('generated video keeps its poster during slow hover playback and releases t
 
 test('video template composer aligns attachments, photo slots and prompt', async ({ page }) => {
   await setup(page);
+  const title = 'Замена героев в сцене у бара';
+  const cards = JSON.parse(
+    readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
+  );
+  const sourceCard = cards.find((card: { title: string }) => card.title === title);
+  const prompts = JSON.parse(
+    readFileSync(
+      new URL('../fixtures/legacy-templates/template-prompts/video.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  const card = {
+    ...sourceCard,
+    id: '301',
+    referenceVideoSrc: new URL(sourceCard.referenceVideoSrc, 'http://127.0.0.1:5173').href,
+  };
+  await page.route(card.referenceVideoSrc, (route) =>
+    route.fulfill({
+      contentType: 'video/mp4',
+      body: readFileSync(new URL('../fixtures/preview.mp4', import.meta.url)),
+    }),
+  );
+  await page.route('**/genfactory/api/template?*', (route) => route.fulfill({ json: pagination([card]) }));
+  await page.route('**/genfactory/api/template/301', (route) =>
+    route.fulfill({ json: { ...card, prompt: prompts[sourceCard.id] } }),
+  );
   await page.goto('/video');
-  await page.getByRole('button', { name: 'Использовать шаблон: Замена героев в сцене у бара' }).click();
+  await page.getByRole('button', { name: 'Использовать шаблон Замена героев в сцене у бара' }).click();
   const field = page.locator('.img-dock .cw-field');
   const slot = field.getByRole('button', { name: 'Добавить фото 1', exact: true });
   await expect(slot).toBeVisible();
@@ -667,22 +698,27 @@ test('video template composer aligns attachments, photo slots and prompt', async
     );
     expect(rows).toHaveLength(3);
     const row = field.locator('.img-files');
-    const attachment = await row.locator('.composer-attachment').first().boundingBox();
+    const attachment = await row.locator('.composer-attachment-preview').first().boundingBox();
     const button = await slot.boundingBox();
     expect(attachment).not.toBeNull();
     expect(button).not.toBeNull();
-    expect(button!.width).toBeLessThan(attachment!.width);
+    expect(button!.width).toBeCloseTo(attachment!.width);
     expect(button!.height).toBe(attachment!.height);
-    expect(button!.x).toBeCloseTo(attachment!.x + attachment!.width + 8);
+    expect(button!.x).toBeCloseTo(
+      attachment!.x +
+        attachment!.width +
+        parseFloat(await row.evaluate((el) => getComputedStyle(el).columnGap)),
+    );
     expect(button!.y + button!.height / 2).toBeCloseTo(attachment!.y + attachment!.height / 2);
     for (const [index, row] of rows.entries()) {
       expect(row.left).toBeCloseTo(rows[0].left);
       if (index) expect(row.top - rows[index - 1].bottom).toBeCloseTo(8);
     }
   }
-  await field.getByRole('button', { name: 'Сбросить шаблон' }).click();
+  await field.getByRole('button', { name: 'Сбросить шаблон' }).getByText(title, { exact: true }).click();
   await expect(field.locator('.composer-attachment')).toHaveCount(0);
-  await expect(field.locator('.video-model-limits')).toBeVisible();
+  await expect(slot).toHaveCount(0);
+  await expect(field.locator('textarea')).toHaveValue('');
 });
 
 test('resetting a video template clears the attached photo from the draft', async ({ page }) => {

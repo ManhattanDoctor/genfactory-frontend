@@ -1,3 +1,4 @@
+import { showNotification } from './Notification';
 import { useActionMenuPosition } from './useActionMenuPosition';
 import { FileShareButton } from './FileShareButton';
 import { GenerationDetails } from './FileGeneration';
@@ -13,7 +14,7 @@ import type { IGnosisFile } from '../lib/types';
 import { api, getSession, safeMediaUrl } from '../lib/api';
 import { directoryPath, resolveFile, downloadFile, readFileText } from '../lib/files';
 import { Modal, ModalFooter } from './Modal';
-import { FileBrowser } from './FileBrowser';
+import { FolderPicker } from './FolderPicker';
 
 /** Shared file actions for cards and the viewer; incomplete metadata is loaded on opening. */
 export function FileActions({
@@ -75,7 +76,7 @@ export function FileActions({
     };
   }, [open]);
   useActionMenuPosition(menu, open, 260);
-  const { user } = useAuth();
+  const { user, groups } = useAuth();
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -84,24 +85,21 @@ export function FileActions({
     };
   }, []);
   const detail = useQuery({
-    queryKey: ['file-preview', file.userId ?? user?.id, file.id],
+    queryKey: ['file-preview', user?.id, file.id],
     enabled: open && typeof file.id === 'number' && !file.isExternal && !file.path,
     queryFn: () => api.file(file.id!),
   });
   const current: PreviewFile = { mime: '', ...file, ...detail.data };
   const saved = typeof current.id === 'number' && !current.isExternal;
   const manageable = saved && !!user && (current.userId === undefined || current.userId === user.id);
+  const teams = Array.isArray(groups.data) ? groups.data : [];
   const folder = current.type === 'DIRECTORY';
-  const [notice, setNotice] = useState('');
-  const notify = (message: string): void => {
-    setNotice(message);
-    onNotice?.(message);
-  };
+  const notify = onNotice ?? showNotification;
   const [generationOpen, setGenerationOpen] = useState(false);
   const [source, setSource] = useState<IGnosisFile>();
   const mime = current.mime?.split(';')[0].trim().toLowerCase();
   const textFile = useQuery({
-    queryKey: ['file-text', current.userId ?? user?.id, current.id],
+    queryKey: ['file-text', user?.id, current.id],
     enabled: open && saved && (mime === 'text/plain' || mime === 'text/markdown'),
     retry: false,
     staleTime: 300000,
@@ -112,9 +110,30 @@ export function FileActions({
   const [action, setAction] = useState<'edit' | 'move' | 'delete'>();
   const [name, setName] = useState('');
   const [tags, setTags] = useState('');
-  const [destination, setDestination] = useState<IGnosisFile[]>([]);
   const [error, setError] = useState('');
   const lock = useRef(false);
+  async function changeGroup(groupId: number, publish: boolean): Promise<void> {
+    const sid = getSession();
+    if (!sid || !user || !current.id || busy || lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError('');
+    closeMenu();
+    try {
+      if (publish) await api.fileGroupAdd(current.id, groupId, sid);
+      else await api.fileGroupRemove(current.id, groupId, sid);
+      if (getSession() === sid) {
+        scheduleRefresh(cache, user.id, sid, ['files', 'file-preview']);
+        showNotification(publish ? 'Файл открыт команде' : 'Файл убран из команды');
+      }
+    } catch (error) {
+      if (alive.current && getSession() === sid)
+        setError(error instanceof Error ? error.message : 'Не удалось изменить доступ к файлу.');
+    } finally {
+      lock.current = false;
+      if (alive.current && getSession() === sid) setBusy(false);
+    }
+  }
   async function edit(): Promise<void> {
     const sid = getSession();
     if (!sid || !manageable || busy || lock.current) return;
@@ -135,7 +154,7 @@ export function FileActions({
       if (alive.current && getSession() === sid) setBusy(false);
     }
   }
-  async function save(): Promise<void> {
+  async function save(folder?: IGnosisFile | null, destination?: IGnosisFile[]): Promise<void> {
     const sid = getSession();
     if (!sid || !manageable || !action || busy || lock.current) return;
     lock.current = true;
@@ -147,7 +166,7 @@ export function FileActions({
         await api.editFile(
           file.id!,
           action === 'move'
-            ? { directory: destination.length ? directoryPath(destination[destination.length - 1]) : null }
+            ? { directory: folder ? directoryPath(folder) : null }
             : {
                 name: name.trim(),
                 tags: [
@@ -266,9 +285,46 @@ export function FileActions({
                 void download();
               }}
             >
-              Скачать файл
+              <span className="menu-label">Скачать файл</span>
             </button>
           )}
+          {manageable &&
+            current.userId === user?.id &&
+            !folder &&
+            current.type !== 'LINK' &&
+            current.groupId == null &&
+            teams.length > 0 && (
+              <details className="file-menu-group" name={groupName}>
+                <summary className={itemClass}>
+                  <span className="menu-label">Открыть команде</span> <ChevronDown size={16} />
+                </summary>
+                <div className="file-menu-group-items">
+                  {teams.map((group) => (
+                    <button
+                      key={group.id}
+                      type="button"
+                      className={itemClass}
+                      disabled={busy}
+                      onClick={() => void changeGroup(group.id, true)}
+                    >
+                      <span className="menu-label">{group.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </details>
+            )}
+          {current.groupId != null &&
+            (manageable ||
+              teams.some((group) => group.id === current.groupId && group.ownerId === user?.id)) && (
+              <button
+                type="button"
+                className={itemClass}
+                disabled={busy}
+                onClick={() => void changeGroup(current.groupId!, false)}
+              >
+                <span className="menu-label">Убрать из команды</span>
+              </button>
+            )}
           {onRepeat && (
             <button
               type="button"
@@ -280,7 +336,7 @@ export function FileActions({
                 onRepeat();
               }}
             >
-              Переделать
+              <span className="menu-label">Переделать</span>
             </button>
           )}
           {!folder && safeMediaUrl(current.path) && (
@@ -300,18 +356,18 @@ export function FileActions({
           {((saved && current.type === 'IMAGE') || textFile.data !== undefined) && (
             <details className="file-menu-group" name={groupName}>
               <summary className={itemClass}>
-                Использовать в… <ChevronDown size={16} />
+                <span className="menu-label">Использовать в…</span> <ChevronDown size={16} />
               </summary>
               <div className="file-menu-group-items">
                 {saved && current.type === 'IMAGE' && (
                   <button type="button" className={itemClass} onClick={() => useFile('/image', onUse)}>
-                    Как референс
+                    <span className="menu-label">Как референс</span>
                   </button>
                 )}
                 {saved && current.type === 'IMAGE' && (
                   <>
                     <button type="button" className={itemClass} onClick={() => useFile('/video', onAnimate)}>
-                      Анимировать
+                      <span className="menu-label">Анимировать</span>
                     </button>
                   </>
                 )}
@@ -324,13 +380,14 @@ export function FileActions({
                         closeMenu();
                         try {
                           await navigator.clipboard.writeText(textFile.data!);
-                          notify('Текст скопирован.');
+                          onNotice?.('');
+                          showNotification('Текст скопирован.');
                         } catch {
                           notify('Не удалось скопировать текст.');
                         }
                       }}
                     >
-                      Копировать текст
+                      <span className="menu-label">Копировать текст</span>
                     </button>
                     <button
                       type="button"
@@ -341,7 +398,7 @@ export function FileActions({
                         navigate('/audio', { state: { prompt: textFile.data, userId: user?.id } });
                       }}
                     >
-                      Озвучить текст
+                      <span className="menu-label">Озвучить текст</span>
                     </button>
                     <button
                       type="button"
@@ -352,7 +409,7 @@ export function FileActions({
                         navigate('/prompt', { state: { prompt: textFile.data, userId: user?.id } });
                       }}
                     >
-                      В описание задачи
+                      <span className="menu-label">В описание задачи</span>
                     </button>
                   </>
                 )}
@@ -362,7 +419,7 @@ export function FileActions({
           {(manageable || current.origin?.generation || (!folder && safeMediaUrl(current.path))) && (
             <details className="file-menu-group" name={groupName}>
               <summary className={itemClass}>
-                Дополнительно <ChevronDown size={16} />
+                <span className="menu-label">Дополнительно</span> <ChevronDown size={16} />
               </summary>
               <div className="file-menu-group-items">
                 {!folder && safeMediaUrl(current.path) && (
@@ -373,7 +430,7 @@ export function FileActions({
                     rel="noopener noreferrer"
                     onClick={closeMenu}
                   >
-                    Открыть оригинал <ExternalLink size={16} />
+                    <span className="menu-label">Открыть оригинал</span> <ExternalLink size={16} />
                   </a>
                 )}
                 {manageable && (
@@ -386,7 +443,7 @@ export function FileActions({
                       void edit();
                     }}
                   >
-                    Название и теги
+                    <span className="menu-label">Название и теги</span>
                   </button>
                 )}
                 {manageable && !folder && (
@@ -396,12 +453,11 @@ export function FileActions({
                     disabled={busy}
                     onClick={() => {
                       closeMenu();
-                      setDestination([]);
                       setError('');
                       setAction('move');
                     }}
                   >
-                    Переместить
+                    <span className="menu-label">Переместить</span>
                   </button>
                 )}
                 {current.origin?.generation && (
@@ -413,7 +469,7 @@ export function FileActions({
                       setGenerationOpen(true);
                     }}
                   >
-                    Параметры генерации
+                    <span className="menu-label">Параметры генерации</span>
                   </button>
                 )}
               </div>
@@ -426,22 +482,12 @@ export function FileActions({
               disabled={busy}
               onClick={remove}
             >
-              Удалить
+              <span className="menu-label">Удалить</span>
             </button>
           )}
-          {!onNotice && notice && <p role="status">{notice}</p>}
           {detail.isError && <p role="alert">Не удалось загрузить сведения о файле.</p>}
         </div>
       </details>
-      {!onNotice &&
-        !open &&
-        notice &&
-        createPortal(
-          <Modal title="Действия с файлом" onClose={() => setNotice('')}>
-            <p role="status">{notice}</p>
-          </Modal>,
-          document.body,
-        )}
       {generationOpen &&
         createPortal(
           <Modal title="Параметры генерации" onClose={() => setGenerationOpen(false)}>
@@ -460,17 +506,24 @@ export function FileActions({
       {source &&
         createPortal(<MediaPreview file={source} onClose={() => setSource(undefined)} />, document.body)}
       {error && !action && <p role="alert">{error}</p>}
+      {action === 'move' && (
+        <FolderPicker
+          title="Переместить файл"
+          confirmLabel={working ? 'Перемещение…' : 'Переместить сюда'}
+          disabled={busy}
+          error={error}
+          onSelect={save}
+          onClose={() => setAction(undefined)}
+        />
+      )}
       {action &&
+        action !== 'move' &&
         createPortal(
           <Modal
-            title={
-              action === 'edit' ? 'Название и теги' : action === 'move' ? 'Переместить файл' : 'Удалить файл'
-            }
+            title={action === 'edit' ? 'Название и теги' : 'Удалить файл'}
             onClose={() => {
               if (!busy) setAction(undefined);
             }}
-            wide={action === 'move'}
-            className={action === 'move' ? 'file-move-dialog' : undefined}
           >
             <form
               className="file-form"
@@ -507,12 +560,11 @@ export function FileActions({
                     ? 'Папка и всё её содержимое будут удалены без возможности восстановления.'
                     : file.type === 'LINK'
                       ? 'Будет удалена только ссылка. Оригинал останется.'
-                      : 'Файл и его превью будут удалены без возможности восстановления. Он станет недоступен в задачах, где использовался.'}{' '}
+                      : current.groupId != null
+                        ? 'Файл будет удалён у вас и у всех участников команды.'
+                        : 'Файл и его превью будут удалены без возможности восстановления. Он станет недоступен в задачах, где использовался.'}{' '}
                   «{file.name}»
                 </p>
-              )}
-              {action === 'move' && (
-                <FileBrowser foldersOnly onOpen={setSource} onDestination={setDestination} />
               )}
               {error && <p role="alert">{error}</p>}
               <ModalFooter className="file-form-buttons">
@@ -528,14 +580,10 @@ export function FileActions({
                   {busy
                     ? action === 'delete'
                       ? 'Удаление…'
-                      : action === 'move'
-                        ? 'Перемещение…'
-                        : 'Сохраняем…'
+                      : 'Сохраняем…'
                     : action === 'delete'
                       ? 'Удалить'
-                      : action === 'move'
-                        ? 'Переместить сюда'
-                        : 'Сохранить'}
+                      : 'Сохранить'}
                 </button>
               </ModalFooter>
             </form>

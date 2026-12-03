@@ -11,7 +11,6 @@ interface Props {
   photoDisabled: boolean;
   photoCount: number;
   missingPhotos: number;
-  video: boolean;
   onReset: () => void;
   onAdd: () => void;
   fields?: Omit<ComponentProps<typeof ComposerTemplateFields>, 'disabled'>;
@@ -24,7 +23,6 @@ export function AppliedTemplate({
   photoDisabled,
   photoCount,
   missingPhotos,
-  video,
   onReset,
   onAdd,
   fields,
@@ -50,7 +48,6 @@ export function AppliedTemplate({
           />
         </ComposerAttachmentRow>
       )}
-      {video && missingPhotos > 0 && <p className="video-template-hint">Не хватает фото: {missingPhotos}.</p>}
     </>
   );
 }

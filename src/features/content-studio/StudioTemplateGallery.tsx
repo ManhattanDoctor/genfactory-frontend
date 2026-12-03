@@ -93,9 +93,6 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
                   style={{ aspectRatio: item.previewRatio || '1 / 1' }}
                 >
                   <TemplateMedia item={item} />
-                  <span className="studio-template-badge">
-                    {item.references?.min ? 'Нужно фото' : item.kind === 'video' ? 'Видео' : 'Изображение'}
-                  </span>
                   <button
                     type="button"
                     className="cw-template-open"

@@ -1,22 +1,25 @@
-.gf-section-main .design-media-composer .feed-template-fields {
+.gf-section-main :is(.design-media-composer, .studio-compose) .cw-field.feed-template-fields {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 8px;
+  grid-auto-rows: max-content;
+  --template-field-gap: 8px;
+  gap: var(--template-field-gap);
+  margin-block-end: var(--template-field-gap);
   padding: 0;
 }
 .gf-section-main
-  .design-media-composer
+  :is(.design-media-composer, .studio-compose)
   .feed-template-fields
-  > :is(.feed-template-chips, .img-files, .video-template-hint) {
+  > :is(.feed-template-chips, .img-files) {
   margin-block: 0;
-  padding-block: 0;
+  padding: 0;
 }
 .gf-section-main .feed-template-fields .img-files {
   display: flex;
   align-items: start;
   flex-wrap: wrap;
   gap: 10px;
-  padding: 0 2px 10px;
+  padding: 0;
   margin: 0;
 }
 .feed-photo-tile {
@@ -45,12 +48,6 @@
   font-weight: 550;
   color: var(--gf-text-2);
   line-height: 1.2;
-}
-.gf-section-main .feed-template-fields .video-template-hint {
-  margin: 0 2px 8px;
-  font-size: 13px;
-  line-height: 1.35;
-  color: var(--gf-text-2);
 }
 @media (max-width: 780px) {
   .feed-template-fields {

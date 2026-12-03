@@ -73,10 +73,6 @@
   gap: 12px;
   margin: 0 0 16px;
 }
-.account-page .setting-field > span {
-  font-size: 12px;
-  color: #9a9aa0;
-}
 .account-page .select-control > select {
   border: 1px solid #2c2c31;
   border-radius: 12px;
@@ -141,30 +137,6 @@
 .account-page .account-grid {
   max-width: none;
 }
-.account-page .transaction-conversation {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  margin-top: 6px;
-  padding: 4px 10px;
-  border: 1px solid #303136;
-  border-radius: 8px;
-  background: #232428;
-  color: #b8b8c0;
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 18px;
-  text-decoration: none;
-}
-.account-page .transaction-conversation:hover {
-  background: #2a2b30;
-  color: #f4f4f5;
-  border-color: #414248;
-}
-.account-page .transaction-conversation:focus-visible {
-  outline: 1px solid var(--focus-border);
-  outline-offset: 3px;
-}
 .account-page .transaction-main {
   align-items: flex-start;
   gap: 16px;
@@ -196,17 +168,6 @@
   flex-wrap: wrap;
   gap: 8px;
   margin-top: 12px;
-}
-.account-page .transaction-actions .transaction-conversation {
-  margin: 0;
-  gap: 6px;
-  cursor: pointer;
-}
-.account-page .transaction-toggle svg {
-  transition: transform 0.15s;
-}
-.account-page .transaction-toggle[aria-expanded='true'] svg {
-  transform: rotate(180deg);
 }
 .account-page .transaction-details {
   margin-top: 12px;
@@ -270,9 +231,6 @@
   }
   .account-page .transaction-amount strong {
     font-size: 16px;
-  }
-  .account-page .transaction-conversation {
-    padding: 4px 8px;
   }
   .account-page .transaction-details {
     padding: 12px;
@@ -402,18 +360,6 @@
   gap: 6px;
   margin: 6px 0 0;
 }
-.account-page .transaction-actions .transaction-conversation {
-  min-height: 32px;
-  padding: 0 10px;
-  font-weight: 550;
-  border-color: rgba(244, 244, 240, 0.1);
-  background: rgba(244, 244, 240, 0.04);
-  color: var(--gf-text-2);
-}
-.account-page .transaction-actions .transaction-conversation:hover {
-  background: rgba(244, 244, 240, 0.08);
-  color: var(--gf-text);
-}
 .account-page .transaction-amount strong {
   font-size: 16px;
   font-weight: 700;
@@ -440,12 +386,6 @@
   max-width: 36ch;
   font-size: 14px;
   color: var(--gf-text-3);
-}
-@media (max-width: 780px) {
-  .account-page .transaction-actions .transaction-conversation {
-    min-height: 44px;
-    padding: 0 12px;
-  }
 }
 
 .account-page .transaction-row .transaction-main {
@@ -502,4 +442,161 @@
     width: 100%;
     min-height: 44px;
   }
+}
+
+.account-teams {
+  margin-bottom: 14px;
+}
+.account-teams > .balance-head {
+  margin-bottom: 12px;
+}
+.team-list {
+  display: grid;
+}
+.team-list-item,
+.team-member,
+.team-balance {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+}
+.team-list-item {
+  min-height: 48px;
+  padding: 8px 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  font: inherit;
+  font-weight: 550;
+  color: var(--gf-text);
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.team-list-item + .team-list-item,
+.team-member + .team-member {
+  border-top: 1px solid var(--line);
+}
+.team-list-item svg {
+  color: var(--gf-text-3);
+}
+.team-list-item:hover,
+.team-list-item:hover svg {
+  color: var(--accent);
+}
+.team-page .team-balance {
+  font-size: 14px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.account-page .profile-row > .icon-button {
+  margin-inline-start: auto;
+  flex-shrink: 0;
+}
+.account-balance-actions,
+.team-balance-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.team-member {
+  min-height: 54px;
+  padding: 10px 0;
+  overflow-wrap: anywhere;
+}
+.team-member strong {
+  font-size: 14px;
+}
+.team-page .team-member p {
+  margin: 3px 0 0;
+  line-height: 1.4;
+}
+.team-member-actions {
+  display: flex;
+  gap: 4px;
+}
+.team-member-actions .icon-button {
+  width: 36px;
+  height: 36px;
+}
+.account-form-dialog .file-form {
+  gap: 16px;
+}
+.account-form-dialog .setting-field :is(input, select) {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+}
+.account-form-dialog .file-form > p {
+  margin: 0;
+}
+@media (max-width: 600px) {
+  .team-member-actions .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+}
+
+.team-list-item {
+  text-decoration: none;
+}
+.team-page {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+}
+.team-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 16px;
+  color: var(--gf-text-3);
+  font-size: 13px;
+  text-decoration: none;
+}
+.team-back:hover {
+  color: var(--gf-text);
+}
+.team-page-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.team-page .team-page-heading :is(h1, h2) {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.team-page-heading h1 {
+  font-size: clamp(20px, 3vw, 26px);
+  line-height: 1.25;
+}
+.team-page .team-balance {
+  margin-top: 16px;
+  padding: 16px 0 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 0;
+}
+.team-page-heading + .team-member {
+  margin-top: 12px;
+}
+
+.account-form-dialog .amount-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.account-form-dialog .amount-presets button {
+  border: 1px solid rgba(244, 244, 240, 0.1);
+  border-radius: 12px;
+  min-height: 44px;
+  background: rgba(244, 244, 240, 0.03);
+  font-size: 14px;
+  font-weight: 650;
+}
+.account-form-dialog .amount-presets button[aria-pressed='true'] {
+  border-color: rgba(221, 249, 74, 0.45);
+  background: rgba(221, 249, 74, 0.1);
+  color: #ddf94a;
 }

@@ -1,3 +1,4 @@
+import { isLibraryFile } from '../../lib/files';
 import { MODEL_SEARCH_MIN_COUNT } from '../catalog/presentation';
 import { ModelBrowser } from '../catalog/ModelBrowser';
 import { FileReferenceType } from '../../lib/types';
@@ -168,7 +169,7 @@ function AudioEditor(): ReactElement {
         if (current(sid)) setUploadProgress(progress);
       });
       if (!current(sid)) return;
-      if (file.userId !== auth.user.id || !['AUDIO', 'VIDEO'].includes(file.type))
+      if (!isLibraryFile(file, auth.user.id) || !['AUDIO', 'VIDEO'].includes(file.type))
         throw new Error('Не удалось получить аудио или видео вашего аккаунта.');
       draft.changed();
       setFiles([file]);
@@ -273,7 +274,7 @@ function AudioEditor(): ReactElement {
       const body: IMessageCreate = {
         role: 'USER',
         references: mode === 'stt' ? [{ type: FileReferenceType.FILE, id: files[0].id }] : [],
-        settings: { tools: [{ ...tool, isRequired: true }] },
+        settings: { ...fileOutput.requestSettings, tools: [{ ...tool, isRequired: true }] },
         text:
           mode === 'tts'
             ? `[Genfactory:tts]\nОзвучь с помощью TTS следующий текст дословно, без вступления и дополнений.\n\nТекст для озвучки:\n${text}`
@@ -282,6 +283,7 @@ function AudioEditor(): ReactElement {
       const request = send.mutateAsync({ id: active.id, body, sid });
       if (!conversation) navigate(`/audio?mode=${mode}&conversation=${active.id}`, { replace: true });
       await request;
+      fileOutput.setRequestGroup(undefined);
       if (getSession() === sid) draft.clear();
       if (current(sid)) {
         setText('');
@@ -526,7 +528,13 @@ function AudioEditor(): ReactElement {
             </p>
           )}
           {auth.user && (
-            <FileOutputEditor value={fileOutput.value} onChange={fileOutput.onChange} disabled={busy} />
+            <FileOutputEditor
+              value={fileOutput.value}
+              onChange={fileOutput.onChange}
+              requestGroup={fileOutput.requestGroup}
+              onRequestGroup={fileOutput.setRequestGroup}
+              disabled={busy}
+            />
           )}
           {(error || sendError.data) && (
             <p role="alert" className="error">

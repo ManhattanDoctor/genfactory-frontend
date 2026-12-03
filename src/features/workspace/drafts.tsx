@@ -1,3 +1,4 @@
+import { isLibraryFile } from '../../lib/files';
 import type { ReactElement } from 'react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { getSession, api } from '../../lib/api';
@@ -145,13 +146,13 @@ export async function restoreDraftFiles(
   const ids = [
     ...new Set(
       values
-        .filter((f) => f && f.userId === userId && Number.isSafeInteger(f.id) && f.id > 0)
+        .filter((f) => f && isLibraryFile(f, userId) && Number.isSafeInteger(f.id) && f.id > 0)
         .map((f) => f.id as number),
     ),
   ].slice(0, limit);
   const results = await Promise.allSettled(ids.map((id) => api.file(id, sid)));
   const files = results.flatMap((r) =>
-    r.status === 'fulfilled' && r.value?.userId === userId ? [r.value] : [],
+    r.status === 'fulfilled' && r.value && isLibraryFile(r.value, userId) ? [r.value] : [],
   );
   return { files, missing: ids.length - files.length };
 }

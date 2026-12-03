@@ -1,3 +1,4 @@
+import { showNotification } from './Notification';
 import { LoadingIndicator } from './LoadingIndicator';
 import { api } from '../lib/api';
 import type { ReactElement } from 'react';
@@ -158,7 +159,8 @@ export function GenerationDetails({
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(generation.prompt);
-              setNotice('Промпт скопирован');
+              setNotice('');
+              showNotification('Промпт скопирован');
             } catch {
               setNotice('Не удалось скопировать. Выделите текст промпта вручную.');
             }

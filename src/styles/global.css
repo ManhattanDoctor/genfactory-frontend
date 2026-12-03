@@ -13,9 +13,8 @@
   --field-inactive-border: #303337;
   --muted: #97999f;
   --accent: #d1fe17;
-  --focus-border: rgba(221, 249, 74, 0.35);
-  --focus-shadow: 0 0 0 1px rgba(221, 249, 74, 0.15);
-  --focus-ring: 0 0 0 1px var(--focus-border), 0 0 0 2px rgba(221, 249, 74, 0.15);
+  --focus-border: rgba(221, 249, 74, 0.65);
+  --focus-outline: 1px solid var(--focus-border);
   --sidebar: 216px;
   --header: 76px;
   --pagination-space: 24px;
@@ -31,6 +30,64 @@
 }
 * {
   box-sizing: border-box;
+}
+/* Keep the thumb rounded inside the track at the edge of a dialog or menu. */
+:where(
+  dialog,
+  [popover],
+  [role='dialog'],
+  [role='listbox'],
+  [role='menu'],
+  .panel-scroll,
+  .preview-menu-panel,
+  .cw-model-menu,
+  .studio-gallery-drawer
+) {
+  --scrollbar-inset: 2px;
+  --scrollbar-track-size: calc(6px + 2 * var(--scrollbar-inset));
+}
+.panel-scroll {
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin-inline-end: calc(-1 * var(--panel-inset, 0px));
+  padding-inline-end: var(--panel-inset, 0px);
+}
+::-webkit-scrollbar {
+  width: var(--scrollbar-track-size, 14px);
+  height: 14px;
+}
+::-webkit-scrollbar-thumb {
+  min-height: 16px;
+  height: 6px;
+  border: 4px solid transparent;
+  border-radius: 7px;
+  background-color: var(--gf-text-3, var(--muted));
+  background-clip: padding-box;
+  box-shadow:
+    inset -1px -1px 0 rgba(0, 0, 0, 0.05),
+    inset 1px 1px 0 rgba(0, 0, 0, 0.05);
+}
+::-webkit-scrollbar-thumb:vertical {
+  border-width: var(--scrollbar-inset, 4px);
+  border-radius: calc(3px + var(--scrollbar-inset, 4px));
+}
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+@supports not selector(::-webkit-scrollbar) {
+  :root {
+    --scrollbar-width: thin;
+    scrollbar-color: var(--muted) transparent;
+  }
+  * {
+    scrollbar-width: var(--scrollbar-width);
+  }
 }
 body {
   margin: 0;
@@ -103,8 +160,8 @@ textarea {
 input:focus,
 select:focus,
 textarea:focus {
-  border-color: var(--focus-border);
-  box-shadow: var(--focus-shadow);
+  outline: var(--focus-outline);
+  outline-offset: -1px;
 }
 input,
 select {
@@ -113,8 +170,7 @@ select {
 }
 button:focus-visible,
 a:focus-visible {
-  outline: 1px solid transparent;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 h1,
 h2,
@@ -1106,7 +1162,6 @@ a svg {
 }
 .toggle-field input:focus-visible + .toggle-track {
   outline: 1px solid var(--focus-border);
-  box-shadow: var(--focus-shadow);
 }
 .advanced-button {
   display: flex;
@@ -1520,7 +1575,7 @@ a svg {
   display: none;
 }
 .gf-main-scroll,
-.gf-section-main > :not([role='alert'], [role='status']),
+.gf-section-main > :not([role='alert'], [role='status'], [popover]),
 .studio-shell .route-view > *,
 .page-enter {
   animation: enter 0.35s ease-out;
@@ -2261,7 +2316,7 @@ a svg,
   width: 100%;
   min-width: 0;
 }
-.select-control > select {
+.select-control > :is(select, button) {
   display: block;
   width: 100%;
   min-width: 0;
@@ -2274,6 +2329,11 @@ a svg,
   border-radius: 9px;
   font-size: 13px;
   text-overflow: ellipsis;
+}
+.select-control > button {
+  text-align: start;
+  white-space: nowrap;
+  overflow: hidden;
 }
 .select-control > .select-chevron {
   position: absolute;
@@ -2297,7 +2357,7 @@ a svg,
 .select-control.with-leading > select {
   padding-left: 40px;
 }
-.select-control:has(select:disabled) .select-chevron {
+.select-control:has(> :disabled) .select-chevron {
   opacity: 0.45;
 }
 .advanced-button {
@@ -2484,7 +2544,7 @@ a svg,
   .account-grid {
     gap: var(--space-6);
   }
-  .select-control > select,
+  .select-control > :is(select, button),
   .setting-field input {
     font-size: 14px;
   }
@@ -2823,27 +2883,6 @@ a svg,
 }
 .jobs-list a {
   overflow-wrap: anywhere;
-}
-.job-notice {
-  position: fixed;
-  right: 20px;
-  bottom: 20px;
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  width: min(480px, calc(100vw - 40px));
-  padding: 16px;
-  border: 1px solid #444;
-  border-radius: 16px;
-  background: #202024;
-  box-shadow: 0 8px 40px #0008;
-  font-size: 13px;
-}
-.job-notice > span {
-  min-width: 0;
-  overflow-wrap: anywhere;
-  flex: 1;
 }
 @media (max-width: 600px) {
   .model-browser-list {
@@ -3436,7 +3475,8 @@ a svg,
   grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
-.file-form label {
+.file-form label,
+.file-form > .setting-field {
   display: grid;
   gap: 8px;
 }
@@ -3538,7 +3578,6 @@ a svg,
   max-height: 66px;
   min-width: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
 }
 .file-tag-chips .chip {
   display: block;
@@ -3915,4 +3954,34 @@ button.text-button.message-action:hover {
   button.text-button.message-action {
     min-height: 44px;
   }
+}
+
+/* Shared field captions for dialogs, page forms and generation settings. */
+.form-label,
+.setting-field > :is(span, label),
+.file-form label,
+.template-panel label,
+.template-editor label,
+.composer-template-fields label {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  color: var(--gf-text-2);
+}
+.file-form label,
+.file-form > .setting-field,
+.modal .setting-field {
+  display: grid;
+  gap: 6px;
+}
+.modal .setting-field > :is(span, label),
+.file-form .setting-field > :is(span, label) {
+  margin: 0;
+}
+.modal .form-description {
+  margin: 0;
+  color: var(--gf-text-3);
+  font-size: 13px;
+  line-height: 1.45;
 }

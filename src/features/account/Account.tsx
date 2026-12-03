@@ -1,21 +1,17 @@
+import { showNotification } from '../../components/Notification';
+import { AccountTeams } from './AccountTeams';
 import type { ReactElement } from 'react';
 import './account.css';
 import { BalanceHistory } from './BalanceHistory';
-import { formatBalance, currencyLabel } from '../../lib/money';
-import { useEffect, useState } from 'react';
+import { formatBalance, currencyLabel, topUpAmounts } from '../../lib/money';
+import { useState } from 'react';
 import { Plus, RefreshCw, LogOut } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { Modal, ModalFooter } from '../../components/Modal';
 export function Account(): ReactElement {
   const auth = useAuth();
   const [refreshing, setRefreshing] = useState(false);
-  const [refreshed, setRefreshed] = useState('');
   const [error, setError] = useState('');
-  useEffect(() => {
-    if (!refreshed) return;
-    const timer = setTimeout(() => setRefreshed(''), 4000);
-    return () => clearTimeout(timer);
-  }, [refreshed]);
   const [topup, setTopup] = useState(false);
   const [amount, setAmount] = useState('500');
   const [confirmLogout, setConfirmLogout] = useState(false);
@@ -43,18 +39,20 @@ export function Account(): ReactElement {
                 <h2>{auth.user.preferences?.name || 'Ваш аккаунт'}</h2>
                 <p className="muted">{auth.user.preferences?.email || `Аккаунт № ${auth.user.id}`}</p>
               </div>
+              <button
+                type="button"
+                className="icon-button"
+                aria-label="Выйти из аккаунта"
+                title="Выйти из аккаунта"
+                onClick={(event) => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  setConfirmLogout(true);
+                }}
+              >
+                <LogOut size={16} aria-hidden="true" />
+              </button>
             </div>
             <p className="gf-hint">GF - единицы студии. Стоимость кадра и ролика видна до отправки.</p>
-            <button
-              type="button"
-              className="button"
-              onClick={(event) => {
-                event.currentTarget.focus({ preventScroll: true });
-                setConfirmLogout(true);
-              }}
-            >
-              <LogOut size={16} /> Выйти из аккаунта
-            </button>
           </section>
           <section className="account-card balance-card">
             <div className="balance-head">
@@ -68,18 +66,43 @@ export function Account(): ReactElement {
                 </span>
                 <h2>Баланс</h2>
               </div>
-              <button
-                type="button"
-                className="btn-plus"
-                onClick={(event) => {
-                  event.currentTarget.focus({ preventScroll: true });
-                  setAmount('500');
-                  setTopup(true);
-                }}
-                aria-label="Пополнить баланс"
-              >
-                <Plus aria-hidden="true" />
-              </button>
+              <div className="account-balance-actions">
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label="Обновить баланс"
+                  title="Обновить баланс"
+                  disabled={refreshing}
+                  aria-busy={refreshing}
+                  onClick={async () => {
+                    setRefreshing(true);
+                    try {
+                      showNotification(
+                        (await auth.refresh()) ? 'Баланс обновлён' : 'Не удалось обновить баланс',
+                      );
+                    } catch {
+                      showNotification('Не удалось обновить баланс');
+                    } finally {
+                      setRefreshing(false);
+                    }
+                  }}
+                >
+                  <RefreshCw size={16} className={refreshing ? 'spin' : undefined} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="btn-plus"
+                  onClick={(event) => {
+                    event.currentTarget.focus({ preventScroll: true });
+                    setAmount('500');
+                    setTopup(true);
+                  }}
+                  aria-label="Пополнить баланс"
+                  title="Пополнить баланс"
+                >
+                  <Plus aria-hidden="true" />
+                </button>
+              </div>
             </div>
             {Object.entries(auth.balances).length ? (
               Object.entries(auth.balances).map(([currency, amount]) => (
@@ -95,68 +118,43 @@ export function Account(): ReactElement {
               </div>
             )}
             <p className="muted">Списания - только за успешные генерации. Пополнить можно кнопкой «+».</p>
-            <button
-              className="button"
-              disabled={refreshing}
-              aria-busy={refreshing}
-              onClick={async () => {
-                setRefreshing(true);
-                setRefreshed('');
-                try {
-                  setRefreshed((await auth.refresh()) ? 'Баланс обновлён' : 'Не удалось обновить баланс');
-                } finally {
-                  setRefreshing(false);
-                }
-              }}
-            >
-              <RefreshCw size={16} className={refreshing ? 'spin' : undefined} />{' '}
-              {refreshing ? 'Обновляем…' : 'Обновить баланс'}
-            </button>
-            {refreshed && (
-              <div className="account-refresh-notice" role="status">
-                <span>{refreshed}</span>
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Закрыть уведомление"
-                  onClick={() => setRefreshed('')}
-                >
-                  ×
-                </button>
-              </div>
-            )}
           </section>
         </div>
       )}
+      {auth.user && auth.session && (
+        <AccountTeams key={auth.session} userId={auth.user.id} session={auth.session} />
+      )}
       <BalanceHistory />
       {topup && auth.user && (
-        <Modal title="Пополнить баланс" className="account-topup" onClose={() => setTopup(false)}>
-          <p className="topup-hint">
-            Сумма зачислится на баланс после оплаты. Списания - только за успешные генерации.
-          </p>
-          <div className="amount-presets" role="group" aria-label="Быстрый выбор суммы">
-            {[500, 1000, 3000, 5000].map((value) => (
-              <button
-                key={value}
-                type="button"
-                aria-pressed={String(value) === amount}
-                onClick={() => setAmount(String(value))}
-              >
-                {value.toLocaleString('ru-RU')} GF
-              </button>
-            ))}
+        <Modal title="Пополнить баланс" className="account-form-dialog" onClose={() => setTopup(false)}>
+          <div className="file-form">
+            <p className="form-description">
+              Сумма зачислится на баланс после оплаты. Списания - только за успешные генерации.
+            </p>
+            <div className="amount-presets" role="group" aria-label="Быстрый выбор суммы">
+              {topUpAmounts.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  aria-pressed={String(value) === amount}
+                  onClick={() => setAmount(String(value))}
+                >
+                  {value.toLocaleString('ru-RU')} GF
+                </button>
+              ))}
+            </div>
+            <label className="setting-field">
+              <span>Сумма, GF</span>
+              <input
+                type="number"
+                min="100"
+                inputMode="numeric"
+                step="100"
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+              />
+            </label>
           </div>
-          <label className="topup-field">
-            <span>Сумма, GF</span>
-            <input
-              type="number"
-              min="100"
-              inputMode="numeric"
-              step="100"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </label>
           <ModalFooter>
             <button className="button" onClick={() => setTopup(false)}>
               Отмена

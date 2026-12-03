@@ -79,7 +79,7 @@ export function ConversationNavigation({
               onClick={onNavigate}
               aria-label={c.name}
             >
-              <span>{c.name || 'Диалог'}</span>
+              <span className="menu-label">{c.name || 'Диалог'}</span>
             </Link>
           ))}
           {hasMore && (

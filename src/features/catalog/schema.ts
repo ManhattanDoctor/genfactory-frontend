@@ -7,6 +7,10 @@ export function defaults(schema?: ISchema): Record<string, unknown> {
   for (const [key, field] of Object.entries(schema?.properties || {})) {
     if (field.default !== undefined) values[key] = structuredClone(field.default);
     else if (field.const !== undefined) values[key] = field.const;
+    else if (schema?.required?.includes(key)) {
+      if (field.enum?.length === 1) values[key] = structuredClone(field.enum[0]);
+      else if (field.minimum !== undefined && field.minimum === field.maximum) values[key] = field.minimum;
+    }
   }
   return values;
 }
@@ -26,7 +30,7 @@ export const fieldNames: Record<string, string> = {
   inputFidelity: 'Точность референса',
   duration: 'Длительность, сек.',
   generateAudio: 'Генерировать звук',
-  seed: 'Seed',
+  seed: 'Число для повторяемости (seed)',
 };
 export function optionFields(model: IModelDescription): [string, ISchema][] {
   return Object.entries(model.schema.properties?.options?.properties || {}).filter(

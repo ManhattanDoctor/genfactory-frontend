@@ -145,11 +145,16 @@ test('image canvas matches designer geometry and guest starts direct login from 
 test('image model controls send actual settings, show result and recover it on reload', async ({ page }) => {
   const state = await setup(page);
   await page.goto('/image');
-  await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('Riverflow V2.6 Pro');
-  await page.getByRole('button', { name: 'Стороны', exact: true }).click();
-  await page.getByRole('option', { name: '3:2', exact: true }).click();
-  await page.getByRole('button', { name: 'Качество', exact: true }).click();
-  await page.getByRole('option', { name: '2K', exact: true }).click();
+  await page.getByRole('button', { name: 'Модель', exact: true }).click();
+  await page
+    .getByRole('option', { name: /Riverflow V2.6 Pro/i })
+    .first()
+    .click();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
+  await panel.getByRole('combobox', { name: 'Пропорции кадра' }).selectOption('3:2');
+  await panel.getByRole('combobox', { name: 'Качество', exact: true }).selectOption('2K');
+  await page.keyboard.press('Escape');
   await page.locator('#img-draft').fill('Закат над лесом');
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
   await expect(page.locator('.image-result')).toHaveCount(1);
@@ -232,41 +237,24 @@ test('guest image favorites persist with the archived model copy and tags', asyn
   await expect(page.getByRole('button', { name: 'В избранные: K3 Edit', exact: true })).toBeVisible();
 });
 
-for (const [route, title] of [
-  ['/image', 'Ещё настройки'],
-  ['/chat', 'Кадр и длина'],
-]) {
-  test(`${route} settings sheet opens without focusing close and dismisses on a downward swipe`, async ({
-    page,
-  }) => {
+for (const route of ['/image', '/video', '/chat']) {
+  test(route + ' keeps the generation options open while editing on mobile', async ({ page }) => {
     await setup(page);
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto(route);
-    const more = page.getByRole('button', { name: 'Ещё', exact: true });
-    await more.click();
-    const sheet = page.getByRole('dialog', { name: title });
-    await expect(sheet).toBeFocused();
-    await page.keyboard.press('Tab');
-    await expect(sheet.getByRole('button', { name: 'Закрыть' })).toBeFocused();
-    const head = sheet.locator('.modal-head');
-    await head.scrollIntoViewIfNeeded();
-    const box = (await head.boundingBox())!;
-    const cdp = await page.context().newCDPSession(page);
-    const x = box.x + 35,
-      y = box.y + 10;
-    for (const [type, dy] of [
-      ['touchStart', 0],
-      ['touchMove', 30],
-      ['touchMove', 95],
-      ['touchEnd', 95],
-    ] as const) {
-      await cdp.send('Input.dispatchTouchEvent', {
-        type,
-        touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }],
-      });
-    }
-    await expect(sheet).toBeHidden();
-    await expect(more).toBeFocused();
+    const trigger = page
+      .getByRole('button', { name: 'Настройки', exact: true })
+      .and(page.locator('[aria-haspopup="dialog"]'));
+    await trigger.click();
+    const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
+    const ratio = panel.getByRole('combobox', { name: 'Пропорции кадра' });
+    const value = await ratio.locator('option').last().getAttribute('value');
+    await ratio.selectOption(value!);
+    await expect(ratio).toHaveValue(value!);
+    await expect(panel).toHaveCSS('animation-name', 'none');
+    await expect(panel).toBeInViewport();
+    await page.keyboard.press('Escape');
+    await expect(panel).toBeHidden();
   });
 }
 

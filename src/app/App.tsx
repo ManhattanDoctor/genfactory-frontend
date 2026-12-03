@@ -1,10 +1,12 @@
+import { customerSections } from './CustomerInfo';
+import { Notification } from '../components/Notification';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import { templateIdFromPath, templateListPath } from './templateRoute';
 import type { ReactElement } from 'react';
 import { OpenConversation } from './OpenConversation';
 import { AppUpdateNotice } from '../components/AppUpdateNotice';
 import { lazy, Suspense, useEffect } from 'react';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { HomeShell } from './home/HomeNavigation';
 import './sections.css';
 import { Home } from './Home';
@@ -30,6 +32,9 @@ const Brand = lazy(() => import('../features/workspace/Brand').then((m) => ({ de
 const Library = lazy(() => import('../features/library/Library').then((m) => ({ default: m.Library })));
 const Artifacts = lazy(() => import('../features/library/Artifacts').then((m) => ({ default: m.Artifacts })));
 const HistoryPage = lazy(() => import('../features/studio/History').then((m) => ({ default: m.History })));
+const AccountTeamPage = lazy(() =>
+  import('../features/account/AccountTeams').then((m) => ({ default: m.AccountTeamPage })),
+);
 const Account = lazy(() => import('../features/account/Account').then((m) => ({ default: m.Account })));
 import { useAuth } from '../features/auth/AuthProvider';
 const AuthCallback = lazy(() =>
@@ -43,6 +48,7 @@ const privatePaths = new Set([
   '/artifacts',
   '/library',
   '/account',
+  '/group/:id',
   '/history',
 ]);
 
@@ -60,9 +66,12 @@ export function App(): ReactElement {
   const auth = useAuth();
   const location = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [location.pathname, location.search]);
+    const section = location.hash && document.getElementById(location.hash.slice(1));
+    if (section) section.scrollIntoView();
+    else window.scrollTo(0, 0);
+  }, [location.pathname, location.search, location.hash]);
   const templateId = templateIdFromPath(location.pathname);
+  const teamId = /^\/group\/([1-9]\d*)\/?$/i.exec(location.pathname)?.[1];
   const sections: Record<string, [string, ReactElement]> = {
     '/': ['Главная', <Home />],
     '/image': ['Изображения', <Studio key="image" kind="image" />],
@@ -98,7 +107,23 @@ export function App(): ReactElement {
         </AccessError>
       ),
     ],
+    '/group/:id': [
+      'Команда',
+      auth.user && auth.session && teamId ? (
+        <AccountTeamPage
+          key={auth.session + ':' + teamId}
+          id={Number(teamId)}
+          userId={auth.user.id}
+          session={auth.session}
+        />
+      ) : (
+        <AccessError>Команда недоступна.</AccessError>
+      ),
+    ],
     '/account': ['Мой аккаунт', <Account />],
+    ...customerSections,
+    '/delivery': ['Как получить результат', <Navigate replace to="/pricing#delivery" />],
+    '/contacts': ['Контакты и реквизиты', <Navigate replace to="/company#contacts" />],
     '/company': ['О компании', <Company />],
   };
   const editors: Record<string, [string, ReactElement]> = {
@@ -113,7 +138,7 @@ export function App(): ReactElement {
     '/auth/callback': ['Вход', <AuthCallback />],
   };
   const path = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-  const sectionPath = templateId ? templateListPath : path;
+  const sectionPath = templateId ? templateListPath : teamId ? '/group/:id' : path;
   const section = sections[sectionPath];
   const [title, content] = section ||
     editors[path] || [
@@ -148,6 +173,7 @@ export function App(): ReactElement {
             </div>
           )}
         </Suspense>
+        <Notification />
       </HomeShell>
       <AppUpdateNotice />
     </>

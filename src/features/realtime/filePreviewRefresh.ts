@@ -1,3 +1,4 @@
+import { isLibraryFile } from '../../lib/files';
 import type { InfiniteData, QueryClient, QueryKey } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import type { IGnosisFile, IConversationMessage, IConversation, IPagination } from '../../lib/types';
@@ -34,10 +35,19 @@ function mapPages<T>(data: IPagination<T> | InfiniteData<IPagination<T>>, update
   return mapPage(data as IPagination<T>, update);
 }
 
+function pageContains<T>(
+  data: IPagination<T> | InfiniteData<IPagination<T>>,
+  match: (item: T) => boolean,
+): boolean {
+  return Array.isArray(data.pages)
+    ? data.pages.some((page) => page.items.some(match))
+    : (data as IPagination<T>).items.some(match);
+}
+
 /** Preview-only updates preserve pagination, metadata and unchanged item identities. */
 export function applyFilePreview(client: QueryClient, userId: number, file: IGnosisFile): void {
   const updateFile = (item: IGnosisFile): IGnosisFile =>
-    item.userId === userId && (item.id === file.id || item.linkTo === file.id)
+    isLibraryFile(item, userId) && (item.id === file.id || item.linkTo === file.id)
       ? { ...item, preview: file.preview }
       : item;
   const updateMessage = <T extends { files?: IGnosisFile[] }>(item: T): T => {
@@ -91,10 +101,27 @@ export async function refreshFilePreview(
   // A list fetch that started before the event could overwrite a newer preview.
   const fetching = () => client.isFetching({ predicate: (query) => matches(query.queryKey, userId) }) > 0;
   if (fetching()) return false;
+  const isFile = (file: IGnosisFile) => file.id === id || file.linkTo === id;
+  const hasAttachment = (item: { files?: IGnosisFile[] }) => !!item.files?.some(isFile);
+  const cached = client.getQueryCache().findAll({ predicate: (query) => matches(query.queryKey, userId) });
+  const referenced = cached.some(({ queryKey, state: { data } }) => {
+    if (!data) return false;
+    switch (queryKey[0]) {
+      case 'file-preview':
+        return isFile(data as IGnosisFile);
+      case 'conversation':
+        return hasAttachment(data as IConversation);
+      case 'files':
+        return pageContains(data as IPagination<IGnosisFile>, isFile);
+      default:
+        return pageContains(data as IPagination<IConversationMessage>, hasAttachment);
+    }
+  });
+  if (!referenced) return true;
   const file = await api.file(id, session);
   if (!isCurrent()) return true;
   if (fetching()) return false;
-  if (file.userId !== userId || file.id !== id) throw new Error('Unexpected preview file');
+  if (!isLibraryFile(file, userId) || file.id !== id) throw new Error('Unexpected preview file');
   applyFilePreview(client, userId, file);
   return true;
 }

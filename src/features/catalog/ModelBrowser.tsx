@@ -42,7 +42,7 @@ export function ModelBrowser({
         (filter === 'new' && referenceMinimum(m) === 0)),
   );
   return (
-    <Modal title="Выбрать модель" onClose={onClose} wide>
+    <Modal title="Выбрать модель" className="model-browser-dialog" onClose={onClose} wide>
       {models.length >= MODEL_SEARCH_MIN_COUNT && (
         <input
           className="gf-model-search"
@@ -64,7 +64,7 @@ export function ModelBrowser({
         ))}
       </div>
       {matches.length ? (
-        <div className="composer-model-list" role="listbox" aria-label="Модели">
+        <div className="composer-model-list panel-scroll" role="listbox" aria-label="Модели">
           <ModelPickerList
             showSearch={false}
             items={matches.map((m) => ({ id: key(m), title: modelTitle(m), summary: modelSummary(m) }))}

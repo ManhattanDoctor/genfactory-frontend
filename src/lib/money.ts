@@ -14,3 +14,21 @@ export function formatBalance(amount: string | undefined, currency: string): str
 export function currencyLabel(currency: string): string {
   return currency === 'RUB' ? 'GF' : currency;
 }
+
+export function minorUnits(input: string): string | undefined {
+  const match = /^(\d+)(?:[.,](\d{1,2}))?$/.exec(input.trim());
+  if (!match) return;
+  const amount = BigInt(match[1]) * 100n + BigInt((match[2] || '').padEnd(2, '0'));
+  if (amount > 0n && amount <= Number.MAX_SAFE_INTEGER) return amount.toString();
+}
+
+export const groupLimitPeriods = {
+  total: 'За всё время',
+  day: 'В день',
+  week: 'В неделю',
+  month: 'В месяц',
+  quarter: 'В квартал',
+  year: 'В год',
+};
+
+export const topUpAmounts = [500, 1000, 3000, 5000] as const;

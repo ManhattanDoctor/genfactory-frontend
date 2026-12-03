@@ -1,3 +1,4 @@
+import { useAuth } from '../features/auth/AuthProvider';
 import { LoadingIndicator } from './LoadingIndicator';
 import { storefrontImage } from '../lib/storefrontImage';
 import { useMediaVisibility } from './useMediaVisibility';
@@ -5,7 +6,7 @@ import { FilePreviewRetry } from './FilePreviewRetry';
 import { FileActions } from './FileActions';
 import './media-loading.css';
 import { Skeleton } from './Skeleton';
-import { readFileText } from '../lib/files';
+import { GROUP_FALLBACK_NOTICE, readFileText } from '../lib/files';
 import type { ReactElement } from 'react';
 import { FilePlaceholder } from './FilePlaceholder';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -348,6 +349,7 @@ export function MediaPreview({
   onAnalyze?: (file: IGnosisFile) => void;
   onAnimate?: (file: IGnosisFile) => void;
 }): ReactElement {
+  const { user } = useAuth();
   const [current, setCurrent] = useState(file);
   const mediaKey = `${current.id ?? ''}:${mediaUrlIdentity(current.path)}`;
   const [readyMedia, setReadyMedia] = useState<string>();
@@ -361,15 +363,25 @@ export function MediaPreview({
       : undefined;
   const [notice, setNotice] = useState('');
   const detail = useQuery({
-    queryKey: ['file-preview', file.userId, current.id],
+    queryKey: ['file-preview', user?.id, current.id],
     enabled: !!saved,
+    retry: false,
     queryFn: () => api.file(saved!.id),
   });
+  useEffect(() => {
+    if (
+      current.userId !== user?.id &&
+      detail.error &&
+      'status' in detail.error &&
+      [403, 404].includes(Number(detail.error.status))
+    )
+      onClose();
+  }, [current.userId, user?.id, detail.error, onClose]);
   const mime = current.mime?.split(';')[0].trim().toLowerCase();
   const isMarkdown = mime === 'text/markdown';
   const isText = mime === 'text/plain' || isMarkdown;
   const textFile = useQuery({
-    queryKey: ['file-text', current.userId, current.id],
+    queryKey: ['file-text', user?.id, current.id],
     enabled: isText && !!saved,
     retry: false,
     staleTime: 300000,
@@ -470,6 +482,7 @@ export function MediaPreview({
           )}
         </div>
       )}
+      {current.origin?.groupFallback && <p role="status">{GROUP_FALLBACK_NOTICE}</p>}
       {current.origin?.directoryFallback && (
         <p role="status">Папка результатов стала недоступна. Файл сохранён в корне библиотеки.</p>
       )}

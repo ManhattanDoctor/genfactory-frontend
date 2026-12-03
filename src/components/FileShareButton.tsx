@@ -1,3 +1,4 @@
+import { showNotification } from './Notification';
 import { LoadingButtonLabel } from './LoadingIndicator';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { api, getSession, safeMediaUrl } from '../lib/api';
@@ -41,7 +42,7 @@ export function FileShareButton({
         if (navigator.share) await navigator.share({ title: file.name, url });
         else {
           await navigator.clipboard.writeText(url);
-          if (active()) onNotice('Ссылка на файл скопирована. Вставьте её в сообщение.');
+          if (active()) showNotification('Ссылка на файл скопирована. Вставьте её в сообщение.');
         }
         if (active()) onShared();
         return;

@@ -1,7 +1,8 @@
+import { DetailsToggle } from '../../components/DetailsToggle';
 import { LoadingRows } from '../../components/Skeleton';
 import type { ReactElement } from 'react';
 import { TransactionPreview } from './TransactionPreview';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { modelTitle } from '../catalog/presentation';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -128,23 +129,22 @@ function History({ userId }: { userId: number }): ReactElement {
                       {(link || hasDetails) && (
                         <div className="transaction-actions">
                           {link && (
-                            <Link className="transaction-conversation" to={link}>
+                            <Link className="details-action" to={link}>
                               Беседа
                             </Link>
                           )}
                           {hasDetails && (
-                            <button
-                              className="transaction-conversation transaction-toggle"
-                              aria-expanded={expanded.includes(t.id)}
-                              aria-controls={`transaction-detail-${t.id}`}
+                            <DetailsToggle
+                              expanded={expanded.includes(t.id)}
+                              controls={`transaction-detail-${t.id}`}
                               onClick={() =>
                                 setExpanded((v) =>
                                   v.includes(t.id) ? v.filter((id) => id !== t.id) : [...v, t.id],
                                 )
                               }
                             >
-                              Детали <ChevronDown size={14} />
-                            </button>
+                              Детали
+                            </DetailsToggle>
                           )}
                         </div>
                       )}

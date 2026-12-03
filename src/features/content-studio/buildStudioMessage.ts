@@ -8,7 +8,7 @@ import type {
   IToolConnection,
 } from '../../lib/types';
 import { templateInstructions, type ITemplate } from './materials';
-import { sizeRatio } from './controls';
+import { qualityKeyFor, sizeRatio } from './controls';
 import { fields } from './studioConfig';
 import type { IAttachment, StudioMode } from './studioTypes';
 import type { useStudioModels } from './useStudioModels';
@@ -26,6 +26,7 @@ interface StudioMessageOptions {
     | 'referenceRatio'
     | 'effectiveRatio'
     | 'ratioOptions'
+    | 'savedSize'
     | 'effectiveQuality'
     | 'modelProperties'
     | 'audioValues'
@@ -40,6 +41,7 @@ interface StudioMessageOptions {
   settings: Record<string, string>;
   duration: number;
   shape: string;
+  extraOptions?: Record<string, unknown>;
   brandRules: string;
   restoredGeneration?: IFileGeneration;
   startsFresh: boolean;
@@ -59,6 +61,7 @@ export async function buildStudioMessage({
   duration,
   shape,
   brandRules,
+  extraOptions,
   restoredGeneration,
   startsFresh,
   isCurrent,
@@ -140,7 +143,8 @@ export async function buildStudioMessage({
       modelKey(model) === `${restoredGeneration.model.provider}:${restoredGeneration.model.model}`
         ? restoredGeneration.options
         : undefined;
-    const preservedSize = typeof replay?.size === 'string' && sizeRatio(replay.size) === effectiveRatio;
+    const originalSize = replay?.size ?? controls.savedSize;
+    const preservedSize = typeof originalSize === 'string' && sizeRatio(originalSize) === effectiveRatio;
     const referenceMode =
       mode === 'video'
         ? restoredGeneration?.referenceMode ||
@@ -150,6 +154,7 @@ export async function buildStudioMessage({
             sourceAttachments.some((file) => !!file.slot),
           )
         : undefined;
+    const qualityKey = qualityKeyFor(model, mode);
     const options = mediaOptions(
       model,
       mode,
@@ -157,12 +162,16 @@ export async function buildStudioMessage({
       media,
       {
         ...replay,
-        ...(ratioOptions.length && !preservedSize ? { aspectRatio: effectiveRatio } : {}),
-        ...(mode === 'image' && modelProperties.quality ? { quality: effectiveQuality } : {}),
+        ...extraOptions,
+        ...(preservedSize
+          ? { size: originalSize }
+          : ratioOptions.length
+            ? { aspectRatio: effectiveRatio }
+            : {}),
+        ...(qualityKey && effectiveQuality ? { [qualityKey]: effectiveQuality } : {}),
         ...(mode === 'video'
           ? {
               ...(modelProperties.duration ? { duration } : {}),
-              ...(modelProperties.resolution ? { resolution: effectiveQuality } : {}),
               ...(audioValues.length ? { generateAudio: effectiveSound === 'Со звуком' } : {}),
             }
           : {}),

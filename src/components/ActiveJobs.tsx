@@ -1,3 +1,4 @@
+import { showNotification } from './Notification';
 import { LoadingRows } from './Skeleton';
 import { createPortal } from 'react-dom';
 import { scheduleRefresh } from '../features/realtime/queryRefresh';
@@ -22,7 +23,7 @@ import {
 import { FilePlaceholder } from './FilePlaceholder';
 import type { IGnosisFile, ITaskExecution, ITaskResponse, ITaskFinished, IConversation } from '../lib/types';
 import { useAuth } from '../features/auth/AuthProvider';
-import { Modal } from './Modal';
+import { Modal, ModalFooter } from './Modal';
 const JobMedia = lazy(() => import('./MediaPreview').then(({ Media }) => ({ default: Media })));
 
 function TaskPreview({
@@ -89,6 +90,7 @@ function TaskCard({
   return (
     <>
       <Link
+        data-task-id={item.id}
         className={`job-card${completed ? ' completed-job' : ''}`}
         to={view.path}
         onClick={() => {
@@ -196,30 +198,6 @@ interface JobNotice {
   conversationId?: number;
   key: string;
   label: string;
-}
-
-function JobPopup({ label, onOpen }: { label: string; onOpen: () => void }): ReactElement | null {
-  const [visible, setVisible] = useState(true);
-  useEffect(() => {
-    const timer = window.setTimeout(() => setVisible(false), 8000);
-    return () => window.clearTimeout(timer);
-  }, []);
-  if (!visible) return null;
-  return (
-    <div className="job-popup">
-      <span role="status">{label}</span>
-      <button
-        type="button"
-        className="text-button"
-        onClick={() => {
-          setVisible(false);
-          onOpen();
-        }}
-      >
-        Работы
-      </button>
-    </div>
-  );
 }
 
 type JobTrigger = (status: string, label: string, show: () => void) => ReactElement;
@@ -367,13 +345,13 @@ function Jobs({
     })),
     ...finishedTasks.map((task) => ({
       key: `task:${task.input.body.task.session || task.id}`,
-      label: task.status === 'success' ? 'Готово' : 'Проверьте результат',
+      label: task.status === 'success' ? 'Работа завершена' : 'Проверьте результат работы',
     })),
     ...remoteNotices.map((notice) => ({
       key: `execution:${notice.id}`,
       label:
         notice.result === 'COMPLETED'
-          ? 'Готово'
+          ? 'Работа завершена'
           : notice.result === 'CANCELLED'
             ? 'Отменено'
             : 'Проверьте результат',
@@ -389,27 +367,27 @@ function Jobs({
         ? item.conversationId === Number(routeConversation)
         : item.key === selectedImage.data));
   const previousCompletions = useRef(new Set(completions.map((item) => item.key)));
-  const [popups, setPopups] = useState<JobNotice[]>([]);
+  const currentPopup = useRef<{ key: string; dismiss: () => void } | undefined>(undefined);
+  useEffect(() => () => currentPopup.current?.dismiss(), []);
   useEffect(() => {
-    const arrived = completions.filter(
-      (item) => relevantPopup(item) && !previousCompletions.current.has(item.key),
-    );
+    const relevant = completions.filter(relevantPopup);
+    if (currentPopup.current && (open || !relevant.some((item) => item.key === currentPopup.current?.key))) {
+      currentPopup.current.dismiss();
+      currentPopup.current = undefined;
+    }
+    const arrived = relevant.filter((item) => !previousCompletions.current.has(item.key));
     previousCompletions.current = new Set(completions.map((item) => item.key));
-    if (arrived.length)
-      setPopups((current) =>
-        [...arrived, ...current.filter((item) => !arrived.some((next) => next.key === item.key))].slice(0, 3),
-      );
-  }, [completions]);
+    if (!open && arrived.length) {
+      const first = arrived[0];
+      const message = arrived.length === 1 ? first.label : `Завершено работ: ${arrived.length}`;
+      currentPopup.current = {
+        key: first.key,
+        dismiss: showNotification(message, { label: 'Работы', onClick: () => setOpen(true) }),
+      };
+    }
+  }, [completions, open]);
   return (
     <>
-      {createPortal(
-        <div className="job-popups" hidden={open}>
-          {popups.filter(relevantPopup).map((item) => (
-            <JobPopup key={item.key} label={item.label} onOpen={() => setOpen(true)} />
-          ))}
-        </div>,
-        document.body,
-      )}
       {renderTrigger ? (
         renderTrigger(
           (unavailable ? '-' : String(count)) + (hasNotices ? ' •' : ''),
@@ -444,7 +422,7 @@ function Jobs({
                   disabled={!hasNotices}
                   onClick={() => {
                     setNotices([]);
-                    setPopups([]);
+
                     client.setQueryData(['task-notices', userId], []);
                     setDismissedTasks(
                       tasks
@@ -455,14 +433,6 @@ function Jobs({
                 >
                   <ListX size={18} aria-hidden="true" />
                 </button>
-                <Link
-                  to="/artifacts"
-                  className="icon-button"
-                  aria-label="Вся история"
-                  onClick={() => setOpen(false)}
-                >
-                  <History size={18} />
-                </Link>
                 <button
                   className="icon-button"
                   aria-label="Обновить статусы"
@@ -572,8 +542,13 @@ function Jobs({
                 </section>
               )}
             </div>
+            <ModalFooter>
+              <Link to="/artifacts" className="button" onClick={() => setOpen(false)}>
+                <History size={16} aria-hidden /> Вся история
+              </Link>
+            </ModalFooter>
           </Modal>,
-          document.body,
+          document.querySelector('.gf-home') ?? document.body,
         )}
     </>
   );

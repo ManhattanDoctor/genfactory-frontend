@@ -1,4 +1,5 @@
-import type { IModelDescription, ISchema } from '../../lib/types';
+import { optionFields } from '../catalog/schema';
+import type { IModelDescription, ISchema, MediaKind } from '../../lib/types';
 
 export const suggestedRatios = ['16:9', '4:3', '1:1', '3:4', '9:16', '21:9'];
 /** Use enumerated/constant values when available. Suggestions are not provider guarantees. */
@@ -39,7 +40,45 @@ export function ratioSizes(model?: IModelDescription): Map<string, string> {
   return pairs;
 }
 
-export function modelRatios(model?: IModelDescription): string[] {
+export function modelRatios(model?: IModelDescription, savedSize?: unknown): string[] {
   const field = model?.schema.properties?.options?.properties?.aspectRatio;
-  return field ? choices(field, suggestedRatios) : Array.from(ratioSizes(model).keys());
+  if (field) return choices(field, suggestedRatios);
+  const sizes = ratioSizes(model);
+  if (typeof savedSize === 'string' && model?.schema.properties?.options?.properties?.size)
+    sizes.set(sizeRatio(savedSize), savedSize);
+  return Array.from(sizes.keys());
+}
+
+export function qualityKeyFor(model: IModelDescription | undefined, kind: MediaKind): string {
+  const fields = model?.schema.properties?.options?.properties || {};
+  return (
+    (kind === 'video' ? ['resolution'] : ['resolution', 'quality', 'imageSize']).find((key) => fields[key]) ||
+    ''
+  );
+}
+export function qualityChoices(model: IModelDescription | undefined, kind: MediaKind): string[] {
+  const field = model?.schema.properties?.options?.properties?.[qualityKeyFor(model, kind)];
+  return choices(
+    field,
+    field?.default ? [String(field.default)] : kind === 'video' ? ['480p', '720p', '1080p'] : [],
+  );
+}
+
+export function imageExtraFields(model: IModelDescription, kind: MediaKind) {
+  return kind === 'image'
+    ? optionFields(model).filter(
+        ([key]) => !['size', 'aspectRatio', qualityKeyFor(model, kind)].includes(key),
+      )
+    : [];
+}
+export function extraImageOptions(
+  model: IModelDescription,
+  kind: MediaKind,
+  options: Record<string, unknown>,
+) {
+  return Object.fromEntries(
+    imageExtraFields(model, kind)
+      .filter(([key]) => options[key] !== undefined)
+      .map(([key]) => [key, options[key]]),
+  );
 }

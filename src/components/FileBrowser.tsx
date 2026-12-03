@@ -1,3 +1,5 @@
+import { showNotification } from './Notification';
+import { SelectControl } from './SelectControl';
 import { LoadingIndicator } from './LoadingIndicator';
 import { TypeFilter } from './TypeFilter';
 import { LibrarySearch } from './LibrarySearch';
@@ -55,31 +57,31 @@ interface IFileBrowserProps {
   layout?: 'page' | 'picker';
   allowBatchRemove?: boolean;
   onOpen?: (file: IGnosisFile, files: IGnosisFile[]) => void;
+  onUploaded?: (files: IGnosisFile[]) => void;
   selected?: number[];
   marked?: Array<number>;
   multiple?: boolean;
   acceptedTypes?: string[];
-  foldersOnly?: boolean;
-  onDirectory?: (directory: string | null) => void;
-  onDestination?: (trail: IGnosisFile[]) => void;
+  folderPicker?: boolean;
+  onTrailChange?: (trail: IGnosisFile[]) => void;
   initialTrail?: IGnosisFile[];
   movedFile?: Pick<IGnosisFile, 'id' | 'name'>;
 }
 export function FileBrowser({
   allowBatchRemove = false,
   onOpen,
+  onUploaded,
   selected = [],
   marked = [],
   multiple = false,
   acceptedTypes,
-  foldersOnly = false,
+  folderPicker = false,
   layout,
-  onDirectory,
-  onDestination,
+  onTrailChange,
   initialTrail = [],
   movedFile,
 }: IFileBrowserProps): ReactElement {
-  const { user } = useAuth();
+  const { user, groups } = useAuth();
   const cache = useQueryClient();
   const alive = useRef(true);
   useEffect(() => {
@@ -106,6 +108,7 @@ export function FileBrowser({
   }, []);
   const [trail, setTrail] = useState<IGnosisFile[]>(initialTrail);
   const directory = trail.length ? directoryPath(trail[trail.length - 1]) : null;
+  const [library, setLibrary] = useState('all');
   const [page, setPage] = useState(0);
   const [type, setType] = useState('');
   const [selectedTags, setSelectedTags] = useState<string[]>([]);
@@ -118,7 +121,6 @@ export function FileBrowser({
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
   const [action, setAction] = useState<{ kind: 'create' }>();
   const [selecting, setSelecting] = useState(false);
   const [batch, setBatch] = useState<Array<IGnosisFile>>([]);
@@ -142,7 +144,6 @@ export function FileBrowser({
     batchLock.current = true;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       const response = await api.removeFiles(
         requested.map((file) => file.id),
@@ -155,7 +156,7 @@ export function FileBrowser({
       setBatch(failed);
       setConfirmBatch(false);
       if (!failed.length) setSelecting(false);
-      setNotice(`Удалено: ${deleted.length} из ${requested.length}`);
+      showNotification(`Удалено: ${deleted.length} из ${requested.length}`);
       if (failed.length)
         setError(
           failed
@@ -202,8 +203,7 @@ export function FileBrowser({
     uploadLock.current = true;
     setBusy(true);
     setError('');
-    setNotice('');
-    let completed = 0;
+    const uploaded: IGnosisFile[] = [];
 
     try {
       for (const [index, file] of selectedFiles.entries()) {
@@ -213,7 +213,7 @@ export function FileBrowser({
         try {
           if (file.size <= MAX_UPLOAD_BYTES) await validatePhotoUpload(file);
           if (!alive.current || getSession() !== sid) break;
-          await api.upload(file, sid, { directory }, (progress) => {
+          const saved = await api.upload(file, sid, { directory }, (progress) => {
             if (alive.current && getSession() === sid) setUploadProgress(progress);
           });
           if (alive.current && getSession() === sid)
@@ -222,7 +222,7 @@ export function FileBrowser({
                 (item) => item.file !== file || item.directory !== directory || item.sid !== sid,
               ),
             );
-          completed++;
+          uploaded.push(saved);
         } catch (e) {
           if (!alive.current || getSession() !== sid) break;
           const message = e instanceof Error ? e.message : 'Не удалось загрузить файл. Попробуйте ещё раз.';
@@ -235,11 +235,12 @@ export function FileBrowser({
         }
       }
       if (alive.current && getSession() === sid) {
-        await refresh();
-        setNotice(
-          selectedFiles.length === 1 && completed === 1
+        refresh();
+        if (uploaded.length) onUploaded?.(uploaded);
+        showNotification(
+          selectedFiles.length === 1 && uploaded.length === 1
             ? 'Файл загружен'
-            : `Загружено: ${completed} из ${selectedFiles.length}`,
+            : `Загружено: ${uploaded.length} из ${selectedFiles.length}`,
         );
       }
     } finally {
@@ -256,11 +257,11 @@ export function FileBrowser({
       'files',
       user?.id,
       'browser',
+      library,
       directory,
       query,
       page,
-      foldersOnly,
-      !!onDestination,
+      folderPicker,
       type,
       selectedTags,
       tagMatch,
@@ -270,17 +271,23 @@ export function FileBrowser({
         page,
         directory,
         query,
-        foldersOnly && !onDestination,
         type,
         selectedTags,
         tagMatch,
         signal,
+        24,
+        folderPicker
+          ? undefined
+          : {
+              groupId: Number(library) || undefined,
+              userId: library === 'mine' ? user?.id : undefined,
+            },
       ),
     enabled: !!user,
   });
   useEffect(() => {
-    onDestination?.(trail);
-  }, [trail, onDestination]);
+    onTrailChange?.(trail);
+  }, [trail, onTrailChange]);
   useEffect(() => {
     if (search.trim() === query) return;
     const timer = setTimeout(() => {
@@ -289,9 +296,6 @@ export function FileBrowser({
     }, 300);
     return () => clearTimeout(timer);
   }, [search, query]);
-  useEffect(() => {
-    onDirectory?.(directory);
-  }, [directory, onDirectory]);
   useEffect(() => {
     if (files.data && page > 0 && page >= files.data.pages) setPage(Math.max(0, files.data.pages - 1));
   }, [files.data, page]);
@@ -304,12 +308,11 @@ export function FileBrowser({
     if (busy || !sid) return;
     setBusy(true);
     setError('');
-    setNotice('');
     try {
       await work();
       if (!alive.current || getSession() !== sid) return;
       setAction(undefined);
-      setNotice(message);
+      showNotification(message);
     } catch (e) {
       if (alive.current && getSession() === sid)
         setError(e instanceof Error ? e.message : 'Не удалось выполнить действие.');
@@ -405,11 +408,16 @@ export function FileBrowser({
             selectionMode={selectionMode}
           />
           {incompatible && (
-            <button type="button" className="file-incompatible" aria-label="Почему файл не подходит">
+            <button
+              type="button"
+              className="file-incompatible"
+              aria-label="Почему файл не подходит"
+              title="Не подходит для этой задачи"
+            >
               <CircleAlert size={18} aria-hidden="true" />
             </button>
           )}
-          {!foldersOnly && FILE_TAG_FILTER_ENABLED && !!file.tags?.length && (
+          {!folderPicker && FILE_TAG_FILTER_ENABLED && !!file.tags?.length && (
             <div className="file-tag-chips" aria-label={`Теги файла ${file.name}`}>
               {file.tags.map((tag) => (
                 <button
@@ -425,7 +433,9 @@ export function FileBrowser({
               ))}
             </div>
           )}
-          {!foldersOnly && file.userId === user?.id && <FileActions file={file} disabled={busy} />}
+          {!folderPicker && (file.userId === user?.id || file.groupId != null) && (
+            <FileActions file={file} disabled={busy} />
+          )}
         </article>
       );
     }) ?? [];
@@ -433,9 +443,9 @@ export function FileBrowser({
 
   return (
     <section
-      className="file-browser"
+      className={folderPicker || layout === 'picker' ? 'file-browser panel-scroll' : 'file-browser'}
       style={layout ? ({ '--library-card-gap': `${libraryGap}px` } as CSSProperties) : undefined}
-      aria-label={foldersOnly ? 'Выбор папки' : 'Файлы'}
+      aria-label={folderPicker ? 'Выбор папки' : 'Файлы'}
     >
       <nav className="file-breadcrumbs" aria-label="Путь к папке">
         {!!trail.length && (
@@ -478,7 +488,7 @@ export function FileBrowser({
           ))}
         {(query || !!selectedTags.length) && <span> / Результаты поиска во всех папках</span>}
       </nav>
-      {onDestination && files.isPending && user && (
+      {folderPicker && files.isPending && user && (
         <LoadingIndicator centered label="Загружаем содержимое папки" />
       )}
       {movedFile &&
@@ -508,7 +518,7 @@ export function FileBrowser({
             Открыть перемещённый файл «{movedFile.name}»
           </button>
         )}
-      {!foldersOnly && (
+      {!folderPicker && (
         <div className="file-controls">
           <div className="file-toolbar">
             {allowBatchRemove && (
@@ -521,7 +531,6 @@ export function FileBrowser({
                   setSelecting(!selecting);
                   setBatch([]);
                   setError('');
-                  setNotice('');
                 }}
               >
                 {selecting ? 'Отменить выбор' : 'Выбрать для удаления'}
@@ -578,6 +587,25 @@ export function FileBrowser({
             />
           </div>
           <div className="file-filters">
+            {!folderPicker && Array.isArray(groups.data) && groups.data.length > 0 && (
+              <SelectControl
+                aria-label="Библиотека"
+                value={library}
+                onChange={(event) => {
+                  setLibrary(event.target.value);
+                  setTrail([]);
+                  setPage(0);
+                }}
+              >
+                <option value="all">Все файлы</option>
+                <option value="mine">Мои файлы</option>
+                {groups.data.map((group) => (
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>
+                ))}
+              </SelectControl>
+            )}
             <TypeFilter
               label="Тип файлов"
               value={type}
@@ -635,7 +663,6 @@ export function FileBrowser({
                 disabled={busy}
                 onClick={() => {
                   setFailedUploads((current) => current.filter((failure) => failure !== item));
-                  setNotice('');
                 }}
               >
                 <X size={16} aria-hidden="true" />
@@ -644,7 +671,6 @@ export function FileBrowser({
           ))}
         </div>
       )}
-      {notice && <p role="status">{notice}</p>}
       {files.error && (
         <p role="alert">
           {files.error.message}{' '}
@@ -663,7 +689,7 @@ export function FileBrowser({
           )}
         </header>
       )}
-      {user && !onDestination && files.isPending && !layout && (
+      {user && !folderPicker && files.isPending && !layout && (
         <SkeletonCards
           label="Загружаем файлы…"
           className={layout ? 'library-grid asset-feed' : 'library-grid'}
@@ -674,14 +700,14 @@ export function FileBrowser({
         role={layout && user && files.isPending ? 'status' : undefined}
         aria-label={layout && user && files.isPending ? 'Загружаем файлы…' : undefined}
         className={
-          foldersOnly
+          folderPicker
             ? 'file-folder-list'
             : layout
               ? 'library-grid asset-feed library-masonry'
               : 'library-grid'
         }
       >
-        {layout && !foldersOnly && (cards.length > 0 || (user && files.isPending)) ? (
+        {layout && !folderPicker && (cards.length > 0 || (user && files.isPending)) ? (
           <Masonry gap={libraryGap} ordered>
             {files.isPending
               ? Array.from({ length: 8 }, (_, index) => <AssetCardSkeleton key={index} />)
@@ -744,17 +770,15 @@ export function FileBrowser({
         <p className="empty-state">
           {query || selectedTags.length
             ? 'По вашему запросу ничего не найдено.'
-            : onDestination
+            : folderPicker
               ? 'Папка пуста. Можно выбрать текущую.'
-              : foldersOnly
-                ? 'Нет вложенных папок. Можно выбрать текущую.'
-                : type === 'DOCUMENT'
-                  ? 'Документов пока нет. Загрузите первый файл.'
-                  : type === 'VIDEO'
-                    ? 'Видео пока нет.'
-                    : type === 'IMAGE'
-                      ? 'Изображений пока нет.'
-                      : 'В этой папке пока пусто. Загрузите файлы или создайте папку, чтобы держать материалы под рукой.'}
+              : type === 'DOCUMENT'
+                ? 'Документов пока нет. Загрузите первый файл.'
+                : type === 'VIDEO'
+                  ? 'Видео пока нет.'
+                  : type === 'IMAGE'
+                    ? 'Изображений пока нет.'
+                    : 'В этой папке пока пусто. Загрузите файлы или создайте папку, чтобы держать материалы под рукой.'}
         </p>
       )}
       {files.data && files.data.pages > 1 && (
@@ -797,7 +821,7 @@ export function FileBrowser({
               void run(async () => {
                 await api.createDirectory(name.trim(), directory);
                 await refresh();
-              }, 'Готово');
+              }, 'Папка создана');
             }}
           >
             <label>

@@ -1,6 +1,6 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { api, getSession } from '../../lib/api';
-import type { IMessageCreate, IToolConnection } from '../../lib/types';
+import type { IFileOutputSettings, IMessageCreate, IToolConnection } from '../../lib/types';
 import { scheduleRefresh } from '../realtime/queryRefresh';
 import { prepareStudioConversation } from './prepareStudioConversation';
 
@@ -9,6 +9,7 @@ interface Entry {
   title: string;
   body: IMessageCreate;
   tools: IToolConnection[];
+  fileOutput?: IFileOutputSettings;
 }
 
 interface State {
@@ -65,8 +66,8 @@ export class ConversationQueue {
     this.listeners.forEach((listener) => listener());
   }
 
-  add(title: string, body: IMessageCreate, tools: IToolConnection[]) {
-    const entry = structuredClone({ id: crypto.randomUUID(), title, body, tools });
+  add(title: string, body: IMessageCreate, tools: IToolConnection[], fileOutput?: IFileOutputSettings) {
+    const entry = structuredClone({ id: crypto.randomUUID(), title, body, tools, fileOutput });
     this.save({ ...this.state, waiting: [...this.state.waiting, entry] });
     void this.run();
   }
@@ -151,7 +152,13 @@ export class ConversationQueue {
         if (!current() || this.state.waiting[0] !== item || this.state.pause) continue;
         const afterMessageId = Math.max(0, ...history.items.map((message) => message.id));
         const active = () => current() && this.state.waiting[0] === item && !this.state.pause;
-        const edited = await prepareStudioConversation(fresh, item.body, item.tools, this.sid);
+        const edited = await prepareStudioConversation(
+          fresh,
+          item.body,
+          item.tools,
+          this.sid,
+          item.fileOutput,
+        );
         if (!active()) continue;
         this.client.setQueryData(['conversation', this.user, this.id], edited);
         this.save({ waiting: this.state.waiting.slice(1), sending: { ...item, afterMessageId } });

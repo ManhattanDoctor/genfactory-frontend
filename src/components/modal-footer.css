@@ -2,6 +2,11 @@ dialog:focus {
   outline: none;
 }
 
+dialog.modal :is(.template-create-body, .prompt-view, .media-answer-body) {
+  margin-inline-end: calc(-1 * var(--modal-gutter));
+  padding-inline-end: var(--modal-gutter);
+}
+
 dialog.modal .modal-footer {
   position: sticky;
   bottom: calc(-1 * var(--modal-padding));

@@ -1,3 +1,4 @@
+import { CustomerLinks } from './CustomerInfo';
 import { storefrontMode } from '../lib/storefrontImage';
 import { LoadingRows } from '../components/Skeleton';
 import { useMediaVisibility } from '../components/useMediaVisibility';
@@ -189,6 +190,7 @@ export function Home() {
           </div>
         )}
       </section>
+      <CustomerLinks />
       {detail && catalog.data?.has(detail.model) && (
         <ModelDigest detail={detail} onClose={() => setDetail(undefined)}>
           <Link className="button primary full" to={imageRoute(detail.model)}>

@@ -345,12 +345,26 @@
   font-size: 13px;
 }
 
+dialog:is(.file-move-dialog, .library-picker) .file-browser {
+  --panel-inset: var(--modal-gutter);
+  margin-block: var(--panel-inset);
+  padding-inline-end: max(2px, calc(var(--panel-inset) - var(--scrollbar-track-size)));
+  scrollbar-gutter: stable;
+  align-content: start;
+}
+dialog:is(.file-move-dialog, .library-picker) > .modal-head {
+  margin-bottom: 0;
+}
+dialog.file-move-dialog .file-form > .modal-footer {
+  margin-top: 0;
+}
 .modal.file-move-dialog[open] {
   display: flex;
   flex-direction: column;
   height: min(640px, calc(100dvh - 32px));
 }
 .file-move-dialog > .file-form {
+  gap: 0;
   flex: 1;
   min-height: 0;
   display: flex;
@@ -358,9 +372,6 @@
 }
 .file-move-dialog .file-browser {
   flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  scrollbar-gutter: stable;
 }
 .file-move-dialog .file-folder-list {
   max-height: none;

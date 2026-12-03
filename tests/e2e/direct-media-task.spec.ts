@@ -106,6 +106,7 @@ for (const kind of ['image', 'video'] as const) {
     await expect.poll(() => state.tasks.length).toBe(1);
     await expect(page.locator(kind === 'image' ? '.image-result' : '.video-result')).toHaveCount(1);
     expect(state.tasks[0].isSaveResult).toBe(true);
+    expect(state.tasks[0]).not.toHaveProperty('payer');
     expect(state.tasks[0].task.prompt).toContain('Красная чашка на столе');
     expect(state.tasks[0].task.prompt).not.toMatch(/Genfactory:|вызови IMAGE|вызови VIDEO|Подготовь задачу/);
     expect(state.tasks[0].task.session).toMatch(/^[0-9a-f-]{36}$/);
@@ -127,6 +128,122 @@ for (const kind of ['image', 'video'] as const) {
     expect(state.tasks).toHaveLength(1);
   });
 }
+
+for (const kind of ['image', 'video'] as const) {
+  test(`${kind} can charge a team with an empty personal wallet and private output`, async ({
+    page,
+  }, testInfo) => {
+    const state = await setup(page);
+    state.files.push({
+      id: 80,
+      userId: 7,
+      uid: 'campaign',
+      name: 'Кампания',
+      type: 'DIRECTORY',
+      mime: 'application/x-directory',
+      createdDate: new Date().toISOString(),
+    });
+    if (kind === 'video') await page.setViewportSize({ width: 390, height: 844 });
+    await page.route('**/api/init', (route) =>
+      route.fulfill({ json: { user: { id: 7 }, balances: { RUB: '0' } } }),
+    );
+    let groupRequests = 0;
+    await page.route('**/api/group', (route) => {
+      groupRequests++;
+      return route.fulfill({ json: [] });
+    });
+    await page.route('**/genfactory/api/session', (route) =>
+      route.fulfill({
+        json: {
+          user: { id: 7 },
+          balances: { RUB: '0' },
+          resources: { gnosis: [], genfactory: [] },
+          groups: [
+            {
+              id: 3,
+              name: 'Редакция',
+              coinId: 'RUB',
+              budget: '450',
+              member: { userId: 7, limit: '100', limitPeriod: 'day' },
+            },
+          ],
+        },
+      }),
+    );
+    await page.goto('/' + kind);
+    const payer = page.getByRole('button', { name: /^Настройки генерации\. Счёт списания:/ });
+    const form = page.locator('.img-dock');
+    await page.getByRole('textbox', { name: /^(Идея|Идея ролика)$/ }).fill('Чашка кофе в утреннем свете');
+    const send = page.getByRole('button', {
+      name: kind === 'image' ? 'Собрать изображение' : 'Собрать видео',
+      exact: true,
+    });
+    await expect(payer).toHaveAccessibleName('Настройки генерации. Счёт списания: личный');
+    await expect(send).toBeDisabled();
+    await form.screenshot({ path: testInfo.outputPath('personal.png') });
+    await payer.click();
+    await page
+      .getByRole('region', { name: 'Настройки генерации' })
+      .getByRole('combobox', { name: 'Счёт списания' })
+      .selectOption('3');
+    await expect(
+      page.getByRole('region', { name: 'Настройки генерации' }).getByLabel('Кому доступны результаты'),
+    ).toHaveValue('personal');
+    await page.getByLabel('Теги результатов через запятую').fill('товар, каталог');
+    await page.getByRole('button', { name: 'Папка результатов', exact: true }).click();
+    await page.getByRole('button', { name: /^Кампания Папка/ }).click();
+    await page.getByRole('button', { name: 'Сохранять в эту папку' }).click();
+    await page
+      .getByRole('region', { name: 'Настройки генерации' })
+      .screenshot({ path: testInfo.outputPath('dialog.png') });
+    await payer.click();
+    await expect(payer).toHaveAccessibleName('Настройки генерации. Счёт списания: командный');
+    await payer.click();
+    await expect(
+      page
+        .getByRole('region', { name: 'Настройки генерации' })
+        .getByRole('option', { name: /Редакция.*Ваш лимит: 100 GF в день/ }),
+    ).toHaveJSProperty('selected', true);
+    await payer.click();
+    expect(groupRequests).toBe(0);
+    await expect(send).toBeEnabled();
+    await form.screenshot({ path: testInfo.outputPath('team.png') });
+    await send.click();
+    await expect.poll(() => state.tasks.length).toBe(1);
+    expect(state.tasks[0].payer).toEqual({ type: 'GROUP', id: 3 });
+    expect(state.tasks[0].fileOutput).toMatchObject({ directory: 'campaign', tags: ['товар', 'каталог'] });
+    expect(state.tasks[0].fileOutput.groupId).toBeUndefined();
+  });
+}
+
+test('a team limit rejection retains the payer and draft without charging the personal account', async ({
+  page,
+}) => {
+  await setup(page);
+  await page.route('**/api/group', (route) =>
+    route.fulfill({ json: [{ id: 3, name: 'Редакция', coinId: 'RUB', budget: '50' }] }),
+  );
+  const requests: unknown[] = [];
+  await page.route('**/api/task', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    requests.push(route.request().postDataJSON().payer);
+    return route.fulfill({ status: 402, json: { code: 'GROUP_MEMBER_LIMIT_EXCEED' } });
+  });
+  await page.goto('/image');
+  const payer = page.getByRole('button', { name: /^Настройки генерации\. Счёт списания:/ });
+  await payer.click();
+  await page
+    .getByRole('region', { name: 'Настройки генерации' })
+    .getByRole('combobox', { name: 'Счёт списания' })
+    .selectOption('3');
+  await payer.click();
+  await page.locator('#img-draft').fill('Чашка');
+  await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
+  await expect(page.getByText('Ваш лимит расходов команды исчерпан.', { exact: true }).first()).toBeVisible();
+  await expect(payer).toHaveAccessibleName('Настройки генерации. Счёт списания: командный');
+  await expect(page.locator('#img-draft')).toHaveValue('Чашка');
+  expect(requests).toEqual([{ type: 'GROUP', id: 3 }]);
+});
 
 test('a direct task remains visible when navigating away and returning, without a second POST', async ({
   page,

@@ -1,3 +1,4 @@
+import { isLibraryFile } from '../../lib/files';
 import { LoadingButtonLabel } from '../../components/LoadingIndicator';
 import { LazyImage } from '../../components/LazyImage';
 import type { ReactElement } from 'react';
@@ -131,7 +132,7 @@ export function AgentWorkspace({
             {!!m.files?.length && (
               <div className="agent-pics">
                 {m.files
-                  .filter((f) => f.userId === user?.id && f.type === 'IMAGE')
+                  .filter((f) => isLibraryFile(f, user?.id) && f.type === 'IMAGE')
                   .map((f) => (
                     <Media key={f.id} file={f} />
                   ))}

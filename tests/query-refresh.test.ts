@@ -26,6 +26,30 @@ describe('generation refresh queue', () => {
     });
     return { client, queue };
   }
+  it('processes the same transport event once across rooms and accepts subsequent events', () => {
+    const { queue } = setup();
+    const schedule = vi.spyOn(queue, 'schedule');
+    const event = { uid: 'first', name: 'FileAddedEvent', data: { id: 12 } };
+    queue.receive(event);
+    queue.receive({ ...event });
+    queue.receive({ ...event, uid: 'second' });
+    expect(schedule).toHaveBeenCalledTimes(2);
+  });
+  it('refreshes active jobs on a rename only when the conversation is in the running list', async () => {
+    const { client, queue } = setup();
+    const jobs = observe(client, ['active-jobs', 7]);
+    client.setQueryData(['active-jobs', 7], { items: [{ id: 15 }] });
+    const messages = observe(client, ['messages', 7, 12]);
+    const item = { name: 'Новое название' };
+    queue.receive({ name: 'ConversationChangedEvent', data: { id: 12, item } });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(jobs).not.toHaveBeenCalled();
+    expect(messages).not.toHaveBeenCalled();
+    queue.receive({ name: 'ConversationChangedEvent', data: { id: 15, item } });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(jobs).toHaveBeenCalledTimes(1);
+  });
+
   it('merges hundreds of events and all completion sources into one refresh per query', async () => {
     const { client, queue } = setup();
     const files = observe(client, ['files', 7, 0]);
@@ -81,6 +105,70 @@ describe('generation refresh queue', () => {
     expect(client.getQueryData(['files', 7])).toBe('snapshot after event');
     expect(queryFn).toHaveBeenCalledTimes(2);
   });
+  it('applies a group snapshot to the detail and list without refreshing unrelated resources', async () => {
+    const { client, queue } = setup();
+    const group = {
+      id: 4,
+      name: 'Team',
+      ownerId: 7,
+      coinId: 'RUB',
+      budget: '0',
+      member: { userId: 7 },
+      members: [],
+    };
+    const queries = [
+      ['groups', 7, 4],
+      ['groups', 7],
+      ['files', 7],
+      ['messages', 7, 5],
+    ].map((key) => observe(client, key));
+    client.setQueryData(['groups', 7], [group]);
+    const item = { ...group, budget: '15.50' };
+    queue.receive({ name: 'GroupChangedEvent', data: { id: 4, item } });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(client.getQueryData(['groups', 7, 4])).toEqual(item);
+    expect(client.getQueryData(['groups', 7])).toEqual([item]);
+    queries.forEach((query) => expect(query).not.toHaveBeenCalled());
+  });
+
+  it('applies membership additions and removals without fetching the list or other team details', async () => {
+    const { client, queue } = setup();
+    const list = observe(client, ['groups', 7]);
+    const other = observe(client, ['groups', 7, 9]);
+    client.setQueryData(['groups', 7], []);
+    const group = {
+      id: 4,
+      name: 'Team',
+      ownerId: 7,
+      budget: '10',
+      coinId: 'RUB',
+      members: [],
+      member: { userId: 7 },
+    };
+    queue.receive({ name: 'GroupAddedEvent', data: group });
+    queue.receive({ name: 'GroupAddedEvent', data: group });
+    expect(client.getQueryData(['groups', 7])).toEqual([group]);
+    queue.receive({ name: 'GroupRemovedEvent', data: { id: 4 } });
+    expect(client.getQueryData(['groups', 7])).toEqual([]);
+    await vi.advanceTimersByTimeAsync(250);
+    expect(list).not.toHaveBeenCalled();
+    expect(other).not.toHaveBeenCalled();
+  });
+
+  it('reconciles an incomplete group event only for the affected team and list', async () => {
+    const { client, queue } = setup();
+    const list = observe(client, ['groups', 7]);
+    const detail = observe(client, ['groups', 7, 4]);
+    const other = observe(client, ['groups', 7, 5]);
+    const files = observe(client, ['files', 7]);
+    queue.receive({ name: 'GroupChangedEvent', data: { id: 4 } });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(detail).toHaveBeenCalledTimes(1);
+    expect(other).not.toHaveBeenCalled();
+    expect(files).not.toHaveBeenCalled();
+  });
+
   it('marks inactive pages stale without loading them in the background', async () => {
     const { client, queue } = setup();
     client.setQueryData(['files', 7, 1], 'cached page');

@@ -1,3 +1,4 @@
+import { showNotification } from '../../components/Notification';
 import { useRef, useState } from 'react';
 import { usePreferences } from './preferences';
 import { exportSettings, parseSettings, type IPortableSettings } from './portable';
@@ -90,7 +91,8 @@ export function SettingsTransfer({ onImported }: { onImported: (brand: string) =
                 ) {
                   onImported(pending.brand);
                   setPending(undefined);
-                  setNotice('Настройки импортированы.');
+                  setNotice('');
+                  showNotification('Настройки импортированы.');
                 }
               }}
             >

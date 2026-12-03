@@ -1,3 +1,4 @@
+import type { IGroupGetDtoResponse } from '../../.gnosis-client/api/group';
 export enum FileReferenceType {
   FILE = 'FILE',
   URL = 'URL',
@@ -70,6 +71,7 @@ export interface IPreview {
   video?: IPreviewMedia;
 }
 export interface IFileOutputSettings {
+  groupId?: number | null;
   directory?: string | null;
   tags?: string[];
 }
@@ -87,6 +89,7 @@ export interface IGnosisFile {
     generation?: IFileGeneration;
     operationId?: string;
     sourceFileIds?: number[];
+    groupFallback?: boolean;
     directoryFallback?: boolean;
   };
   directory?: string | null;
@@ -104,6 +107,13 @@ export interface IGnosisFile {
   createdDate: string;
   tags?: string[];
 }
+export type ISessionGroup = Pick<
+  IGroupGetDtoResponse,
+  'id' | 'name' | 'ownerId' | 'coinId' | 'budget' | 'createdDate'
+> & {
+  member?: Pick<NonNullable<IGroupGetDtoResponse['member']>, 'role' | 'limit' | 'limitPeriod'>;
+};
+
 export interface IInitResponse {
   user: { id: number; preferences?: { name?: string; email?: string; picture?: string } };
   /** Minor units (kopecks/cents), including fractional minor units. */
@@ -154,6 +164,7 @@ interface IPublicError {
       };
 }
 export interface ITaskRequest {
+  payer?: import('../../.gnosis-client/group/Payer').IPayer;
   model: string;
   task: {
     references?: IFileReference[];
@@ -193,6 +204,7 @@ export interface IToolDescription {
   providers?: string[];
 }
 export interface IConversation {
+  payer?: ITaskRequest['payer'] | null;
   history?: number;
   isConsiderHistory?: boolean;
   historyResetDate?: string | null;
@@ -225,6 +237,7 @@ export interface IConversationMessage {
   createdDate: string;
 }
 export interface IConversationCreate {
+  payer?: ITaskRequest['payer'] | null;
   fileOutput?: IFileOutputSettings;
   name: string;
   model: string;
@@ -238,7 +251,13 @@ export interface IMessageCreate {
   role: 'USER';
   text: string;
   references: IFileReference[];
-  settings: { tools: IToolConnection[]; isToolsDisabled?: boolean; instructions?: string };
+  settings: {
+    payer?: ITaskRequest['payer'] | null;
+    fileOutput?: IFileOutputSettings;
+    tools: IToolConnection[];
+    isToolsDisabled?: boolean;
+    instructions?: string;
+  };
 }
 
 export interface IToolProgress {

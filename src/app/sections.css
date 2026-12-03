@@ -28,15 +28,14 @@
 }
 
 .gf-section-main .design-feed .feed-tab:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 
 .gf-section-main .design-feed .feed-top {
   position: absolute;
   top: 10px;
   left: 12px;
-  z-index: 22;
+  z-index: 4;
   display: flex;
   align-items: center;
   pointer-events: none;
@@ -256,20 +255,17 @@
   }
 }
 
-.gf-section-main .image-workspace .img-dock textarea:focus,
-.gf-section-main .image-workspace .img-dock textarea:focus-visible,
 .gf-section-main .image-workspace .cw-chip:focus-visible,
 .gf-section-main .image-workspace .cw-plus:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .gf-section-main .image-workspace .img-dock textarea:focus,
 .gf-section-main .image-workspace .img-dock textarea:focus-visible {
+  outline: none;
   box-shadow: none;
 }
 .gf-section-main .image-workspace .cw-send:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .gf-section-main .image-workspace .img-dock {
   pointer-events: auto;
@@ -379,15 +375,13 @@
   }
 }
 
-.gf-section-main .content-studio #cw-draft:focus,
-.gf-section-main .content-studio #cw-draft:focus-visible,
 .gf-section-main .content-studio .studio-mode-selector button:focus-visible,
 .gf-section-main .content-studio .cw-gallery-tabs button:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  outline: var(--focus-outline);
 }
 .gf-section-main .content-studio #cw-draft:focus,
 .gf-section-main .content-studio #cw-draft:focus-visible {
+  outline: none;
   box-shadow: none;
 }
 
@@ -457,6 +451,10 @@
   box-shadow:
     0 0 0 1px rgba(244, 244, 240, 0.08),
     0 12px 32px rgba(0, 0, 0, 0.4);
+}
+.gf-section-main .image-workspace .img-dock:has(textarea[data-generation-prompt]:focus-visible),
+.gf-section-main .content-studio .studio-compose:has(#cw-draft:focus-visible) {
+  border-color: var(--focus-border);
 }
 .gf-section-main .content-studio .studio-mode-selector {
   display: inline-flex;
@@ -543,9 +541,12 @@
   background: rgba(244, 244, 240, 0.08);
   color: var(--gf-text);
 }
+.gf-section-main .content-studio .cw-gallery {
+  --gallery-inset: 10px;
+}
 .gf-section-main .content-studio .rail-hint {
   margin: 0;
-  padding: 6px 12px 2px;
+  padding: var(--gallery-inset);
   font-size: 12px;
   color: var(--gf-text-3);
   line-height: 1.35;
@@ -555,8 +556,10 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 10px;
-  scrollbar-width: thin;
+  padding: var(--gallery-inset);
+}
+.gf-section-main .content-studio .rail-hint + .cw-gallery-body {
+  padding-top: 0;
 }
 .gf-section-main .content-studio .cw-genres {
   display: flex;
@@ -565,7 +568,6 @@
   margin: 0 0 10px;
   overflow-x: auto;
   overflow-y: hidden;
-  scrollbar-width: thin;
   -webkit-overflow-scrolling: touch;
   padding-bottom: 2px;
 }
@@ -821,7 +823,8 @@
   margin-bottom: 14px;
 }
 
-.gf-section-main .account-page .account-card {
+.gf-section-main .account-page .account-card,
+.gf-section-main .customer-card {
   border-radius: var(--gf-radius-lg);
   background: var(--gf-surface);
   border: 1px solid rgba(244, 244, 240, 0.08);
@@ -1038,7 +1041,7 @@
 }
 .gf-section-main .image-workspace .img-dock {
   width: min(720px, calc(100% - 32px));
-  bottom: 18px;
+  bottom: clamp(32px, 7dvh, 72px);
   gap: 0;
 }
 .gf-section-main .image-workspace .img-masonry:empty {
@@ -1082,7 +1085,7 @@
   visibility: visible;
 }
 .gf-section-main .image-workspace .img-wall {
-  scrollbar-width: thin;
+  scrollbar-width: var(--scrollbar-width, auto);
   scrollbar-gutter: stable;
 }
 .gf-section-main .image-workspace .img-wall::-webkit-scrollbar {
@@ -1127,7 +1130,7 @@
     grid-template-columns: minmax(0, 1fr) 480px;
   }
 }
-.gf-section-main .page-content:is(.library-page, .account-page) {
+.gf-section-main .page-content:is(.library-page, .account-page, .customer-info) {
   max-width: none;
   width: 100%;
   padding: 16px 20px 40px;
@@ -1228,7 +1231,7 @@
   .gf-section-main .library-page {
     --media-h: 148px;
   }
-  .gf-section-main .page-content:is(.library-page, .account-page) {
+  .gf-section-main .page-content:is(.library-page, .account-page, .customer-info) {
     padding: 10px 12px 32px;
   }
   .gf-section-main .image-workspace .img-dock {
@@ -1335,9 +1338,8 @@
     padding: 8px 10px 12px;
   }
 }
-dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .template-create-dialog) {
+dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialog) {
   --modal-gutter: 18px;
-  width: min(440px, calc(100% - 40px));
   max-height: min(90dvh, 640px);
   padding: var(--modal-gutter);
   border-radius: 18px;
@@ -1346,37 +1348,14 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
   overflow: auto;
 }
-:is(.account-topup, .folder-create-dialog, .file-move-dialog, .template-create-dialog)::backdrop {
+:is(.folder-create-dialog, .file-move-dialog, .template-create-dialog)::backdrop {
   background: rgba(0, 0, 0, 0.55);
   backdrop-filter: blur(6px);
 }
-.account-topup .modal-head {
-  align-items: center;
-  margin-bottom: 12px;
-}
-:is(.account-topup, .folder-create-dialog, .file-move-dialog, .template-create-dialog) .modal-head h2 {
+:is(.folder-create-dialog, .file-move-dialog, .template-create-dialog) .modal-head h2 {
   font-size: 18px;
   font-weight: 700;
   letter-spacing: -0.02em;
-}
-.account-topup .amount-presets {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
-  margin: 16px 0 14px;
-}
-.account-topup .amount-presets button {
-  border: 1px solid rgba(244, 244, 240, 0.1);
-  border-radius: 12px;
-  min-height: 44px;
-  background: rgba(244, 244, 240, 0.03);
-  font-size: 14px;
-  font-weight: 650;
-}
-.account-topup .amount-presets button[aria-pressed='true'] {
-  border-color: rgba(221, 249, 74, 0.45);
-  background: rgba(221, 249, 74, 0.1);
-  color: #ddf94a;
 }
 .gf-section-main .content-studio #creative-workspace .studio-compose {
   display: flex;
@@ -1448,7 +1427,7 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
     padding-top: 8px;
   }
   .gf-section-main .image-workspace .img-dock {
-    bottom: max(18px, env(safe-area-inset-bottom));
+    bottom: max(32px, env(safe-area-inset-bottom));
     width: calc(100% - 32px);
   }
   .gf-section-main .content-studio #creatives {
@@ -1722,18 +1701,18 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
   color: var(--gf-text);
   line-height: 1.3;
 }
-.gf-section-main .video-workspace .duration-stepper {
+.gf-section-main :is(.video-workspace, .image-aspect-popup) .duration-stepper {
   display: inline-flex;
   align-items: center;
   gap: 0;
   min-height: 36px;
   border-radius: 999px;
-  border: 1px solid rgba(244, 244, 240, 0.12);
+  border: 0;
   background: rgba(244, 244, 240, 0.04);
   overflow: hidden;
   flex-shrink: 0;
 }
-.gf-section-main .video-workspace .duration-step {
+.gf-section-main :is(.video-workspace, .image-aspect-popup) .duration-step {
   width: 36px;
   height: 36px;
   min-width: 36px;
@@ -1750,14 +1729,17 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
   align-items: center;
   justify-content: center;
 }
-.gf-section-main .video-workspace .duration-step:hover:not(:disabled) {
+.duration-stepper button:focus-visible {
+  outline-offset: -2px;
+}
+.gf-section-main :is(.video-workspace, .image-aspect-popup) .duration-step:hover:not(:disabled) {
   background: rgba(244, 244, 240, 0.08);
 }
-.gf-section-main .video-workspace .duration-step:disabled {
+.gf-section-main :is(.video-workspace, .image-aspect-popup) .duration-step:disabled {
   opacity: 0.35;
   cursor: default;
 }
-.gf-section-main .video-workspace .duration-value {
+.gf-section-main :is(.video-workspace, .image-aspect-popup) .duration-value {
   min-width: 44px;
   padding: 0 4px;
   text-align: center;
@@ -1768,10 +1750,10 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
 }
 
 @media (max-width: 780px) {
-  .gf-section-main .video-workspace .duration-stepper {
+  .gf-section-main :is(.video-workspace, .image-aspect-popup) .duration-stepper {
     min-height: 44px;
   }
-  .gf-section-main .video-workspace .duration-step {
+  .gf-section-main :is(.video-workspace, .image-aspect-popup) .duration-step {
     width: 44px;
     height: 44px;
     min-width: 44px;
@@ -1800,9 +1782,6 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
   }
 }
 
-.gf-section-main .design-media-composer .cw-field {
-  padding-top: 18px;
-}
 .gf-section-main .design-media-composer :is(#img-draft, #vd-draft) {
   display: inline-block;
   height: auto;
@@ -1841,19 +1820,6 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
   height: 18px;
   stroke-width: 1.8;
 }
-:is(.design-media-composer, .studio-compose) .aspect-shape-slot {
-  display: grid;
-  place-items: center;
-  width: 22px;
-  height: 22px;
-}
-:is(.design-media-composer, .studio-compose) .aspect-shape-slot i {
-  width: auto;
-  height: 16px;
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  opacity: 0.9;
-}
 @media (max-width: 780px) {
   .gf-section-main .design-media-composer :is(#img-draft, #vd-draft) {
     font-size: 16px;
@@ -1874,7 +1840,7 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
     max-width: 88px;
   }
 }
-:is(.design-media-composer, .studio-compose) {
+:is(.img-dock, .studio-compose) {
   anchor-name: --image-composer;
 }
 .gf-section-main :is(.design-media-composer, .studio-compose) .image-aspect-trigger {
@@ -1882,87 +1848,24 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
   align-items: center;
   gap: 8px;
 }
-.image-aspect-popup {
-  position: fixed;
-  position-anchor: --image-composer;
-  inset: auto;
-  bottom: calc(anchor(top) + 10px);
-  left: anchor(left);
-  width: min(460px, calc(100vw - 48px));
-  max-height: min(60vh, 520px);
-  overflow: auto;
-  margin: 0;
-  padding: 10px;
-  border: 1px solid rgba(244, 244, 240, 0.1);
-  border-radius: 16px;
-  background: rgba(18, 18, 22, 0.97);
-  color: var(--gf-text);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-}
-.image-aspect-popup > .aspect-title {
-  margin-inline: -10px;
-  padding-inline: 20px;
-  border-bottom: 1px solid var(--gf-border);
-}
 .aspect-title {
   padding: 6px 10px 8px;
   font-size: 12px;
   color: var(--gf-text-3);
   font-weight: 600;
 }
-.image-aspect-grid {
+.image-aspect-popup:popover-open {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 4px;
-  padding: 4px;
-}
-.image-aspect-grid button {
-  display: flex;
-  align-items: center;
   gap: 10px;
-  min-height: 44px;
-  padding: 8px 10px;
-  border-radius: 12px;
-  border: 1px solid transparent;
-  background: transparent;
-  color: var(--gf-text-2);
-  text-align: left;
 }
-.image-aspect-grid button:hover {
-  background: rgba(244, 244, 240, 0.05);
+.app-toast {
+  position: fixed;
+  inset: auto auto max(20px, env(safe-area-inset-bottom)) 50%;
+  margin: 0;
+  pointer-events: auto;
+  z-index: 1000;
 }
-.image-aspect-grid button[aria-pressed='true'] {
-  border-color: rgba(244, 244, 240, 0.2);
-  background: rgba(244, 244, 240, 0.08);
-  color: var(--gf-text);
-}
-.image-aspect-grid .aspect-shape-slot {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 28px;
-}
-.image-aspect-grid .aspect-shape-slot i {
-  border: 1.5px solid currentColor;
-  border-radius: 3px;
-  opacity: 0.9;
-}
-.image-aspect-grid strong,
-.image-aspect-grid small {
-  display: block;
-}
-.image-aspect-grid strong {
-  font-size: 13px;
-  font-weight: 650;
-}
-.image-aspect-grid small {
-  font-size: 11px;
-  color: var(--gf-text-3);
-}
-.design-media-composer .image-composer-toast {
-  position: absolute;
-  bottom: calc(100% + 10px);
-  left: 50%;
+.app-toast {
   transform: translateX(-50%);
   width: max-content;
   max-width: 100%;
@@ -1979,19 +1882,56 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
 }
 .gf-section-main
   :is(.design-media-composer .image-model-menu, .studio-compose .cw-model-pick)
-  > .media-model-popup {
+  > .media-model-popup,
+.gf-section-main form > .generation-settings-panel {
   position: absolute;
-  inset: auto 10px calc(100% + 10px);
+  inset: auto -1px calc(100% + 9px);
+}
+.gf-section-main .image-aspect-popup {
+  position: fixed;
+  position-anchor: --image-composer;
+  inset: auto anchor(right) calc(anchor(top) + 8px) anchor(left);
+  margin: 0;
+  color: var(--gf-text);
+}
+.gf-section-main .image-aspect-popup,
+.gf-section-main
+  :is(.design-media-composer .image-model-menu, .studio-compose .cw-model-pick)
+  > .media-model-popup,
+.gf-section-main form > .generation-settings-panel {
   transform: none;
   width: auto;
   max-width: none;
-  max-height: min(60vh, 520px);
-  padding: 10px;
+  max-height: min(60vh, 520px, var(--composer-panel-room, 100dvh));
+  --panel-inset: 10px;
+  padding: var(--panel-inset);
   border-radius: 16px;
-  background: rgba(18, 18, 22, 0.97);
+  background: var(--gf-surface);
   border: 1px solid rgba(244, 244, 240, 0.1);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
-  overflow: auto;
+  overflow: hidden;
+  grid-template-rows: minmax(0, 1fr);
+}
+.gf-section-main form > .generation-settings-panel,
+.gf-section-main
+  :is(.design-media-composer .image-model-menu, .studio-compose .cw-model-pick)
+  > .media-model-popup {
+  display: grid;
+}
+.gf-section-main .image-aspect-popup > .panel-scroll {
+  display: grid;
+  gap: 10px;
+}
+.gf-section-main .image-aspect-popup {
+  grid-template-columns: minmax(0, 1fr);
+}
+.image-aspect-popup .video-model-limits {
+  margin: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.gf-section-main .media-model-popup .image-model-head {
+  background: var(--gf-surface);
 }
 .image-model-close {
   width: 40px;
@@ -2006,11 +1946,11 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
 @media (max-width: 780px) {
   .gf-section-main
     :is(.design-media-composer .image-model-menu, .studio-compose .cw-model-pick)
-    > .media-model-popup {
-    left: 8px;
-    right: 8px;
-    width: auto;
-    max-height: min(52vh, 420px);
+    > .media-model-popup,
+  .gf-section-main .image-aspect-popup,
+  .gf-section-main form > .generation-settings-panel {
+    --panel-inset: 8px;
+    max-height: min(52vh, 420px, var(--composer-panel-room, 100dvh));
   }
   .gf-section-main dialog.modal.design-image-settings {
     position: fixed;
@@ -2073,7 +2013,7 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
   background: rgba(244, 244, 240, 0.04);
 }
 @supports not (position-anchor: --image-composer) {
-  .image-aspect-popup {
+  .gf-section-main .image-aspect-popup {
     inset: auto 16px 170px;
     margin-inline: auto;
   }
@@ -2112,13 +2052,6 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
   .account-page .transaction-filter-controls .select-control {
     flex: 1;
     min-width: 0;
-  }
-  dialog.modal.account-topup {
-    position: fixed;
-    inset: auto 12px 12px;
-    width: auto;
-    margin: 0;
-    border-radius: 18px 18px 12px 12px;
   }
 }
 
@@ -2162,12 +2095,31 @@ dialog.modal:is(.account-topup, .folder-create-dialog, .file-move-dialog, .templ
     font-weight: 550;
   }
 }
+.gf-section-main .content-studio #cw-compose .cw-model-pick > .cw-model {
+  min-width: 0;
+  padding-inline: 10px;
+}
 .gf-section-main .content-studio #cw-compose .cw-model-pick::after {
   display: none;
 }
 
-dialog.modal:is(.folder-create-dialog, .file-move-dialog) {
-  width: min(420px, calc(100% - 32px));
+dialog.modal.template-create-dialog {
+  width: min(440px, calc(100% - 40px));
+}
+dialog.modal.file-move-dialog {
+  width: 760px;
+  max-width: calc(100vw - 32px);
+}
+@media (max-width: 600px) {
+  dialog.modal:is(.library-picker, .file-move-dialog)[open] {
+    --modal-gutter: 12px;
+    width: 100%;
+    max-width: 100%;
+    height: 100dvh;
+    max-height: 100dvh;
+    border: 0;
+    border-radius: 0;
+  }
 }
 dialog.modal.folder-create-dialog {
   width: min(420px, calc(100% - 40px));
@@ -2175,12 +2127,6 @@ dialog.modal.folder-create-dialog {
 }
 .folder-create-dialog .file-form {
   gap: 16px;
-}
-:is(.folder-create-dialog, .template-create-dialog) .file-form label {
-  gap: 6px;
-  font-size: 13px;
-  line-height: 1.45;
-  color: var(--gf-text-2);
 }
 .folder-create-dialog .file-form-buttons > button {
   flex: none;
@@ -2369,12 +2315,12 @@ dialog.modal.folder-create-dialog {
   opacity: 0.45;
 }
 
-dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-head {
+dialog:is(.folder-create-dialog, .template-create-dialog) .modal-head {
   position: static;
   margin: 0 calc(-1 * var(--modal-gutter)) var(--dialog-head-gap, 12px);
   padding: 0 var(--modal-gutter) 12px;
 }
-dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-head .icon-button {
+dialog:is(.folder-create-dialog, .template-create-dialog) .modal-head .icon-button {
   width: 44px;
   height: 44px;
   border: 0;
@@ -2382,63 +2328,27 @@ dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal
   background: rgba(244, 244, 240, 0.06);
   color: var(--gf-text-2);
 }
-dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-head .icon-button:hover {
+dialog:is(.folder-create-dialog, .template-create-dialog) .modal-head .icon-button:hover {
   background: rgba(244, 244, 240, 0.1);
   color: var(--gf-text);
 }
-dialog:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-head svg {
+dialog:is(.folder-create-dialog, .template-create-dialog) .modal-head svg {
   width: 18px;
   height: 18px;
   stroke-width: 1.7;
 }
-dialog.account-topup .topup-hint {
-  margin: 0 0 16px;
-  color: var(--gf-text-3);
-  font-size: 13px;
-  line-height: 1.45;
-}
-dialog.account-topup .amount-presets {
-  margin-top: 0;
-}
-dialog.account-topup .amount-presets button:not([aria-pressed='true']):hover {
-  background: rgba(244, 244, 240, 0.06);
-}
-dialog.account-topup .topup-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  margin-bottom: 16px;
-  color: var(--gf-text-2);
-  font-size: 13px;
-  line-height: 1.45;
-}
-dialog.account-topup .topup-field input {
-  height: 44px;
-  width: 100%;
-  padding: 0 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(244, 244, 240, 0.12);
-  background: #0e0e12;
-  color: var(--gf-text);
-  font-size: 15px;
-  font-variant-numeric: tabular-nums;
-}
-dialog.account-topup .topup-field input:focus,
 :is(.folder-create-dialog, .template-create-dialog) .file-form input:focus {
   outline: none;
   border-color: var(--focus-border);
-  box-shadow: var(--focus-shadow);
 }
-dialog.modal:is(.account-topup, .folder-create-dialog, .template-create-dialog) .modal-footer {
+dialog.modal:is(.folder-create-dialog, .template-create-dialog) .modal-footer {
   position: static;
   margin: 0 calc(-1 * var(--modal-gutter));
   padding: 14px var(--modal-gutter) 0;
   background: transparent;
   gap: 8px;
 }
-dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-create-dialog)
-  .modal-footer
-  .button {
+dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .modal-footer .button {
   min-height: 44px;
   padding: 0 16px;
   border: 1px solid rgba(244, 244, 240, 0.1);
@@ -2448,31 +2358,14 @@ dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-crea
   font-weight: 650;
   border-radius: 12px;
 }
-dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-create-dialog)
-  .modal-footer
-  .primary {
+dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .modal-footer .primary {
   border: 0;
   background: var(--gf-accent);
   color: #111;
 }
-dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-create-dialog)
-  .modal-footer
-  .primary:disabled {
+dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .modal-footer .primary:disabled {
   opacity: 0.4;
   cursor: not-allowed;
-}
-@media (max-width: 780px) {
-  dialog.modal.account-topup {
-    inset: auto 12px 12px;
-    width: calc(100% - 24px);
-    max-width: none;
-    margin: 0;
-    border-radius: 18px 18px 12px 12px;
-  }
-  dialog.account-topup .modal-footer .button {
-    flex: 1;
-    min-width: 0;
-  }
 }
 
 .gf-section-main .page-content.library-page:has(> .file-browser) {
@@ -2507,11 +2400,6 @@ dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-crea
 .gf-section-main .library-page > .file-browser .library-section-heading {
   margin: 12px 0 14px;
 }
-@media (min-width: 781px) {
-  .gf-section-main .library-page > .file-browser .library-search {
-    margin-right: 6px;
-  }
-}
 @media (max-width: 780px) {
   .gf-section-main .library-page > .file-browser .library-section-heading {
     margin-top: 10px;
@@ -2522,9 +2410,6 @@ dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-crea
   .gf-home:has(.page-content.library-page > .file-browser) .gf-mobile-bar {
     height: 65px;
     min-height: 65px;
-  }
-  .gf-section-main .library-page > .file-browser .file-toolbar button:has(.file-action-label) + button {
-    margin-left: -2px;
   }
 }
 
@@ -2564,25 +2449,12 @@ dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-crea
   height: auto;
   border-radius: 0;
 }
+#studio-gallery .cw-card-media :is(.file-placeholder-label, .file-placeholder-format) {
+  display: none;
+}
 #studio-gallery #cw-gallery .cw-card-media :is(img, video) {
   border-radius: 0;
   height: 100%;
-}
-#studio-gallery .studio-template-badge {
-  position: absolute;
-  top: 6px;
-  left: 6px;
-  z-index: 4;
-  pointer-events: none;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 6px;
-  min-height: 20px;
-  border-radius: 999px;
-  font-size: 10px;
-  font-weight: 650;
-  color: white;
-  background: rgb(0 0 0 / 55%);
 }
 #studio-gallery #cw-gallery .cw-fav {
   top: 4px;
@@ -2786,7 +2658,7 @@ dialog:is(.account-topup, .library-picker, .folder-create-dialog, .template-crea
 }
 .gf-section-main .content-studio #creatives .cw-thread {
   overscroll-behavior-y: contain;
-  scrollbar-width: thin;
+  scrollbar-width: var(--scrollbar-width, auto);
 }
 .gf-section-main .content-studio #creatives .cw-thread::-webkit-scrollbar {
   display: block;
@@ -2925,4 +2797,186 @@ html:has(dialog:is(.studio-mobile-sheet, .design-image-settings, .studio-gallery
   --header: inherit;
   min-height: 100%;
   min-width: 0;
+}
+
+.app-toast {
+  max-width: calc(100vw - 32px);
+}
+.app-toast:popover-open {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.app-toast > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.app-toast > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+.app-toast > .icon-button {
+  width: 28px;
+  height: 28px;
+}
+.menu-label,
+.gf-nav-label,
+.gf-model-name,
+.credit-search [role='option'] > span,
+.preview-menu-item .loading-button-label > span:first-child,
+.content-frame-menu button,
+.image-option {
+  min-width: 0;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.preview-menu-item .loading-button-label {
+  min-width: 0;
+  max-width: 100%;
+}
+.preview-menu-item > svg {
+  flex: none;
+}
+
+.cw-model-menu .video-option-copy {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  overflow: hidden;
+}
+.cw-model-menu .video-option-copy > :is(strong, small) {
+  display: block;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gf-section-main .image-workspace .design-media-composer:has(.feed-template-fields) {
+  max-height: calc(100% - clamp(32px, 7dvh, 72px) - 12px);
+}
+.gf-section-main .design-media-composer .cw-field.feed-template-fields {
+  --composer-prompt-max-height: calc(4lh + 10px);
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.gf-section-main .design-media-composer:has(.feed-template-fields) > .img-tools {
+  flex-shrink: 0;
+}
+
+/* Base the toolbar layout on the space left by the sidebar or picker. */
+.gf-section-main .library-page > .file-browser {
+  container: library-browser / inline-size;
+}
+.gf-section-main .library-page > .file-browser > .file-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  padding-block: 12px;
+}
+.gf-section-main .library-page:not(.artifacts-page) .file-controls :is(.file-toolbar, .file-filters) {
+  display: flex;
+  align-items: center;
+  flex-wrap: nowrap;
+  min-width: 0;
+  gap: 12px;
+  margin: 0;
+}
+.gf-section-main .library-page .file-controls .file-filters {
+  order: -1;
+}
+.gf-section-main .library-page .file-filters .select-control {
+  display: flex;
+  min-width: 0;
+  max-width: 15rem;
+}
+.gf-section-main .library-page .file-filters select {
+  width: 100%;
+  min-width: 0;
+  height: 44px;
+  text-overflow: ellipsis;
+}
+.gf-section-main .library-page:not(.artifacts-page) .file-filters .chips {
+  margin: 0;
+  padding: 1px;
+}
+.gf-section-main .library-page > .file-browser .file-toolbar > .library-search {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+@container library-browser (max-width: 720px) {
+  .gf-section-main .library-page > .file-browser > .file-controls {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .gf-section-main .library-page:not(.artifacts-page) .file-controls .file-toolbar {
+    order: 0;
+  }
+  .gf-section-main .library-page .file-controls .file-filters {
+    justify-content: flex-start;
+  }
+  .gf-section-main .library-page .file-filters .select-control {
+    flex: 1;
+    max-width: none;
+  }
+}
+
+.gf-section-main .model-settings-control {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  max-width: 100%;
+}
+.gf-section-main .model-settings-control:has(> .image-aspect-trigger) {
+  background: var(--gf-raised);
+  border-radius: 999px;
+}
+.gf-section-main .model-settings-control > :first-child {
+  min-width: 0;
+}
+.gf-section-main
+  :is(#cw-compose, .img-dock)
+  .model-settings-control:has(> .image-aspect-trigger)
+  :is(.cw-model, .cw-chip, .image-aspect-trigger) {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  margin: 0;
+}
+.gf-section-main :is(#cw-compose, .img-dock) .model-settings-control > .image-aspect-trigger {
+  position: relative;
+  flex: none;
+  width: 36px;
+  height: 34px;
+  justify-content: center;
+}
+.model-settings-control > .image-aspect-trigger::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: 0;
+  top: 50%;
+  height: 16px;
+  transform: translateY(-50%);
+  width: 1px;
+  background: var(--gf-border);
+}
+.gf-section-main
+  :is(#cw-compose, .img-dock)
+  .model-settings-control
+  :is(.cw-model, .cw-chip, .image-aspect-trigger):hover:not(:disabled) {
+  color: var(--gf-accent);
+}
+
+@media (max-width: 780px), (pointer: coarse) {
+  .gf-section-main
+    :is(#cw-compose, .img-dock)
+    .model-settings-control
+    :is(.cw-model, .cw-chip, .image-aspect-trigger) {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

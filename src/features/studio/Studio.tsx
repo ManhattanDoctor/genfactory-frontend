@@ -1,3 +1,8 @@
+import { PayerType } from '../../../.gnosis-client/group/Payer';
+import { GenerationSettingsButton } from '../../components/GenerationSettingsButton';
+import { userBalanceError } from '../../lib/errorMessages';
+import { showNotification } from '../../components/Notification';
+import { isLibraryFile } from '../../lib/files';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { savedTemplateId } from '../content-studio/templateCatalog';
 import { LazyImage } from '../../components/LazyImage';
@@ -120,6 +125,11 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       : undefined;
   const conversationId = legacy ? previewConversationId : undefined;
   const scope = `${auth.user?.id}:${location.pathname}:${location.search}`;
+  const [payment, setPayment] = useState<{ scope: string; groupId: number }>();
+  const payerId = payment?.scope === scope ? payment.groupId : undefined;
+  const teams = auth.groups;
+  const wallets = teams.data?.filter((team) => team.coinId === 'RUB') ?? [];
+  const wallet = wallets.find((team) => team.id === payerId);
   const sourceScope = `${auth.user?.id}:${kind}:${conversationId || 'new'}`;
   const scopeRef = useRef(scope);
   scopeRef.current = scope;
@@ -462,7 +472,8 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       state?.userId !== auth.user?.id ||
       incoming.some(
         (f) =>
-          f.userId !== auth.user?.id || (f.type !== 'IMAGE' && !(kind === 'video' && f.type === 'VIDEO')),
+          !isLibraryFile(f, auth.user?.id) ||
+          (f.type !== 'IMAGE' && !(kind === 'video' && f.type === 'VIDEO')),
       )
     )
       return;
@@ -711,12 +722,19 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     const message = value instanceof Error ? value.message : 'Ответ не получен.';
     if (message.includes('ConversationForbiddenError') && conversation?.status === 'ERROR')
       return failedConversationMessage;
+    if (payerId && message === userBalanceError) return 'Недостаточно средств на счёте команды.';
     return message;
   };
   const imageBlockedReason =
-    !legacy && auth.balances.RUB !== undefined && Number(auth.balances.RUB) <= 0
-      ? insufficientFundsMessage
-      : '';
+    payerId && !wallet
+      ? 'Выбранный счёт команды недоступен. Выберите другой счёт.'
+      : wallet && Number(wallet.budget) <= 0
+        ? 'Недостаточно средств на счёте команды.'
+        : wallet?.member?.limit != null && Number(wallet.member.limit) === 0
+          ? 'Ваш лимит расходов команды исчерпан.'
+          : !payerId && !legacy && auth.balances.RUB !== undefined && Number(auth.balances.RUB) <= 0
+            ? insufficientFundsMessage
+            : '';
   useEffect(() => {
     if (kind === 'video') setPrompt((value) => syncTemplateDuration(value, options.duration));
   }, [kind, options.duration]);
@@ -848,7 +866,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         for (const reference of references) {
           const actual = await api.file(reference.id, sid);
           if (
-            actual.userId !== userId ||
+            !isLibraryFile(actual, userId) ||
             (actual.type !== 'IMAGE' && !(kind === 'video' && actual.type === 'VIDEO'))
           )
             throw new Error('Исходное изображение недоступно. Выберите другой референс.');
@@ -865,6 +883,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         const taskBody: ITaskRequest = {
           ...body,
           isSaveResult: true,
+          ...(payerId ? { payer: { type: PayerType.GROUP, id: payerId } } : {}),
           fileOutput: fileOutput.value,
           task: {
             ...body.task,
@@ -989,7 +1008,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       for (const reference of references) {
         const actual = await api.file(reference.id, sid);
         if (
-          actual.userId !== userId ||
+          !isLibraryFile(actual, userId) ||
           (actual.type !== 'IMAGE' && !(kind === 'video' && actual.type === 'VIDEO'))
         )
           throw new Error('Исходное изображение недоступно. Выберите другой референс.');
@@ -1041,8 +1060,10 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           referenceMode: body.task.referenceMode,
         };
       }
+      Object.assign(message.settings, fileOutput.requestSettings);
       messageSent = true;
       const response = await send.mutateAsync({ id, body: message, sid });
+      fileOutput.setRequestGroup(undefined);
       if (getSession() === sid) {
         const saved = saveRecipe(userId, id, response.id, {
           kind,
@@ -1091,6 +1112,22 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       <MediaWorkspace
         variant={specialized === 'banana' || specialized === 'seedance' ? specialized : undefined}
         kind={kind}
+        payerButton={
+          auth.user && (
+            <GenerationSettingsButton
+              teams={wallets}
+              balance={auth.balances.RUB}
+              value={payerId}
+              output={fileOutput.value}
+              disabled={busy || uploading}
+              onChange={(groupId, output) => {
+                setPayment(groupId === undefined ? undefined : { scope, groupId });
+                fileOutput.onChange(output);
+                setError('');
+              }}
+            />
+          )
+        }
         pendingCount={legacy ? 0 : directTask.pendingCount}
         pendingTasks={legacy ? [] : directTask.pendingTasks}
         shape={videoShape}
@@ -1267,7 +1304,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             if (
               sources.some(
                 (f) =>
-                  f.userId !== auth.user?.id ||
+                  !isLibraryFile(f, auth.user?.id) ||
                   (f.type !== 'IMAGE' && !(kind === 'video' && f.type === 'VIDEO')),
               )
             )
@@ -1662,7 +1699,13 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
               </>
             )}
             {auth.user && (
-              <FileOutputEditor value={fileOutput.value} onChange={fileOutput.onChange} disabled={busy} />
+              <FileOutputEditor
+                value={fileOutput.value}
+                onChange={fileOutput.onChange}
+                requestGroup={fileOutput.requestGroup}
+                onRequestGroup={fileOutput.setRequestGroup}
+                disabled={busy}
+              />
             )}
             <details className="workspace-details">
               <summary>Съёмка и стиль</summary>
@@ -1735,8 +1778,10 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
                           },
                         ],
                       }))
-                    )
-                      setNotice('Шаблон сохранён в этом браузере.');
+                    ) {
+                      setNotice('');
+                      showNotification('Шаблон сохранён в этом браузере.');
+                    }
                   }}
                 >
                   Сохранить шаблон
@@ -1839,7 +1884,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
                 if (targetKind === kind) {
                   setPrompt(text);
                   setFocusPrompt((value) => value + 1);
-                  setReferences(files.filter((f) => f.userId === auth.user?.id).slice(0, maxRefs));
+                  setReferences(files.filter((f) => isLibraryFile(f, auth.user?.id)).slice(0, maxRefs));
                 } else
                   navigate(
                     `/${targetKind}${connection(conversation, targetKind) ? `?conversation=${conversation.id}` : ''}`,

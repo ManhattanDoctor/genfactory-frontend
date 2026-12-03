@@ -16,7 +16,6 @@
 }
 .library-search:focus-within {
   border-color: var(--focus-border);
-  box-shadow: var(--focus-shadow);
 }
 :is(.file-controls, .library-toolbar) .library-search > input {
   flex: 1;

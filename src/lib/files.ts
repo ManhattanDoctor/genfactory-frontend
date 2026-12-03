@@ -1,5 +1,15 @@
 import { api, request, getSession, safeMediaUrl } from './api';
 import type { IGnosisFile, IPagination } from './types';
+// Only use with a file returned by the authenticated library or file endpoint.
+export function isLibraryFile(
+  file: Pick<IGnosisFile, 'userId' | 'groupId' | 'type'>,
+  userId?: number,
+): boolean {
+  return (
+    userId !== undefined &&
+    (file.userId === userId || (file.groupId != null && file.type !== 'DIRECTORY' && file.type !== 'LINK'))
+  );
+}
 export const directoryPath = (file: IGnosisFile) => [file.directory, file.uid].filter(Boolean).join('/');
 export function mediaType(file: IGnosisFile): string {
   if (file.type !== 'LINK') return file.type;
@@ -72,3 +82,6 @@ export async function readFileText(
   if (blob.size > limit) throw new Error('Текст больше 2 МБ. Скачайте оригинал файла.');
   return blob.text();
 }
+
+export const GROUP_FALLBACK_NOTICE =
+  'При создании доступ к команде изменился. Результат сохранён только вам.';

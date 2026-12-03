@@ -16,6 +16,7 @@ import {
 } from '@tanstack/react-query';
 import { api, getSession, RequestOutcomeError } from '../../lib/api';
 import type {
+  IFileOutputSettings,
   IConversation,
   IConversationMessage,
   IPagination,
@@ -45,6 +46,7 @@ export interface ContentConversation {
     tools: Array<IToolConnection>,
     agent?: IModelDescription,
     onCreated?: (id: number) => void,
+    fileOutput?: IFileOutputSettings,
   ) => Promise<boolean>;
   agents: Array<IModelDescription>;
   latestRequest: number;
@@ -150,6 +152,7 @@ export function useContentConversation(): ContentConversation {
     tools: IToolConnection[],
     agent?: IModelDescription,
     onCreated?: (id: number) => void,
+    fileOutput?: IFileOutputSettings,
   ): Promise<boolean> {
     if (!auth.user || !auth.session || lock.current === active || busy || scope.current.token !== active)
       return false;
@@ -177,10 +180,12 @@ export function useContentConversation(): ContentConversation {
         if (!current()) return false;
         if (fresh.userId !== userId || fresh.status === 'LOADING')
           throw new Error('Беседа недоступна или уже выполняет запрос.');
-        conversation = await prepareStudioConversation(fresh, body, tools, sid);
+        conversation = await prepareStudioConversation(fresh, body, tools, sid, fileOutput);
       } else {
         conversation = await api.createConversation(
           {
+            fileOutput,
+            payer: body.settings.payer,
             name: title.trim().slice(0, 64) || 'Студия контента',
             model: agent!.reference.provider,
             options: { model: agent!.reference.model, tools },

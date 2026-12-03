@@ -1,3 +1,5 @@
+import { showNotification } from '../../components/Notification';
+import { isLibraryFile } from '../../lib/files';
 import { LoadingButtonLabel } from '../../components/LoadingIndicator';
 import { LazyImage } from '../../components/LazyImage';
 import { Masonry } from '../../components/Masonry';
@@ -155,7 +157,7 @@ function PromptEditor(): ReactElement {
     if (message.role === 'USER') request = message;
     if (message.role !== 'ASSISTANT' || !message.text) continue;
     const source = (request?.files || []).filter(
-      (f) => f.userId === auth.user?.id && ['IMAGE', 'VIDEO'].includes(f.type),
+      (f) => isLibraryFile(f, auth.user?.id) && ['IMAGE', 'VIDEO'].includes(f.type),
     );
     const settings = readPromptInput(request?.text || '');
     const result = request
@@ -300,7 +302,7 @@ function PromptEditor(): ReactElement {
     setError('');
     try {
       const actual = await Promise.all(files.map((f) => api.file(f.id, sid)));
-      if (actual.some((f) => f.userId !== userId || !['IMAGE', 'VIDEO'].includes(f.type)))
+      if (actual.some((f) => !isLibraryFile(f, userId) || !['IMAGE', 'VIDEO'].includes(f.type)))
         throw Error('Исходный материал недоступен.');
       for (const file of actual) {
         const issue = videoAnalysisError(file);
@@ -405,7 +407,8 @@ function PromptEditor(): ReactElement {
   const copy = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
-      setNotice('Промпт скопирован');
+      setNotice('');
+      showNotification('Промпт скопирован');
     } catch {
       setNotice('Не удалось скопировать. Откройте промпт и выделите текст вручную.');
     }
@@ -645,7 +648,7 @@ function PromptEditor(): ReactElement {
                         })
                       }
                     />
-                    {a}
+                    <span className="menu-label">{a}</span>
                   </label>
                 ))}
               </div>
@@ -709,7 +712,7 @@ function PromptEditor(): ReactElement {
           selected={files.map((f) => f.id)}
           onClose={() => setPicker(false)}
           onPick={(f) => {
-            if (f.userId !== auth.user?.id || !['IMAGE', 'VIDEO'].includes(f.type)) return;
+            if (!isLibraryFile(f, auth.user?.id) || !['IMAGE', 'VIDEO'].includes(f.type)) return;
             const issue = videoAnalysisError(f);
             if (issue) {
               setError(issue);

@@ -1,9 +1,10 @@
+import { GROUP_FALLBACK_NOTICE } from '../../lib/files';
 import { GenerationPendingCard } from '../../components/GenerationPendingCard';
 import { useOlderMessages } from './useOlderMessages';
 import { StudioUserBubble } from './StudioUserBubble';
 import { LoadingRows } from '../../components/Skeleton';
 import { MessageAction } from '../../components/MessageAction';
-import { Check, Copy, RotateCw, Settings } from 'lucide-react';
+import { ArrowDown, Check, Copy, RotateCw, Settings } from 'lucide-react';
 import type { ContentConversation } from './useContentConversation';
 import { CollapsibleMessage } from './CollapsibleMessage';
 import { FilePlaceholder } from '../../components/FilePlaceholder';
@@ -261,6 +262,9 @@ export function ContentThread({
                     </button>
                   ),
                 )}
+                {files.some((file) => file.origin?.groupFallback) && (
+                  <p role="status">{GROUP_FALLBACK_NOTICE}</p>
+                )}
                 {reply?.text && (
                   <div className="as-reply">
                     <div className="as-body">
@@ -405,14 +409,17 @@ export function ContentThread({
       <div ref={end} data-thread-end />
       {jump && (
         <button
-          className="as-jump"
+          type="button"
+          className="ds-icon-button as-jump"
+          aria-label="К новым"
+          title="К новым"
           onClick={() => {
             follow.current = true;
             scrollToEnd();
             setJump(false);
           }}
         >
-          К новым
+          <ArrowDown size={16} aria-hidden="true" />
         </button>
       )}
       {preview && (

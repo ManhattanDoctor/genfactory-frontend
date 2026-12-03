@@ -4,11 +4,13 @@ import type { IOpenIdTokenRefreshable } from '@ts-core/openid-common';
 import { sessionService, TOKEN_KEY } from '../../lib/SessionService';
 import type { ReactElement } from 'react';
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type { IOpenIdResource } from '@ts-core/openid-common';
 import { request, api, getSession, setSession, SESSION_KEY } from '../../lib/api';
-import type { IInitResponse } from '../../lib/types';
+import type { IInitResponse, ISessionGroup } from '../../lib/types';
+
 interface IAuth {
+  groups: UseQueryResult<ISessionGroup[], Error>;
   canEditTemplates: boolean;
   canGrantCredits: boolean;
   creditAccessLoading: boolean;
@@ -33,22 +35,36 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   const [session, changeSession] = useState(getSession);
   const client = useQueryClient();
   const permissions = PermissionService.get(client);
-  const gnosisAccess = useQuery(permissions.options(session));
   const templateAccess = useQuery({
     queryKey: ['genfactory-session', session],
     enabled: !!session,
-    queryFn: ({ signal }) =>
-      request<{ resources: { genfactory: IOpenIdResource[] } }>(
-        '/session',
-        { signal },
-        session,
-        'json',
-        '/genfactory/api',
-      ),
+    staleTime: Infinity,
+    queryFn: async ({ signal }) => {
+      const data = await request<
+        IInitResponse & {
+          groups?: ISessionGroup[];
+          resources: { gnosis: IOpenIdResource[]; genfactory: IOpenIdResource[] };
+        }
+      >('/session', { signal }, session, 'json', '/genfactory/api');
+      if (!signal.aborted && getSession() === session && session) {
+        const seed = <T,>(key: readonly unknown[], value: T) => {
+          const state = client.getQueryState(key);
+          if (!state?.isInvalidated && state?.data === undefined) client.setQueryData(key, value);
+        };
+        if (data.user && data.balances)
+          seed(['account', session], { user: data.user, balances: data.balances });
+        if (data.user && Array.isArray(data.groups)) seed(['groups', data.user.id], data.groups);
+        if (Array.isArray(data.resources.gnosis))
+          seed(['permissions', session], PermissionService.toResources(data.resources.gnosis));
+      }
+      return data;
+    },
     select: (data) =>
       data.resources.genfactory.some((item) => item.name === 'template' && item.scopes.includes('edit')),
     retry: false,
   });
+  const sessionFetched = !!session && templateAccess.isFetched;
+  const gnosisAccess = useQuery({ ...permissions.options(session), enabled: sessionFetched });
   const currentSession = useRef(session);
   currentSession.current = session;
   const signInStarted = useRef(false);
@@ -57,8 +73,16 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
   const query = useQuery({
     queryKey: ['account', session],
     queryFn: api.init,
-    enabled: !!session,
+    enabled: sessionFetched,
     retry: false,
+  });
+  const groups = useQuery<ISessionGroup[]>({
+    queryKey: ['groups', query.data?.user.id],
+    queryFn: api.fileGroups,
+    enabled: !!session && !!query.data?.user && templateAccess.isFetched,
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const acceptSession = (token: IOpenIdTokenRefreshable) => {
     client.clear();
@@ -162,6 +186,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     <Context.Provider
       value={{
         session,
+        groups,
         canGrantCredits:
           permissions.has(session, 'coin-balance', 'edit') &&
           permissions.has(session, 'coin-balance', 'read') &&

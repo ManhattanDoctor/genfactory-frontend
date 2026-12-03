@@ -1,3 +1,5 @@
+import { showNotification } from '../../components/Notification';
+import { isLibraryFile } from '../../lib/files';
 import { MODEL_SEARCH_MIN_COUNT } from '../catalog/presentation';
 import { ModelBrowser } from '../catalog/ModelBrowser';
 import { useConversationRoom } from '../realtime/RealtimeProvider';
@@ -59,7 +61,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
   const [files, setFiles] = useState<IGnosisFile[]>(
     ownsIncoming
       ? (incoming?.references || (incoming?.reference ? [incoming.reference] : []))
-          .filter((f) => f.userId === auth.user?.id && (!modernAgent || f.type === 'IMAGE'))
+          .filter((f) => isLibraryFile(f, auth.user?.id) && (!modernAgent || f.type === 'IMAGE'))
           .slice(0, 4)
       : [],
   );
@@ -197,7 +199,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
       const updated = await api.editConversation(fresh, { options: { ...fresh.options, tools } }, sid);
       if (isCurrent(sid)) {
         client.setQueryData(['conversation', auth.user!.id, id], updated);
-        setNotice('Инструменты сохранены.');
+        showNotification('Инструменты сохранены.');
       }
     } catch (e) {
       if (isCurrent(sid)) setError(e instanceof Error ? e.message : 'Не удалось сохранить инструменты.');
@@ -381,6 +383,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
           }),
       references: files.map((f) => ({ type: FileReferenceType.FILE, id: f.id })),
       settings: {
+        ...fileOutput.requestSettings,
         tools: videos.length && videoTool ? [videoTool] : [],
         ...(modernAgent ? { isToolsDisabled: true } : {}),
       },
@@ -388,7 +391,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
     try {
       if (videos.length) {
         const checked = await Promise.all(videos.map((f) => api.file(f.id, sid)));
-        if (checked.some((f) => f.userId !== userId || f.type !== 'VIDEO' || videoAnalysisError(f)))
+        if (checked.some((f) => !isLibraryFile(f, userId) || f.type !== 'VIDEO' || videoAnalysisError(f)))
           throw Error('Исходное видео недоступно или не подходит для анализа.');
         body.text +=
           '\nДля каждого видео вызови VIDEO_RECOGNITION с его fileId один раз, без повторов после ошибки. Не делай выводов о звуке без подтверждения. Видео: ' +
@@ -397,7 +400,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
       let active = conversation;
       if (modernAgent) {
         const checked = await Promise.all(files.map((f) => api.file(f.id, sid)));
-        if (checked.some((f) => f.userId !== userId || f.type !== 'IMAGE'))
+        if (checked.some((f) => !isLibraryFile(f, userId) || f.type !== 'IMAGE'))
           throw Error('Исходное изображение недоступно.');
         if (!isCurrent(sid)) return;
         if (active) {
@@ -459,6 +462,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
       }
       client.setQueryData(['send-error', userId, active.id], null);
       await send.mutateAsync({ id: active.id, body, sid });
+      fileOutput.setRequestGroup(undefined);
       draft.clear();
       if (isCurrent(sid)) {
         setPrompt('');
@@ -478,7 +482,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
         state: {
           prompt: text,
           references: (refs.length ? refs : files)
-            .filter((f) => f.type === 'IMAGE' && f.userId === auth.user?.id)
+            .filter((f) => f.type === 'IMAGE' && isLibraryFile(f, auth.user?.id))
             .slice(0, 4),
           userId: auth.user?.id,
         },
@@ -541,7 +545,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
             selected={files.map((f) => f.id)}
             onClose={() => setPicker(false)}
             onPick={(f) => {
-              if (f.userId !== auth.user?.id || f.type !== 'IMAGE') return;
+              if (!isLibraryFile(f, auth.user?.id) || f.type !== 'IMAGE') return;
               draft.changed();
               setFiles((v) => (v.some((x) => x.id === f.id) ? v : [...v, f].slice(0, 4)));
             }}
@@ -758,7 +762,13 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
               />
             )}
             {auth.user && (
-              <FileOutputEditor value={fileOutput.value} onChange={fileOutput.onChange} disabled={busy} />
+              <FileOutputEditor
+                value={fileOutput.value}
+                onChange={fileOutput.onChange}
+                requestGroup={fileOutput.requestGroup}
+                onRequestGroup={fileOutput.setRequestGroup}
+                disabled={busy}
+              />
             )}
             {toolsChanged && (
               <button className="button" disabled={busy} onClick={() => void saveTools()}>

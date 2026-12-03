@@ -321,21 +321,10 @@
   position: sticky;
   bottom: 8px;
   z-index: 3;
-  display: block;
-  min-height: 44px;
+  width: var(--ds-control-sm);
+  height: var(--ds-control-sm);
+  min-height: var(--ds-control-sm);
   margin: 8px auto 0;
-  padding: 0 16px;
-  border: 0;
-  border-radius: 999px;
-  background: #1c1e20;
-  color: #f4f4f5;
-  font: inherit;
-  font-size: 14px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.content-studio .as-jump[hidden] {
-  display: none;
 }
 .content-studio .as-pic[hidden],
 .content-studio .as-body[hidden],
@@ -968,4 +957,12 @@
     width: min(94%, 560px);
     max-width: 100%;
   }
+}
+
+.studio-send-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-inline-start: auto;
+  flex-shrink: 0;
 }

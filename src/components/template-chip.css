@@ -12,20 +12,17 @@
   max-width: 100%;
   overflow-wrap: anywhere;
   padding: 0 10px;
+  border: 0;
   border-radius: 999px;
   background: rgba(244, 244, 240, 0.08);
   color: var(--gf-text-2);
   font-size: 12px;
 }
 .template-chip-remove {
-  background: transparent;
   color: var(--gf-text-3);
-  border: 0;
-  padding: 0;
   line-height: 1;
-  cursor: pointer;
 }
-button.template-chip:hover:not(:disabled),
-.template-chip-remove:hover:not(:disabled) {
+.template-chip:hover:not(:disabled),
+.template-chip:hover:not(:disabled) .template-chip-remove {
   color: var(--gf-text);
 }

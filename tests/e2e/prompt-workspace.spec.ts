@@ -115,7 +115,7 @@ async function setup(
             : []
           : [material],
       );
-    else if (path === '/api/fileTag') body = pagination([]);
+    else if (path === '/api/fileTag' || path === '/genfactory/api/template') body = pagination([]);
     await route.fulfill({ json: catalogResponse(route.request().url(), body) });
   });
   return state;
@@ -124,10 +124,8 @@ async function setup(
 async function prepare(page: Page) {
   await page.goto('/prompt');
   await page.getByRole('button', { name: 'Добавить изображение или видео', exact: true }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Чашка.png Чашка.png 05.11.2026', exact: true })
-    .click();
+  await page.getByRole('dialog').getByRole('heading', { name: 'Чашка.png', exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Добавить (1)', exact: true }).click();
 }
 test('prompt analyzes image without tools and restores result before handoff', async ({ page }) => {
   const state = await setup(page);
@@ -156,6 +154,8 @@ test('prompt analyzes image without tools and restores result before handoff', a
     }),
   );
   await page.getByRole('button', { name: 'Скопировать промпт', exact: true }).click();
+  await expect(page.locator('.app-toast')).toHaveText('Промпт скопирован');
+  await expect(page.locator('.app-toast')).toBeVisible();
   expect(await page.evaluate(() => (window as any).__copied)).toBe('A blue cup on white');
   const download = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Скачать TXT', exact: true }).click();

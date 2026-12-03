@@ -88,10 +88,17 @@ export function HomeShell({ children, title = 'Главная' }: { children: Re
         >
           <div className="gf-sidebar-top">
             {(!mobile || open) && toggle}
-            <span className="gf-sidebar-brand">GenFactory</span>
+            <Link
+              to="/"
+              className="gf-sidebar-brand"
+              aria-label="GenFactory — главная"
+              aria-current={pathname === '/' ? 'page' : undefined}
+              onClick={() => setOpen(false)}
+            >
+              {!mobile && collapsed ? <span className="gf-nav-icon">{icons.home}</span> : 'GenFactory'}
+            </Link>
           </div>
           <nav className="gf-nav" aria-label="Основное меню">
-            {nav('home', '/', 'Главная')}
             {modes.map((m) =>
               m.to === '/chat' && auth.user ? (
                 <ConversationNavigation
@@ -155,7 +162,6 @@ export function HomeShell({ children, title = 'Главная' }: { children: Re
                   : 'Войти'}
               </span>,
             )}
-            {nav('company', '/company', 'О компании')}
           </div>
         </aside>
         <div className="gf-main" aria-hidden={mobile && open} inert={mobile && open}>

@@ -23,13 +23,13 @@
 .msg-choices {
   width: 100%;
   display: grid;
-  gap: 8px;
-  margin-top: 4px;
+  gap: var(--gf-space, 8px);
+  margin-top: var(--gf-space, 8px);
 }
 .msg-choice {
   display: grid;
-  grid-template-columns: 20px 1fr;
-  gap: 10px;
+  grid-template-columns: 20px minmax(0, 1fr);
+  gap: var(--gf-space, 8px) 10px;
   align-items: start;
   width: 100%;
   margin: 0;
@@ -60,11 +60,6 @@
   accent-color: var(--gf-accent);
   cursor: pointer;
 }
-.msg-choice-copy {
-  min-width: 0;
-  display: grid;
-  gap: 4px;
-}
 .msg-choice-title {
   margin: 0;
   font-size: 14px;
@@ -72,13 +67,9 @@
   color: var(--gf-text);
   line-height: 1.3;
 }
-.msg-choice-body {
-  margin: 0;
-  font-size: 13px;
-  color: var(--gf-text-2);
-  line-height: 1.4;
-}
 .msg-choice-custom-input {
+  grid-column: 1 / -1;
+  box-sizing: border-box;
   width: 100%;
   min-height: 72px;
   resize: vertical;
@@ -94,7 +85,6 @@
 .msg-choice-custom-input:focus {
   outline: none;
   border-color: var(--focus-border);
-  box-shadow: var(--focus-shadow);
 }
 .msg-choice-custom-input:disabled {
   opacity: 0.45;

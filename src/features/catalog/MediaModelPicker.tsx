@@ -234,7 +234,7 @@ export function MediaModelPicker({
                 swipe.current = undefined;
               }}
             />
-            <div className="studio-model-scroll">{content}</div>
+            <div className="studio-model-scroll panel-scroll">{content}</div>
           </Modal>
         ) : (
           <div
@@ -242,7 +242,7 @@ export function MediaModelPicker({
             role="listbox"
             aria-label={name}
           >
-            {content}
+            <div className="panel-scroll">{content}</div>
           </div>
         ))}
     </div>

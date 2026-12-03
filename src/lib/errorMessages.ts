@@ -131,6 +131,8 @@ export function apiErrorMessage(data: unknown, status: number): string {
     return 'Идёт обновление. Попробуйте запустить генерацию после его завершения.';
   if (value.code === 'AI_MODEL_DISABLED') return 'Модель отключена администратором. Выберите другую модель.';
   if (value.code === 'AI_MODEL_HIDDEN') return 'Модель недоступна для нового выбора. Выберите другую модель.';
+  if (value.code === 'GROUP_MEMBER_LIMIT_EXCEED') return 'Ваш лимит расходов команды исчерпан.';
+  if (value.code === 'GROUP_FORBIDDEN') return 'Недостаточно прав для этой команды.';
   if (value.code === 'INSUFFICIENT_FUNDS') return userBalanceError;
   if (value.code === 'FILE_AMOUNT_EXCEED')
     return 'Достигнут лимит количества файлов в библиотеке. Удалите ненужные файлы или обратитесь к администратору.';

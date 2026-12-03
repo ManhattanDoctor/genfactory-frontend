@@ -304,7 +304,13 @@ export const api = {
     request<{ tools?: IToolDescription[] }>(`/aimodel/${encodeURIComponent(provider)}`, { signal }),
   editConversation: async (
     conversation: IConversation,
-    changes: { name?: string; model?: string; options?: IConversation['options']; system?: string },
+    changes: {
+      fileOutput?: IFileOutputSettings;
+      name?: string;
+      model?: string;
+      options?: IConversation['options'];
+      system?: string;
+    },
     sid: string,
   ) => {
     const tools = await prepareAllowedTools(changes.options?.tools, (provider) =>
@@ -403,6 +409,17 @@ export const api = {
       sid,
     );
   },
+  editGenerationSettings: (
+    id: number,
+    payer: IConversation['payer'],
+    fileOutput: IFileOutputSettings,
+    sid: string,
+  ) =>
+    request<IConversation>(
+      `/conversation/${id}`,
+      { method: 'PUT', body: JSON.stringify({ payer, fileOutput }) },
+      sid,
+    ),
   editFileOutput: (id: number, fileOutput: IFileOutputSettings, sid: string) =>
     request<IConversation>(
       `/conversation/${id}`,
@@ -447,19 +464,30 @@ export const api = {
       `/file?${new URLSearchParams({ pageSize: '24', pageIndex: String(page), sort: JSON.stringify({ createdDate: false, id: false }), conditions: JSON.stringify({ type: 'IMAGE' }) })}`,
       { signal },
     ),
+  fileGroups: async () => {
+    const groups = await request<import('../../.gnosis-client/api/group').IGroupListDtoResponse>('/group');
+    if (!Array.isArray(groups)) throw new Error('Не удалось получить список команд.');
+    return groups;
+  },
+  fileGroupAdd: (id: number, groupId: number, sid: string) =>
+    request<void>(`/file/${id}/group/${groupId}`, { method: 'PUT' }, sid),
+  fileGroupRemove: (id: number, groupId: number, sid: string) =>
+    request<void>(`/file/${id}/group/${groupId}`, { method: 'DELETE' }, sid),
   browseFiles: (
     page: number,
     directory: string | null,
     search = '',
-    foldersOnly = false,
     type = '',
     tags: string[] = [],
     tagMatch: 'all' | 'any' = 'all',
     signal?: AbortSignal,
     pageSize = 24,
+    library?: { groupId?: number; userId?: number },
   ) => {
     const conditions: Record<string, unknown> = {};
-    if (!search && !tags.length)
+    if (library?.groupId) conditions.groupId = library.groupId;
+    if (library?.userId) conditions.userId = library.userId;
+    if (!search && !tags.length && !library?.groupId)
       conditions.directory = directory || { condition: 'NULL', type: 'STRING', value: null };
     if (search)
       conditions.name = {
@@ -473,8 +501,7 @@ export const api = {
         condition: tagMatch === 'all' ? 'INCLUDES_ALL' : 'INCLUDES_ONE_OF',
         value: tags,
       };
-    if (foldersOnly) conditions.type = 'DIRECTORY';
-    else if (type === 'DOCUMENT')
+    if (type === 'DOCUMENT')
       conditions.mime = [
         'text/plain',
         'text/markdown',
@@ -489,7 +516,7 @@ export const api = {
       conditions.mime = { condition: 'CONTAINS', type: 'STRING', value: `${type.toLowerCase()}/%` };
 
     return request<IPagination<IGnosisFile>>(
-      `/file?${new URLSearchParams({ pageSize: String(pageSize), pageIndex: String(page), foldersFirst: 'true', sort: JSON.stringify({ createdDate: false, id: false }), conditions: JSON.stringify(conditions) })}`,
+      `/file?${new URLSearchParams({ pageSize: String(pageSize), pageIndex: String(page), foldersFirst: 'true', ...(library ? { includeGroupFiles: 'true' } : {}), sort: JSON.stringify({ createdDate: false, id: false }), conditions: JSON.stringify(conditions) })}`,
       { signal },
     );
   },

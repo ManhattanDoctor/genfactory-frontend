@@ -448,6 +448,170 @@ test(
     await expect(page.getByRole('button', { name: /Test result/ })).toBeVisible();
   },
 );
+test('output team for a direct image is independent of conversation settings', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.route('**/api/group', (route) =>
+    route.fulfill({ json: [{ id: 3, name: 'Студия', ownerId: 7 }] }),
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/image');
+  await page.getByRole('button', { name: 'Настройки генерации. Счёт списания: личный' }).click();
+  await page
+    .getByRole('region', { name: 'Настройки генерации' })
+    .getByLabel('Кому доступны результаты')
+    .selectOption('3');
+  await page.keyboard.press('Escape');
+  await submit(page);
+  await expect.poll(() => state.tasks.length).toBe(1);
+  expect(state.tasks[0].fileOutput).toMatchObject({ groupId: 3 });
+});
+
+test('model choices and options scroll inside their panels across media workspaces', async ({ page }) => {
+  await mockApi(page);
+  for (const width of [390, 820, 1440]) {
+    await page.setViewportSize({ width, height: width === 390 ? 690 : 600 });
+    for (const path of ['/image', '/video', '/chat']) {
+      await page.goto(path);
+      if (path === '/chat') await page.getByRole('button', { name: 'Изображение', exact: true }).click();
+      const controls = page.locator('.model-settings-control');
+      for (const selector of ['.cw-chip, .cw-model', '.image-aspect-trigger']) {
+        const button = controls.locator(selector).first();
+        await button.click();
+        const body = page
+          .locator('.panel-scroll:visible')
+          .filter({ has: page.locator('button, select') })
+          .last();
+        await expect(body).toBeVisible();
+        await expect(body).toHaveCSS('overscroll-behavior-y', 'contain');
+        const result = await body.evaluate((el) => {
+          const pageTop = window.scrollY;
+          el.scrollTop = el.scrollHeight;
+          return el.scrollTop + el.clientHeight >= el.scrollHeight - 1 && window.scrollY === pageTop;
+        });
+        expect(result).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect(body).toHaveCount(0);
+      }
+    }
+  }
+});
+
+test('session supplies teams across workspaces without duplicate reads', async ({ page }) => {
+  await mockApi(page);
+  const reads: string[] = [];
+  const paths = ['/genfactory/api/session', '/api/group', '/api/init', '/api/openId/resources'];
+  await page.route('**/genfactory/api/session', (route) =>
+    route.fulfill({
+      json: {
+        user: { id: 7 },
+        balances: { RUB: '1000' },
+        resources: { gnosis: [], genfactory: [] },
+        groups: [{ id: 3, name: 'Редакция', ownerId: 7, coinId: 'RUB', budget: '100' }],
+      },
+    }),
+  );
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (paths.includes(path) && request.method() === 'GET') reads.push(path);
+  });
+  await page.goto('/image');
+  for (const path of ['/image', '/video', '/chat']) {
+    if (path !== '/image')
+      await page
+        .locator('a[href="' + path + '"]:visible')
+        .first()
+        .click();
+    await expect(page).toHaveURL(new RegExp(path + '$'));
+    const settings = page.getByRole('button', { name: /^Настройки генерации/ });
+    await settings.click();
+    await expect(page.getByRole('combobox', { name: 'Счёт списания' })).toContainText('Редакция');
+    await page.keyboard.press('Escape');
+  }
+  expect(reads).toEqual(['/genfactory/api/session']);
+});
+
+test('content studio saves team access for the conversation', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.route('**/api/group', (route) =>
+    route.fulfill({ json: [{ id: 3, name: 'Студия', ownerId: 7, coinId: 'RUB' }] }),
+  );
+  const folder = { ...file, id: 80, uid: 'campaign-results', name: 'Кампания', type: 'DIRECTORY' };
+  await page.route('**/api/file?*', (route) => {
+    const conditions = JSON.parse(new URL(route.request().url()).searchParams.get('conditions') || '{}');
+    return route.fulfill({
+      json: pagination(conditions.uid || typeof conditions.directory !== 'string' ? [folder] : []),
+    });
+  });
+  await page.goto('/chat');
+  await page.getByRole('button', { name: 'Изображение', exact: true }).click();
+  await page
+    .locator('.studio-send-actions')
+    .getByRole('button', { name: /^Настройки генерации/ })
+    .click();
+  const dialog = page.getByRole('region', { name: 'Настройки генерации' });
+  await dialog.getByRole('combobox', { name: 'Счёт списания' }).selectOption('3');
+  const folderButton = dialog.getByRole('button', { name: 'Папка результатов' });
+  await expect(folderButton).toHaveText('Корень библиотеки');
+  await expect(folderButton).toHaveAttribute('aria-haspopup', 'dialog');
+  const select = dialog.getByRole('combobox', { name: 'Счёт списания' });
+  for (const property of ['height', 'border-radius', 'background-color', 'padding-left', 'font-size'])
+    await expect(folderButton).toHaveCSS(
+      property,
+      await select.evaluate((el, key) => getComputedStyle(el).getPropertyValue(key), property),
+    );
+  await folderButton.click();
+  const picker = page.getByRole('dialog', { name: 'Папка результатов' });
+  await picker.getByRole('button', { name: /^Кампания Папка/ }).click();
+  await picker.getByRole('button', { name: 'Сохранять в эту папку' }).click();
+  await dialog.getByLabel('Кому доступны результаты').selectOption('3');
+  await dialog.getByLabel('Теги результатов через запятую').fill('товар, каталог');
+  await expect(dialog.getByRole('button', { name: 'Готово' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  expect(state.creates).toHaveLength(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Настройки генерации. Счёт списания: командный' }).click();
+  await expect(dialog.getByRole('button', { name: 'Папка результатов' })).toHaveText('Кампания');
+  await expect(dialog.getByLabel('Кому доступны результаты')).toHaveValue('3');
+  await expect(dialog.getByLabel('Теги результатов через запятую')).toHaveValue('товар,каталог');
+  await expect(dialog.getByRole('combobox', { name: 'Счёт списания' })).toHaveValue('3');
+  expect(
+    await dialog.evaluate(
+      (el) =>
+        Math.abs(el.getBoundingClientRect().width - el.closest('form')!.getBoundingClientRect().width) < 1 &&
+        el.scrollWidth <= el.clientWidth,
+    ),
+  ).toBe(true);
+  await page.keyboard.press('Escape');
+  await page.locator('#cw-draft').fill('Чашка на белом фоне');
+  await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+  await expect.poll(() => state.sends.length).toBe(1);
+  expect(state.creates[0].payer).toEqual({ type: 'GROUP', id: 3 });
+  expect(state.sends[0].settings.payer).toEqual(state.creates[0].payer);
+  expect(state.creates[0].fileOutput).toMatchObject({
+    directory: 'campaign-results',
+    groupId: 3,
+    tags: ['товар', 'каталог'],
+  });
+  expect(state.sends[0].settings.fileOutput).toBeUndefined();
+});
+
+test('an existing conversation saves generation settings without sending a message', async ({ page }) => {
+  const state = await mockApi(page);
+  state.conversations.push(savedConversation());
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/chat?conversation=101');
+  const button = page.locator('.studio-send-actions').getByRole('button', { name: /^Настройки генерации/ });
+  await button.click();
+  const dialog = page.getByRole('region', { name: 'Настройки генерации' });
+  await dialog.getByLabel('Теги результатов через запятую').fill('кампания');
+  await expect(dialog.getByRole('button', { name: 'Готово' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => state.edits).toContainEqual({ payer: null, fileOutput: { tags: ['кампания'] } });
+  await button.click();
+  await expect(dialog.getByLabel('Теги результатов через запятую')).toHaveValue('кампания');
+  expect(state.sends).toHaveLength(0);
+});
+
 test('advanced editor: invalid parameters do not create or execute a conversation', async ({ page }) => {
   const state = await mockApi(page);
   await page.goto('/image?studio=advanced');
@@ -572,6 +736,174 @@ test('library reference is attached to the direct generation task', async ({ pag
   await expect.poll(() => state.tasks.length).toBe(1);
   expect(state.tasks[0].task.references).toEqual([12].map((id) => ({ type: 'FILE', id })));
 });
+test('a team member can use a published library file as an image reference', async ({ page }) => {
+  const state = await mockApi(page);
+  const shared = { ...file, userId: 8, groupId: 3 };
+  await page.route('**/api/group', (route) =>
+    route.fulfill({ json: [{ id: 3, name: 'Студия', ownerId: 8 }] }),
+  );
+  await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([shared]) }));
+  await page.route('**/api/file/12', (route) => route.fulfill({ json: shared }));
+  await page.goto('/library');
+  await page.getByRole('combobox', { name: 'Библиотека' }).selectOption('3');
+  await page
+    .getByRole('button', { name: /Test result/ })
+    .first()
+    .click();
+  await openViewerActions(page);
+  await expect(page.getByRole('button', { name: 'Удалить', exact: true })).toHaveCount(0);
+  await openFileMenuGroup(page, 'Использовать в…');
+  await page.getByRole('button', { name: 'Как референс' }).click();
+  await expect(page.getByRole('button', { name: 'Убрать Test result' })).toBeVisible();
+  await submit(page, 'Change team image');
+  await expect.poll(() => state.tasks.length).toBe(1);
+  expect(state.tasks[0].task.references).toEqual([{ type: 'FILE', id: 12 }]);
+});
+
+test('library owner can publish a file and withdraw it without deleting the original', async ({ page }) => {
+  await mockApi(page);
+  const teamName = 'Команда с очень длинным названием для проверки отображения в меню';
+  let groupId: number | null = null;
+  const methods: string[] = [];
+  await page.route('**/api/group', (route) =>
+    route.fulfill({ json: [{ id: 3, name: teamName, ownerId: 8 }] }),
+  );
+  await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([{ ...file, groupId }]) }));
+  await page.route('**/api/file/12/group/3', (route) => {
+    methods.push(route.request().method());
+    groupId = route.request().method() === 'PUT' ? 3 : null;
+    return route.fulfill({ status: 204 });
+  });
+  await page.goto('/library');
+  const menu = page.getByLabel('Действия с «Test result»', { exact: true });
+  await menu.click();
+  await openFileMenuGroup(page, 'Открыть команде');
+  const option = page.getByRole('button', { name: teamName, exact: true });
+  const label = option.locator('.menu-label');
+  await expect(label).toHaveCSS('text-overflow', 'ellipsis');
+  expect(await label.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await option.click();
+  const notice = page.locator('.app-toast');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(notice).toBeVisible();
+  await expect(notice).toHaveText('Файл открыт команде');
+  await expect(page.getByText('Групповой', { exact: false }).first()).toBeVisible();
+  await menu.click();
+  await page.getByRole('button', { name: 'Убрать из команды' }).click();
+  await expect.poll(() => methods).toEqual(['PUT', 'DELETE']);
+  await expect(notice).toHaveText('Файл убран из команды');
+  await expect(notice).toBeHidden({ timeout: 8000 });
+  await expect(page.getByText('Групповой', { exact: false })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: file.name })).toBeVisible();
+});
+
+test('a delayed duplicate socket event preserves the latest team balance without reloading the team', async ({
+  page,
+}) => {
+  const state = await mockApi(page);
+  const member = { id: 1, userId: 7, role: 'ADMIN' };
+  const team = { id: 3, ownerId: 7, name: 'Студия', coinId: 'RUB', budget: '0', member, members: [member] };
+  const accountReads: string[] = [];
+  await page.route('**/genfactory/api/session', (route) =>
+    route.fulfill({
+      json: {
+        user: { id: 7 },
+        balances: { RUB: '1000' },
+        resources: { gnosis: [], genfactory: [] },
+        groups: [team],
+      },
+    }),
+  );
+  page.on('request', (request) => {
+    const path = new URL(request.url()).pathname;
+    if (['/api/init', '/api/group', '/api/openId/resources'].includes(path)) accountReads.push(path);
+  });
+  let reads = 0;
+  await page.route('**/api/group/3', (route) => {
+    reads++;
+    return route.fulfill({ json: team });
+  });
+  await page.goto('/group/3');
+  const balance = page.locator('.team-balance strong');
+  await expect(balance).toHaveText('0 GF');
+  await expect.poll(() => !!state.socket).toBe(true);
+  const initialReads = reads;
+  const send = (uid: string, budget: string) =>
+    state.socket!.send(
+      '42/gnosisai,' +
+        JSON.stringify([
+          'transportSocketEvent',
+          { uid, name: 'GroupChangedEvent', data: { id: team.id, item: { ...team, budget } } },
+        ]),
+    );
+  const first = crypto.randomUUID();
+  send(first, '10');
+  await expect(balance).toHaveText('10 GF');
+  send(crypto.randomUUID(), '20');
+  await expect(balance).toHaveText('20 GF');
+  send(first, '10');
+  const pongs = state.pongs;
+  state.socket!.send('2');
+  await expect.poll(() => state.pongs).toBeGreaterThan(pongs);
+  await expect(balance).toHaveText('20 GF');
+  await page.route('**/api/group/3/budget', async (route) => {
+    send(crypto.randomUUID(), '22');
+    state.socket!.send(
+      '42/gnosisai,' +
+        JSON.stringify([
+          'transportSocketEvent',
+          {
+            uid: crypto.randomUUID(),
+            name: 'CoinBalanceChangedEvent',
+            data: { RUB: '800' },
+          },
+        ]),
+    );
+    await route.fulfill({ status: 204 });
+  });
+  await page.getByRole('button', { name: 'Пополнить баланс команды' }).click();
+  await page.getByLabel('Сумма, GF').fill('2');
+  await page.getByRole('button', { name: 'Перевести' }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(balance).toHaveText('22 GF');
+  await expect(page.locator('.gf-account-meta')).toContainText('8,00 GF');
+  expect(accountReads).toEqual([]);
+  expect(reads).toBe(initialReads);
+});
+
+test('a team socket event removes a withdrawn file from the open library and viewer', async ({ page }) => {
+  const state = await mockApi(page);
+  let available = true;
+  const shared = { ...file, userId: 8, groupId: 3 };
+  await page.route('**/api/group', (route) =>
+    route.fulfill({ json: [{ id: 3, name: 'Студия', ownerId: 8 }] }),
+  );
+  await page.route('**/api/file?*', (route) =>
+    route.fulfill({ json: pagination(available ? [shared] : []) }),
+  );
+  await page.route('**/api/file/12', (route) =>
+    available ? route.fulfill({ json: shared }) : route.fulfill({ status: 403, json: {} }),
+  );
+  await page.goto('/library');
+  await page.getByRole('heading', { name: file.name, exact: true }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  available = false;
+  await expect.poll(() => !!state.socket).toBe(true);
+  state.socket!.send(
+    '42/gnosisai,' +
+      JSON.stringify([
+        'transportSocketEvent',
+        {
+          uid: crypto.randomUUID(),
+          name: 'FileGroupChangedEvent',
+          data: { id: file.id, groupId: 3 },
+        },
+      ]),
+  );
+  await expect(page.getByRole('dialog')).toHaveCount(0, { timeout: 15000 });
+  await expect(page.getByRole('heading', { name: file.name, exact: true })).toHaveCount(0);
+});
+
 test('library reference survives returning to a studio with a cached catalog', async ({ page }) => {
   const state = await mockApi(page);
   await page.goto('/image');
@@ -1693,6 +2025,7 @@ test('workspace library picker attaches a reference without leaving the image ed
     .getByRole('dialog')
     .getByRole('button', { name: /Test result/ })
     .click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Добавить (1)' }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await submit(page, 'Use the selected image');
   await expect.poll(() => state.tasks.length).toBe(1);
@@ -2040,7 +2373,9 @@ test('advanced editor: mobile workspace and model browser stay within the viewpo
   await page.setViewportSize({ width: 390, height: 844 });
   for (const path of ['/image', '/video', '/prompt', '/brand', '/library']) {
     await page.goto(path);
-    await expect(page.getByRole('link', { name: 'Открыть аккаунт' })).toBeVisible();
+    await page.getByRole('button', { name: 'Открыть меню' }).click();
+    await expect(page.getByRole('link', { name: 'Мой аккаунт', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Закрыть меню' }).click();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
   await page.goto('/image?studio=advanced');
@@ -2735,7 +3070,7 @@ test('history displays ready covers and refreshes pending covers from socket', a
   state.conversations.push(conversation, { ...savedConversation(102), name: 'Old work' });
   await page.goto('/history');
   await expect(page.getByText('Создаётся…', { exact: true })).toBeVisible();
-  await expect(page.getByRole('img', { name: 'Изображение: Old work', exact: true })).toBeVisible();
+  await expect(page.getByRole('img', { name: 'Беседа: Old work', exact: true })).toBeVisible();
   await expect.poll(() => !!state.socket).toBeTruthy();
   conversation.preview = { image: { status: 'READY', url: '/media/gallery-1.jpg' } };
   state.socket!.send(
@@ -2884,15 +3219,32 @@ test('advanced editor: new conversation carries result folder and tags without c
 }) => {
   const state = await mockApi(page);
   const folder = { ...file, id: 80, uid: 'results-folder', name: 'Campaign results', type: 'DIRECTORY' };
-  await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([folder]) }));
+  await page.route('**/api/file?*', (route) => {
+    const conditions = JSON.parse(new URL(route.request().url()).searchParams.get('conditions')!);
+    if (conditions.uid) return route.fulfill({ json: pagination([folder]) });
+    expect(conditions.type).toBeUndefined();
+    return route.fulfill({ json: pagination(conditions.directory === folder.uid ? [file] : [folder]) });
+  });
   await page.goto('/image?studio=advanced');
   await page.getByText('Куда сохранять результаты', { exact: true }).click();
-  await page.getByRole('button', { name: 'Папка результатов', exact: true }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: /^Campaign results Папка(?:\s|$)/ })
-    .click();
-  await page.getByRole('button', { name: 'Сохранять в эту папку', exact: true }).click();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.getByRole('button', { name: 'Папка результатов', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Папка результатов' });
+    const confirm = dialog.getByRole('button', { name: 'Сохранять в эту папку' });
+    const position = await confirm.boundingBox();
+    await dialog.getByRole('button', { name: /^Campaign results Папка(?:\s|$)/ }).click();
+    await expect(dialog.getByRole('button', { name: 'Назад в родительскую папку' })).toBeVisible();
+    await dialog.locator('.file-entry').filter({ hasText: file.name }).getByRole('button').first().click();
+    const preview = page.locator('dialog.file-preview-dialog');
+    await expect(preview).toBeVisible();
+    await preview.getByRole('button', { name: 'Закрыть', exact: true }).click();
+    await expect(preview).toHaveCount(0);
+    expect(await confirm.boundingBox()).toEqual(position);
+    if (width === 1440) await dialog.getByRole('button', { name: 'Отмена' }).click();
+    else await confirm.click();
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.getByLabel('Теги результатов через запятую').fill('catalog,summer');
   expect(state.creates).toHaveLength(0);
   expect(state.sends).toHaveLength(0);
@@ -3068,6 +3420,40 @@ async function mockAudio(page: Page) {
   );
   return state;
 }
+
+test('audio and script model catalogs keep the page fixed while scrolling', async ({ page }) => {
+  await mockAudio(page);
+  await page.route(
+    (url) =>
+      url.pathname === '/api/aimodels' &&
+      ['OPEN_ROUTER_CONVERSATION', 'OPEN_ROUTER_TTS'].includes(catalogProvider(url) || ''),
+    async (route) => {
+      const provider = catalogProvider(route.request().url())!;
+      const entries = Array.from({ length: 20 }, (_, i) => ({
+        ...agent,
+        name: 'Catalog model ' + i,
+        reference: { provider, model: 'catalog-model-' + i },
+      }));
+      await route.fulfill({ json: catalogPage(entries) });
+    },
+  );
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 720 });
+    for (const path of ['/script', '/audio']) {
+      await page.goto(path);
+      await page.getByRole('button', { name: 'Поиск моделей' }).click();
+      const list = page.getByRole('dialog').getByRole('listbox');
+      await expect(list).toHaveCSS('overscroll-behavior-y', 'contain');
+      const scrolled = await list.evaluate((el) => {
+        const top = window.scrollY;
+        el.scrollTop = el.scrollHeight;
+        return el.scrollTop > 0 && window.scrollY === top;
+      });
+      expect(scrolled).toBe(true);
+      await page.keyboard.press('Escape');
+    }
+  }
+});
 
 test('audio TTS uses catalog settings, validates text, and restores saved preferences', async ({ page }) => {
   const state = await mockAudio(page);
@@ -3712,11 +4098,8 @@ test(
     await page.getByRole('button', { name: 'Развернуть панель', exact: true }).click();
     await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
 
-    await page.getByRole('button', { name: 'Стороны: 1:1', exact: true }).click();
-    await page
-      .getByRole('group', { name: 'Соотношение сторон' })
-      .getByRole('button', { name: '1:1', exact: true })
-      .click();
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+    await page.getByRole('combobox', { name: 'Пропорции кадра' }).selectOption('1:1');
     await page.locator('#cw-draft').fill('Чашка на белом фоне');
     await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
     await expect.poll(() => state.sends.length).toBe(1);
@@ -3844,7 +4227,7 @@ test('studio only announces the other conversation and keeps both completions in
         ]),
     );
   }
-  const popup = page.locator('.job-popup');
+  const popup = page.locator('.app-toast');
   await expect(popup).toHaveText(/Диалог №102/, { timeout: 15000 });
   await page.locator('a[href="/library"]:visible').first().click();
   await expect(popup.filter({ hasText: 'Диалог №101' })).toHaveCount(0);
@@ -4056,11 +4439,8 @@ test('content studio template is a recipe and selected format stays in structure
   await page.getByRole('button', { name: 'Использовать шаблон', exact: true }).click();
   await page.getByRole('button', { name: 'Добавить файл', exact: true }).click();
   await selectLibraryFile(page, 'Test result');
-  await page.getByRole('button', { name: 'Стороны: 1:1', exact: true }).click();
-  await page
-    .getByRole('group', { name: 'Соотношение сторон' })
-    .getByRole('button', { name: '2:3', exact: true })
-    .click();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Пропорции кадра' }).selectOption('2:3');
   await expect(page.locator('#cw-draft')).toHaveValue(/Красная чашка/);
   expect(state.sends).toHaveLength(0);
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
@@ -4169,16 +4549,13 @@ test('desktop Studio sends sound, duration, scene structure and aspect ratio ind
   const state = await mockApi(page);
   await page.goto('/chat');
   await page.getByRole('button', { name: 'Видео', exact: true }).click();
-  await page.getByRole('button', { name: 'Без звука', exact: true }).click();
-  await page.getByRole('option', { name: 'Со звуком', exact: true }).click();
-  await page.getByRole('button', { name: 'Один кадр', exact: true }).click();
-  await page.getByRole('option', { name: 'Набор сцен', exact: true }).click();
-  await page.getByRole('button', { name: 'Длиннее', exact: true }).click();
-  await page.getByRole('button', { name: 'Стороны: 9:16', exact: true }).click();
-  await page
-    .getByRole('group', { name: 'Соотношение сторон' })
-    .getByRole('button', { name: '16:9', exact: true })
-    .click();
+  await page.locator('.image-aspect-trigger').click();
+  const options = page.getByRole('dialog', { name: 'Настройки', exact: true });
+  await options.getByRole('combobox', { name: 'Структура ролика', exact: true }).selectOption('sequence');
+  const sound = options.getByRole('combobox', { name: 'Звук', exact: true });
+  if (await sound.isVisible()) await sound.selectOption('true');
+  await options.getByRole('button', { name: 'Длиннее' }).click();
+  await page.getByRole('combobox', { name: 'Пропорции кадра' }).selectOption('16:9');
   await page.locator('#cw-draft').fill('Ролик с несколькими сценами');
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
   await expect.poll(() => state.sends.length).toBe(1);
@@ -4410,6 +4787,54 @@ test('content studio applies a saved script with references without generating u
   await expect(page.getByRole('button', { name: 'Использовать сценарий', exact: true })).toHaveCount(1);
 });
 
+for (const path of ['/chat', '/image', '/video']) {
+  test(`model picker aligns with the full composer on ${path}`, async ({ page }) => {
+    await mockApi(page);
+    await page.goto(path);
+    const form = page.locator(path === '/chat' ? '#cw-compose' : '.img-dock');
+    const trigger = form.getByRole('button', { name: /^Модель($|:)/ }).first();
+    await trigger.click();
+    const menu = form.locator('.media-model-popup');
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(menu.getByRole('option').first()).toBeVisible();
+      await expect
+        .poll(async () => {
+          const [box, popup] = await Promise.all([form.boundingBox(), menu.boundingBox()]);
+          return (
+            box &&
+            popup &&
+            Math.max(Math.abs(box.x - popup.x), Math.abs(box.x + box.width - popup.x - popup.width))
+          );
+        })
+        .toBeLessThan(1);
+      const copy = menu.locator('.gf-model-copy').first();
+      await expect(copy).toHaveCSS('display', 'grid');
+      await expect(copy.locator('.gf-model-name')).toHaveCSS('white-space', 'nowrap');
+      expect(await menu.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    }
+    await menu.getByRole('option').first().click();
+    await expect(menu).toHaveCount(0);
+  });
+}
+
+test('keyboard focus uses one accent outline in the model picker', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/chat');
+  const trigger = page.locator('#cw-compose .cw-model');
+  await trigger.focus();
+  await page.keyboard.press('ArrowDown');
+  const option = page.getByRole('option').first();
+  await expect(option).toBeFocused();
+  for (const element of [option, trigger]) {
+    await expect(element).toBeFocused();
+    await expect(element).toHaveCSS('outline-style', 'solid');
+    await expect(element).toHaveCSS('outline-width', '1px');
+    await expect(element).toHaveCSS('box-shadow', 'none');
+    if (element === option) await page.keyboard.press('Escape');
+  }
+});
+
 test('content studio model search and favorites preserve actual selection across reload', async ({
   page,
 }) => {
@@ -4459,7 +4884,7 @@ test('content studio model search and favorites preserve actual selection across
   );
   await page.keyboard.press('Escape');
   await expect(page.locator('.cw-model')).toBeFocused();
-  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page.locator('.studio-strip').getByRole('button', { name: 'Настройки' }).click();
   await page.locator('#cw-draft').fill('Чашка на белом фоне');
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
   await expect.poll(() => state.sends.length).toBe(1);
@@ -4593,8 +5018,9 @@ test('content studio library reuses saved references without uploading or sendin
   await expect(page.locator('.cw-files')).toContainText('Test result');
   expect(state.uploads).toBe(0);
   expect(state.sends).toHaveLength(0);
-  await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
 
+  await page.getByRole('button', { name: 'Развернуть панель', exact: true }).click();
+  await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
   await page.locator('#cw-draft').fill('Use this saved image');
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
   await expect.poll(() => state.sends.length).toBe(1);
@@ -5162,6 +5588,35 @@ for (const pickerMode of [false, true]) {
   });
 }
 
+test('library picker checks successful uploads and keeps the previous selection', async ({ page }) => {
+  await mockApi(page);
+  const items = [file];
+  await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination(items) }));
+  await page.route('**/api/file', async (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    const item = { ...file, id: 100 + items.length, name: 'Загружено.png' };
+    items.push(item);
+    await route.fulfill({ json: item });
+  });
+  await page.goto('/chat');
+  await page.getByRole('button', { name: 'Изображение', exact: true }).click();
+  await page.getByRole('button', { name: 'Добавить файл', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Библиотека' });
+  await picker.locator('.library-card').filter({ hasText: file.name }).click();
+  await picker.locator('input[type=file]').setInputFiles({
+    name: 'Загружено.png',
+    mimeType: 'image/png',
+    buffer: readFileSync(new URL('../fixtures/legacy-templates/upload.png', import.meta.url)),
+  });
+  const uploaded = picker.locator('.library-card').filter({ hasText: 'Загружено.png' });
+  await expect(uploaded).toHaveAttribute('aria-pressed', 'true');
+  await expect(picker.locator('.library-card[aria-pressed=true]')).toHaveCount(2);
+  await uploaded.click();
+  await expect(uploaded).toHaveAttribute('aria-pressed', 'false');
+  await picker.getByRole('button', { name: 'Добавить (1)' }).click();
+  await expect(picker).toHaveCount(0);
+});
+
 test('library incompatible document is visibly marked and cannot be attached', async ({ page }) => {
   await mockApi(page);
   await page.route('**/api/file?*', (route) =>
@@ -5231,6 +5686,18 @@ test('library move picker displays files below folders and still moves into a fo
         : conditions.type || writes.length
           ? [folder]
           : [folder, file];
+    if (
+      typeof conditions.directory !== 'string' &&
+      !new URL(route.request().url()).searchParams.has('includeGroupFiles')
+    )
+      items.push(
+        ...Array.from({ length: 18 }, (_, i) => ({
+          ...folder,
+          id: 100 + i,
+          uid: 'folder-' + i,
+          name: 'Папка ' + i,
+        })),
+      );
     return route.fulfill({ json: pagination(items) });
   });
   await page.route('**/api/file/12', (route) => {
@@ -5247,14 +5714,48 @@ test('library move picker displays files below folders and still moves into a fo
   await page.getByRole('button', { name: 'Переместить', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const footer = dialog.getByRole('button', { name: 'Переместить сюда', exact: true });
-  for (const width of [390, 1440]) {
+  for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(dialog).toHaveCSS('width', (width <= 600 ? width : Math.min(760, width - 32)) + 'px');
     const browser = dialog.locator('.file-browser');
+    await expect.poll(() => browser.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+    const scrolled = await browser.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      const bottom = el.scrollTop;
+      el.scrollTop = 0;
+      return bottom;
+    });
+    expect(scrolled).toBeGreaterThan(0);
+    const edge = await browser.evaluate((el) => {
+      const modal = el.closest('dialog')!;
+      return (
+        modal.getBoundingClientRect().right -
+        parseFloat(getComputedStyle(modal).borderRightWidth) -
+        el.getBoundingClientRect().right
+      );
+    });
+    expect(Math.abs(edge)).toBeLessThan(1);
+    await expect(browser).toHaveCSS('--scrollbar-inset', '2px');
     const first = browser.locator('.file-entry').first();
     await expect(first).toBeVisible();
     const row = await first.boundingBox();
     const area = await browser.boundingBox();
+    const header = (await dialog.locator('.modal-head').boundingBox())!;
+    const actions = (await dialog.locator('.modal-footer').boundingBox())!;
+    const inset = await dialog.evaluate((el) =>
+      parseFloat(getComputedStyle(el).getPropertyValue('--modal-gutter')),
+    );
+    expect(row!.y - header.y - header.height).toBeCloseTo(inset, 0);
     expect(row!.y).toBeCloseTo(area!.y, 0);
+    await expect(browser).toHaveCSS('overscroll-behavior-y', 'contain');
+    await browser.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    const last = (await browser.locator('.file-entry').last().boundingBox())!;
+    expect(actions.y - last.y - last.height).toBeCloseTo(inset, 0);
+    await browser.evaluate((el) => {
+      el.scrollTop = 0;
+    });
     await expect(dialog.getByText(/Элементов в папке|Откройте папку назначения/)).toHaveCount(0);
     await dialog.screenshot({ path: `/tmp/library-move-${width}.png` });
   }
@@ -5491,16 +5992,20 @@ test('running generation restores elapsed time after reload and clears its previ
       '42/gnosisai,' +
         JSON.stringify([
           'transportSocketEvent',
-          { uid: crypto.randomUUID(), name: 'ConversationChangedEvent', data: { id: 101 } },
+          {
+            uid: crypto.randomUUID(),
+            name: 'ConversationChangedEvent',
+            data: { id: 101, item: { status: conversation.status } },
+          },
         ]),
     );
   conversation.status = 'LOADED';
   refresh();
-  await expect(page.locator('.job-notice')).toContainText('Работа завершена');
+  await expect(page.locator('.app-toast')).toContainText('Диалог №101');
   conversation.status = 'LOADING';
   refresh();
   await expect(page.getByRole('button', { name: 'Активные работы: 1' })).toBeVisible();
-  await expect(page.locator('.job-notice')).toHaveCount(0);
+  await expect(page.locator('.app-toast')).toHaveCount(0);
   expect(state.sends).toHaveLength(0);
 });
 
@@ -6461,6 +6966,14 @@ for (const width of [1440, 390])
     await expect(card.getByRole('radio', { name: 'Выбери сам', exact: true })).toBeVisible();
     await expect(page.locator('.cw-thread')).not.toContainText('[Genfactory:studio-question');
     await expect(card).toContainText('Seedance 2.5');
+    const gaps = await card.evaluate((element) => {
+      const heading = element.querySelector('.studio-question-heading')!.getBoundingClientRect();
+      const [first, second] = Array.from(element.querySelectorAll('.msg-choice'), (row) =>
+        row.getBoundingClientRect(),
+      );
+      return [first.top - heading.bottom, second.top - first.bottom];
+    });
+    expect(gaps).toEqual([8, 8]);
     await page.screenshot({ path: testInfo.outputPath(`studio-question-${width}.png`) });
     await card.getByRole('radio', { name: 'На товаре', exact: true }).check();
     expect(state.sends).toHaveLength(0);
@@ -6515,6 +7028,17 @@ test('studio agent factual question allows a custom answer but no automatic deci
   await expect(card).toBeVisible();
   await expect(card.getByRole('radio', { name: 'Выбери сам' })).toHaveCount(0);
   await card.getByRole('radio', { name: 'Свой вариант' }).check();
+  const input = card.getByRole('textbox', { name: 'Свой ответ' });
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    expect(
+      await input.evaluate((el) => {
+        const row = el.closest('.msg-choice')!.getBoundingClientRect();
+        const bounds = el.getBoundingClientRect();
+        return Math.abs(bounds.left - row.left - (row.right - bounds.right));
+      }),
+    ).toBeLessThan(1);
+  }
   await card.getByRole('textbox', { name: 'Свой ответ' }).fill('Цена 1500 рублей');
   await card.getByRole('button', { name: 'Выбрать этот вариант', exact: true }).click();
   await expect.poll(() => state.sends.length).toBe(1);
@@ -9344,6 +9868,19 @@ test('chat video template selects Wan and keeps the updated identity instruction
 async function templateVideoSetup(page: Page) {
   page.setDefaultTimeout(20000);
   const state = await mockApi(page);
+  const templateIndex = templates.findIndex((item) => item.title === 'Замена персонажа в танце');
+  const template = templates[templateIndex];
+  const prompts = JSON.parse(
+    readFileSync(
+      new URL('../fixtures/legacy-templates/template-prompts/video.json', import.meta.url),
+      'utf8',
+    ),
+  );
+  await page.route('**/genfactory/api/template/' + (templateIndex + 1), (route) =>
+    route.fulfill({
+      json: { ...template, id: String(templateIndex + 1), prompt: prompts[template.id] },
+    }),
+  );
   const models = structuredClone(catalog);
   const wan = models.find((item) => item.reference.model === 'alibaba/wan-3.0')!;
   wan.schema.properties!.task!.properties!.fileIds = {
@@ -9741,15 +10278,16 @@ for (const path of ['/video', '/chat']) {
     await page.route(/\.mp4(?:\?|$)/, (route) => route.abort());
     await page.goto(path);
     if (path === '/chat') await page.getByRole('button', { name: 'Видео', exact: true }).first().click();
-    const duration = page.getByRole('group', {
-      name: path === '/video' ? 'Длина ролика' : 'Длительность видео',
-      exact: true,
-    });
+    const trigger = page.locator('.image-aspect-trigger');
+    await trigger.click();
+    const duration = page.getByRole('group', { name: 'Длительность видео' });
     await expect(duration).toContainText('8 с');
     await duration.getByRole('button', { name: 'Короче', exact: true }).click();
     await expect(duration).toContainText('6 с');
     const draft = page.locator(path === '/video' ? '#vd-draft' : '#cw-draft');
+    await page.keyboard.press('Escape');
     await applyVideoTemplate(page, path, 'Замена персонажа в танце');
+    await trigger.click();
     await expect(draft).toHaveValue(/^Duration: 6-second video\./);
     await duration.getByRole('button', { name: 'Длиннее', exact: true }).click();
     await expect(draft).toHaveValue(/^Duration: 8-second video\./);
@@ -10363,7 +10901,7 @@ for (const mode of ['file', 'clipboard', 'activation', 'link', 'unsupported']) {
       );
       expect(downloads).toBe(0);
     } else if (mode === 'clipboard') {
-      await expect(viewer).toContainText('Ссылка на файл скопирована');
+      await expect(page.locator('.app-toast')).toContainText('Ссылка на файл скопирована');
       expect(await page.evaluate(() => (window as any).shareTest.clipboard)).toContain(
         '/media/gallery-1.jpg',
       );
@@ -10485,6 +11023,30 @@ for (const width of [360, 840]) {
     await expect(dialog).toBeHidden();
   });
 }
+
+test('studio template tiles keep clear of the hint while scrolling', async ({ page }) => {
+  await mockApi(page);
+  await page.setViewportSize({ width: 1440, height: 800 });
+  await page.goto('/chat');
+  await page.getByRole('button', { name: 'Развернуть панель' }).click();
+  const body = page.locator('#studio-gallery .cw-gallery-body');
+  await expect(body.locator('.cw-card').first()).toBeVisible();
+  expect(
+    await body.evaluate((el) => {
+      el.scrollTop = 160;
+      const hint = el.previousElementSibling!;
+      const text = document.createRange();
+      text.selectNodeContents(hint);
+      return el.scrollTop > 0 && el.getBoundingClientRect().top - text.getBoundingClientRect().bottom >= 8;
+    }),
+  ).toBe(true);
+  await expect(
+    body
+      .locator('.cw-card-media')
+      .getByText(/^(Нужно фото|Изображение|Видео)$/)
+      .filter({ visible: true }),
+  ).toHaveCount(0);
+});
 
 for (const width of [360, 1440]) {
   test(`studio template card applies directly and favorite stays independent at ${width}px`, async ({
@@ -10641,8 +11203,8 @@ test('a short tab switch with a connected socket does not refetch stale queries'
   await page.goto('/library');
   await expect(page.getByRole('button', { name: /Test result/ }).first()).toBeVisible();
   await expect.poll(() => !!state.socket).toBe(true);
-  // Finish the connection's initial reconciliation before measuring tab-return requests.
-  await expect.poll(() => fileReads).toBeGreaterThan(1);
+  // The first successful connection uses the initial library response.
+  expect(fileReads).toBe(1);
   await page.clock.install();
   // Keep the mocked Engine.IO connection alive during the simulated tab absence.
   state.socket!.send('2');
@@ -10923,7 +11485,18 @@ for (const width of [390, 1440]) {
       await page.route(/\.mp4(?:\?|$)/, (route) => route.abort());
       await page.setViewportSize({ width, height: 900 });
       const video = kind === 'video';
-      const title = video ? 'Полёт над Нью-Йорком' : 'Nano Banana 2.1';
+      const title = video ? 'Полёт над Нью-Йорком' : 'Портрет в масштабе';
+      const index = templates.findIndex((item) => item.title === title);
+      const template = templates[index];
+      const prompts = JSON.parse(
+        readFileSync(
+          new URL('../fixtures/legacy-templates/template-prompts/' + kind + '.json', import.meta.url),
+          'utf8',
+        ),
+      );
+      await page.route('**/genfactory/api/template/' + (index + 1), (route) =>
+        route.fulfill({ json: { ...template, id: String(index + 1), prompt: prompts[template.id] } }),
+      );
       if (!video) {
         const sample = structuredClone(
           catalog.find((item) => item.reference.provider === 'OPEN_ROUTER_IMAGE')!,
@@ -10959,17 +11532,36 @@ for (const width of [390, 1440]) {
         if (studio) await expect(input).toHaveValue(expectedPrompt!);
         else expectedPrompt = await input.inputValue();
         const add = field.getByRole('button', { name: 'Добавить фото 1', exact: true });
+        expect(
+          await field.evaluate((el) => {
+            const textarea = el.querySelector('textarea')!;
+            textarea.scrollTop = textarea.scrollHeight;
+            const labels = Array.from(el.querySelectorAll('.feed-photo-tile > span'));
+            return (
+              textarea.getBoundingClientRect().top -
+              Math.max(...labels.map((label) => label.getBoundingClientRect().bottom))
+            );
+          }),
+        ).toBeGreaterThanOrEqual(8);
+        expect(
+          await field.evaluate(
+            (el) => el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().bottom,
+          ),
+        ).toBeCloseTo(8);
         await expect(add).toBeInViewport();
         await expect(add).toHaveCSS('width', width < 780 ? '64px' : '56px');
-        await expect(field.locator('.video-template-hint')).toHaveCount(video ? 1 : 0);
-        await expect(field.locator('.feed-template-chips > span')).toHaveCount(1);
+        await expect(field.getByText(/^Не хватает фото/)).toHaveCount(0);
+        await expect(
+          field.getByRole('button', { name: 'Сбросить шаблон' }).getByText(title, { exact: true }),
+        ).toBeVisible();
         await page.locator(studio ? '#cw-compose .cw-send' : '.img-dock .cw-send').click();
         await expect(add).toBeFocused();
         await add.click();
         await selectLibraryFile(page, 'Test result');
         await expect(field.getByRole('button', { name: 'Убрать Test result' })).toBeVisible();
         await expect(add).toHaveCount(0);
-        await field.getByRole('button', { name: 'Сбросить шаблон' }).click();
+        const reset = field.getByRole('button', { name: 'Сбросить шаблон' });
+        await reset.getByText(studio ? title : '×', { exact: true }).click();
         await expect(page.locator('.feed-template-chips')).toHaveCount(0);
       }
       expect(state.sends).toHaveLength(0);
@@ -11137,3 +11729,40 @@ for (const path of ['/image', '/video', '/chat']) {
     expect(geometry[1]).toBeGreaterThan(0);
   });
 }
+
+test('library toolbar alignment across viewport sizes', async ({ page }) => {
+  await mockApi(page);
+  await page.route('**/api/group', (route) =>
+    route.fulfill({ json: [{ id: 3, name: 'Команда с длинным названием в библиотеке' }] }),
+  );
+  await page.goto('/library');
+  await page.getByLabel('Библиотека', { exact: true }).waitFor();
+  for (const width of [320, 390, 768, 820, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    const boxes = await page.locator('.file-controls').evaluate((el) =>
+      [
+        '.select-control',
+        '.chips',
+        '.library-search',
+        '[aria-label="Новая папка"]',
+        '[aria-label="Загрузить файл"]',
+      ].map((selector) => {
+        const { x, y, width, height } = el.querySelector(selector)!.getBoundingClientRect();
+        return [x, y, width, height].map(Math.round);
+      }),
+    );
+    const [library, types, search, folder, upload] = boxes;
+    const center = ([, y, , height]: number[]) => y + height / 2;
+    expect(center(library)).toBe(center(types));
+    expect(center(search)).toBe(center(folder));
+    expect(center(folder)).toBe(center(upload));
+    expect(types[0] - library[0] - library[2]).toBe(12);
+    expect(folder[0] - search[0] - search[2]).toBe(12);
+    expect(upload[0] - folder[0] - folder[2]).toBe(12);
+    expect(upload[0] + upload[2]).toBeLessThanOrEqual(width);
+    if (center(library) !== center(search)) expect(library[0]).toBe(search[0]);
+  }
+  const brand = page.getByRole('link', { name: 'GenFactory — главная' });
+  await brand.hover();
+  await expect(brand).toHaveCSS('color', 'rgb(221, 249, 74)');
+});

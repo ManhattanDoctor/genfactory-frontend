@@ -6,8 +6,9 @@ import { useRetainedModel } from '../catalog/useRetainedModel';
 import { followsReferenceRatio } from '../catalog/schema';
 import { defaultAssistant } from '../catalog/defaultAssistant';
 import { defaultMediaModels, modelKey } from '../catalog/presentation';
-import { choices, modelRatios, sizeRatio, suggestedRatios } from './controls';
+import { choices, modelRatios, qualityChoices, qualityKeyFor, sizeRatio, suggestedRatios } from './controls';
 import { fields } from './studioConfig';
+import { videoDefaults } from '../studio/videoSettings';
 import type { IAttachment, StudioMode } from './studioTypes';
 
 // Keep catalogue subscription in its original position in the page lifecycle.
@@ -38,6 +39,7 @@ export interface StudioModels {
   retained: IModelDescription | undefined;
   model: IModelDescription | undefined;
   modelProperties: Record<string, ISchema>;
+  savedSize?: string;
   ratioOptions: Array<string>;
   referenceRatio: boolean;
   defaults: { ratio: string; quality: string; duration: number; sound: string };
@@ -55,6 +57,7 @@ interface StudioModelOptions {
   mode: StudioMode;
   userId?: number;
   selectedModel: string;
+  savedSize?: unknown;
   resultReference?: IModelDescription['reference'];
   savedTools?: IConversation['options']['tools'];
   attachments: IAttachment[];
@@ -81,6 +84,7 @@ export function useStudioModels({
   selectedModel,
   savedTools,
   resultReference,
+  savedSize,
   attachments,
   ratio,
   imageQuality,
@@ -115,7 +119,20 @@ export function useStudioModels({
           catalog.data?.[0])
       : undefined);
   const modelProperties = model?.schema.properties?.options?.properties || {};
-  const ratioOptions = model ? modelRatios(model) : suggestedRatios;
+  const originalSize =
+    resultReference && savedReference === resultReference
+      ? savedSize
+      : typeof savedTool === 'object'
+        ? savedTool.settings?.options?.size
+        : undefined;
+  const modelSize =
+    model &&
+    savedReference &&
+    modelKey(model) === modelKey({ reference: savedReference }) &&
+    typeof originalSize === 'string'
+      ? originalSize
+      : undefined;
+  const ratioOptions = model ? modelRatios(model, modelSize) : suggestedRatios;
   const referenceRatio = followsReferenceRatio(
     model,
     attachments.length,
@@ -127,13 +144,14 @@ export function useStudioModels({
     mode === 'video' ? '9:16' : '1:1',
   );
   const effectiveRatio = ratio || defaultRatio;
-  const qualityField = modelProperties[mode === 'image' ? 'quality' : 'resolution'];
+  const qualityField = modelProperties[qualityKeyFor(model, mode === 'image' ? 'image' : 'video')];
   const qualityOptions = model
-    ? choices(qualityField, mode === 'image' ? [] : ['480p', '720p', '1080p'])
+    ? qualityChoices(model, mode === 'image' ? 'image' : 'video')
     : fields.find((field) => field.id === 'quality')!.options;
+  const videoQuality = mode === 'video' && model ? videoDefaults(model).resolution : undefined;
   const defaultQuality = defaultChoice(
     qualityOptions,
-    qualityField?.default,
+    videoQuality ?? qualityField?.default,
     mode === 'image' ? qualityOptions[0] || '' : '720p',
   );
   const effectiveQuality = (mode === 'image' ? imageQuality : quality) || defaultQuality;
@@ -149,6 +167,7 @@ export function useStudioModels({
     retained,
     model,
     modelProperties,
+    savedSize: modelSize,
     defaults: {
       ratio: defaultRatio,
       quality: defaultQuality,

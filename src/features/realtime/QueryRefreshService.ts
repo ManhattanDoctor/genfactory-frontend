@@ -1,23 +1,37 @@
+import type { IGroupGetDtoResponse as Team } from '../../../.gnosis-client/api/group';
 import type { QueryClient } from '@tanstack/react-query';
-import type { IInitResponse, ITaskExecution, ITaskFinished } from '../../lib/types';
+import type {
+  IConversation,
+  IInitResponse,
+  IPagination,
+  ITaskExecution,
+  ITaskFinished,
+} from '../../lib/types';
 import { apiErrorMessage } from '../../lib/errorMessages';
 import { refreshFilePreview } from './filePreviewRefresh';
 import { matchesRefresh, refreshTargets, taskConversationId, type RefreshTarget } from './refreshTargets';
 import { observeTabReturn } from './tabRefresh';
 
+type RealtimeItem = Partial<Omit<ITaskExecution, 'id'>> &
+  Partial<Pick<IConversation, 'name' | 'isFavorite' | 'isArchived'>> & {
+    id?: number | string;
+    status?: string;
+  };
+
 export interface IRealtimeEvent {
+  uid?: string;
   name?: string;
   data?: {
     id?: number | string;
     session?: string;
-    item?: Partial<ITaskExecution> & { status?: string };
+    item?: RealtimeItem;
     result?: string;
     fileIds?: number[];
     error?: ITaskFinished['error'] & { status?: number };
   };
 }
 
-function isTaskExecution(item: Partial<ITaskExecution> | undefined): item is ITaskExecution {
+function isTaskExecution(item: RealtimeItem | undefined): item is ITaskExecution {
   return (
     typeof item?.id === 'string' && typeof item.model === 'string' && typeof item.createdDate === 'string'
   );
@@ -37,6 +51,7 @@ const modelResources = [
 const resources = [
   ...modelResources,
   'account',
+  'groups',
   'conversation',
   'conversations',
   'messages',
@@ -54,6 +69,7 @@ const resources = [
 
 /** Session-scoped cache updates and reconciliation policy, independent of React. */
 export class QueryRefreshService {
+  private readonly recentEvents = new Set<string>();
   private readonly pending = new Map<string, RefreshTarget>();
   private readonly previewRequests = new Set<number>();
   private timer?: ReturnType<typeof setTimeout>;
@@ -63,6 +79,7 @@ export class QueryRefreshService {
   private started = false;
   private connected = false;
   private shouldRefreshOnConnect = false;
+  private groupsMayBeStale = false;
   private stopObserving?: () => void;
 
   public constructor(
@@ -84,11 +101,13 @@ export class QueryRefreshService {
   public setConnected(connected: boolean): void {
     if (this.disposed) return;
     const reconnected = connected && !this.connected && this.shouldRefreshOnConnect;
+    if (!connected && this.connected) this.groupsMayBeStale = true;
     this.connected = connected;
     if (connected) {
       clearInterval(this.fallback);
       this.fallback = undefined;
       if (reconnected) this.schedule();
+      this.groupsMayBeStale = false;
       this.shouldRefreshOnConnect = true;
     } else if (this.started && !this.fallback) {
       this.fallback = setInterval(() => {
@@ -110,6 +129,62 @@ export class QueryRefreshService {
   public schedule(keys = resources, conversationId?: unknown, fileId?: unknown): void {
     const affected = keys.includes('files') || keys.includes('conversations') ? [...keys, 'artifacts'] : keys;
     this.enqueue(refreshTargets(affected, conversationId, fileId));
+  }
+
+  private updateGroup(id: unknown, snapshot: unknown, added = false): void {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+      this.schedule(['groups']);
+      return;
+    }
+    const group = snapshot as Partial<Team> | undefined;
+    const complete =
+      group?.id === id &&
+      typeof group.name === 'string' &&
+      typeof group.budget === 'string' &&
+      typeof group.coinId === 'string' &&
+      typeof group.ownerId === 'number' &&
+      group.member?.userId === this.userId &&
+      Array.isArray(group.members);
+    const detailKey = ['groups', this.userId, id];
+    const listKey = ['groups', this.userId];
+    const detail = this.client.getQueryState<Team>(detailKey);
+    const list = this.client.getQueryState<Team[]>(listKey);
+    if (detail) {
+      if (complete && detail.fetchStatus === 'idle') this.client.setQueryData(detailKey, group);
+      else this.enqueue([{ resource: 'groups', id }]);
+    }
+    if (list) {
+      if (
+        complete &&
+        list.fetchStatus === 'idle' &&
+        !list.isInvalidated &&
+        Array.isArray(list.data) &&
+        (added || list.data.some((item) => item.id === id))
+      ) {
+        this.client.setQueryData(
+          listKey,
+          list.data.some((item) => item.id === id)
+            ? list.data.map((item) => (item.id === id ? group : item))
+            : [...list.data, group],
+        );
+      } else this.enqueue([{ resource: 'group-list' }]);
+    }
+  }
+
+  private removeGroup(id: unknown): void {
+    if (typeof id !== 'number' || !Number.isSafeInteger(id) || id <= 0) {
+      this.schedule(['groups']);
+      return;
+    }
+    const key = ['groups', this.userId];
+    const list = this.client.getQueryState<Team[]>(key);
+    if (Array.isArray(list?.data) && list.fetchStatus === 'idle' && !list.isInvalidated)
+      this.client.setQueryData(
+        key,
+        list.data.filter((team) => team.id !== id),
+      );
+    else this.enqueue([{ resource: 'group-list' }]);
+    this.enqueue([{ resource: 'groups', id }]);
   }
 
   private updateAccountBalance(data: unknown): void {
@@ -134,7 +209,13 @@ export class QueryRefreshService {
 
   public receive(event: IRealtimeEvent): void {
     if (this.disposed || !this.isCurrent()) return;
-    const { name = '', data = {} } = event || {};
+    const { uid, name = '', data = {} } = event || {};
+    // The same transport event can arrive through both the user room and the conversation room.
+    if (uid) {
+      if (this.recentEvents.has(uid)) return;
+      this.recentEvents.add(uid);
+      if (this.recentEvents.size > 256) this.recentEvents.delete(this.recentEvents.values().next().value!);
+    }
     if (
       name === 'ConversationErroredEvent' &&
       typeof data.id === 'number' &&
@@ -194,7 +275,23 @@ export class QueryRefreshService {
       }
     }
     if (name === 'AiModelChangedEvent') this.schedule(modelResources);
-    else if (name.startsWith('Conversation'))
+    else if (
+      name === 'ConversationChangedEvent' &&
+      item &&
+      Object.keys(item).length > 0 &&
+      Object.keys(item).every((key) => ['name', 'isFavorite', 'isArchived'].includes(key))
+    ) {
+      const jobs = this.client.getQueryState<IPagination<IConversation>>(['active-jobs', this.userId]);
+      // A metadata edit cannot move a conversation into the list filtered by LOADING.
+      const refreshJobs =
+        jobs &&
+        (jobs.fetchStatus !== 'idle' ||
+          jobs.isInvalidated ||
+          !jobs.data ||
+          typeof data.id !== 'number' ||
+          jobs.data.items.some((job) => job.id === data.id));
+      this.schedule(['conversation', 'conversations', ...(refreshJobs ? ['active-jobs'] : [])], data.id);
+    } else if (name.startsWith('Conversation'))
       this.schedule(
         ['conversation', 'conversations', 'messages', 'agent-messages', 'prompt-messages', 'active-jobs'],
         data.id,
@@ -206,7 +303,24 @@ export class QueryRefreshService {
       data.id > 0
     )
       this.schedule(['file-preview-update', 'conversation-covers', 'artifacts'], undefined, data.id);
-    else if (name === 'FileAddedEvent') this.schedule(['files']);
+    else if (name === 'GroupChangedEvent') this.updateGroup(data.id, item);
+    else if (name === 'GroupAddedEvent' || name === 'GroupRemovedEvent' || name === 'FileGroupChangedEvent') {
+      if (name === 'GroupAddedEvent') this.updateGroup(data.id, data, true);
+      if (name === 'GroupRemovedEvent') this.removeGroup(data.id);
+      this.schedule(
+        [
+          'files',
+          'file-preview',
+          'messages',
+          'agent-messages',
+          'prompt-messages',
+          'conversation',
+          'conversation-covers',
+        ],
+        undefined,
+        name === 'FileGroupChangedEvent' ? data.id : undefined,
+      );
+    } else if (name === 'FileAddedEvent') this.schedule(['files']);
     else if (name.startsWith('File'))
       this.schedule(['files', 'file-preview', 'conversation-covers'], undefined, data.id);
     else if (name === 'CoinBalanceChangedEvent') this.updateAccountBalance(data);
@@ -302,7 +416,10 @@ export class QueryRefreshService {
 
   private refreshVisible = (): void => {
     if (document.hidden || !navigator.onLine) return;
-    this.schedule(resources.filter((key) => !modelResources.includes(key)));
+    this.schedule(
+      resources.filter((key) => (key !== 'groups' || this.groupsMayBeStale) && !modelResources.includes(key)),
+    );
+    this.groupsMayBeStale = false;
   };
 
   private onPageShow = (event: PageTransitionEvent): void => {
@@ -312,6 +429,7 @@ export class QueryRefreshService {
   public dispose(): void {
     if (this.disposed) return;
     this.disposed = true;
+    this.recentEvents.clear();
     clearTimeout(this.timer);
     clearInterval(this.fallback);
     this.pending.clear();

@@ -44,7 +44,7 @@ export function ComposerTextarea({
       value={value}
       style={{
         boxSizing: 'border-box',
-        maxHeight: 'none',
+        maxHeight: 'var(--composer-prompt-max-height, none)',
         overflowY: 'auto',
         lineHeight: 'round(1.4em, 1px)',
       }}

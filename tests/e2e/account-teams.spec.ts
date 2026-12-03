@@ -1,0 +1,134 @@
+import { expect, test } from '@playwright/test';
+import { mockApi } from './apiRoutes';
+import { mockSession } from './session';
+
+for (const administrator of [true, false]) {
+  test('account team controls and current membership, administrator=' + administrator, async ({ page }) => {
+    await mockSession(page, 'team-user');
+    await page.routeWebSocket('**/socket.io/**', () => {});
+    if (!administrator) await page.setViewportSize({ width: 390, height: 844 });
+    const owner = { id: 1, userId: 7, role: 'ADMIN' };
+    const other = { id: 2, userId: 14, role: 'MEMBER', user: { login: 'maria' }, limit: null };
+    const team = {
+      id: 3,
+      name: 'Студия',
+      budget: '50',
+      coinId: 'RUB',
+      ownerId: 7,
+      member: administrator ? owner : other,
+      members: administrator ? [owner] : [],
+    };
+    const teams = [team];
+    const writes: unknown[] = [];
+    const startupRequests: string[] = [];
+    let personalBalance = '10025';
+    const transfers: unknown[] = [];
+    await mockApi(page, (route) => {
+      const req = route.request(),
+        path = decodeURIComponent(new URL(req.url()).pathname);
+      let body: unknown = { items: [], total: 0, pages: 0 };
+      if (path === '/api/task') body = [];
+      const account = { user: { id: administrator ? 7 : 14 }, balances: { RUB: personalBalance } };
+      const resources = administrator
+        ? [
+            { name: 'group', scopes: ['add'] },
+            { name: 'user', scopes: ['search'] },
+          ]
+        : [];
+      if (
+        req.method() === 'GET' &&
+        ['/genfactory/api/session', '/api/init', '/api/openId/resources', '/api/group'].includes(path)
+      )
+        startupRequests.push(path);
+      if (path === '/api/init') body = account;
+      if (path === '/api/openId/resources') body = resources;
+      if (path === '/genfactory/api/session')
+        body = { ...account, groups: teams, resources: { gnosis: resources, genfactory: [] } };
+      if (path === '/api/group') {
+        if (req.method() === 'POST') {
+          const { name } = req.postDataJSON();
+          const created = { ...team, id: 4, name };
+          teams.push(created);
+          body = created;
+        } else body = teams;
+      }
+      if (/^\/api\/group\/\d+$/.test(path)) body = teams.find((item) => path.endsWith('/' + item.id));
+      if (path === '/api/userSearch/Мария')
+        body = [{ id: 14, login: 'maria', preferences: { name: 'Мария' } }];
+      if (path === '/api/group/4/budget' && req.method() === 'POST') {
+        transfers.push(req.postDataJSON());
+        teams[1].budget = '62.50';
+        personalBalance = '8775';
+        return route.fulfill({ status: 204 });
+      }
+      if (path === '/api/group/4/member') {
+        writes.push(req.postDataJSON());
+        teams[1].members.push(other);
+        body = other;
+      }
+      if (path.includes('transaction')) body = { items: [], total: 0, pages: 0 };
+      return route.fulfill({ json: body });
+    });
+    await page.goto('/account');
+    const create = page.getByRole('button', { name: 'Создать команду' });
+    async function checkLayout() {
+      const headings = page.locator('.team-page-heading');
+      const first = await headings.first().boundingBox();
+      const last = await headings.last().boundingBox();
+      expect(last!.x).toBe(first!.x);
+      expect(last!.width).toBe(first!.width);
+      const member = await page.locator('.team-member strong').first().boundingBox();
+      expect(member!.x).toBe(first!.x);
+      await page.locator('.team-page').screenshot({ path: test.info().outputPath('team-page.png') });
+    }
+    await expect(page.getByRole('link', { name: 'Студия', exact: true })).toBeVisible();
+    expect(startupRequests).toEqual(['/genfactory/api/session']);
+    if (!administrator) {
+      await expect(create).toHaveCount(0);
+      await page.getByRole('link', { name: 'Студия', exact: true }).click();
+      await expect(page).toHaveURL(/\/group\/3$/);
+      await page.reload();
+      await expect(page.getByRole('heading', { name: 'Моё участие' })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Добавить участника' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Пополнить баланс команды' })).toHaveCount(0);
+      await checkLayout();
+      await page.getByRole('link', { name: 'К командам' }).click();
+      await expect(page).toHaveURL(/\/account#teams$/);
+      return;
+    }
+    await create.click();
+    await page.getByLabel('Название команды').fill('Новая команда');
+    await page.getByRole('button', { name: 'Создать', exact: true }).click();
+    await page.getByRole('button', { name: 'Добавить участника' }).click();
+    await page.getByRole('combobox', { name: 'Пользователь' }).fill('Мария');
+    await page.getByRole('option', { name: /Мария/ }).click();
+    const period = page.getByLabel('Период лимита');
+    await expect(period).toHaveValue('total');
+    await period.selectOption('week');
+    await page.getByLabel('Лимит расходов, GF').fill('12,50');
+    await page.getByRole('button', { name: 'Добавить', exact: true }).click();
+    await expect(page).toHaveURL(/\/group\/4$/);
+    await expect(page.getByRole('heading', { name: 'Новая команда' })).toBeVisible();
+    await expect(page.getByText('maria', { exact: true })).toBeVisible();
+    await checkLayout();
+    await page.getByRole('button', { name: 'Пополнить баланс команды' }).click();
+    const dialog = page.getByRole('dialog');
+    const amount = dialog.getByLabel('Сумма, GF');
+    const transfer = dialog.getByRole('button', { name: 'Перевести' });
+    await amount.fill('100,26');
+    await expect(transfer).toBeDisabled();
+    await expect(dialog.getByRole('alert')).toContainText('Недостаточно средств');
+    await amount.fill('12,50');
+    await transfer.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(page.locator('.team-balance')).toContainText('62.50 GF');
+    await expect(page.locator('.gf-account-meta')).toContainText('87,75 GF');
+    expect(transfers).toEqual([
+      { groupId: 4, amount: '12.50', source: 'PERSONAL', traceId: expect.any(String) },
+    ]);
+    await page.getByRole('button', { name: 'Изменить настройки: maria' }).click();
+    await expect(page.getByLabel('Лимит расходов, GF')).toHaveValue('');
+    await expect(period).toBeVisible();
+    expect(writes).toEqual([{ userId: 14, role: 'MEMBER', limit: '12.50', limitPeriod: 'week' }]);
+  });
+}

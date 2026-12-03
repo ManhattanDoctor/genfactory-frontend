@@ -5,6 +5,10 @@ import { getSession, request } from './api';
 export class PermissionService {
   private static instances = new WeakMap<QueryClient, PermissionService>();
 
+  public static toResources(items: IOpenIdResource[]): OpenIdResources {
+    return new Map(items.map((item) => [item.name, item]));
+  }
+
   public static get(client: QueryClient): PermissionService {
     let item = this.instances.get(client);
     if (!item) {
@@ -28,7 +32,7 @@ export class PermissionService {
       retry: false,
       queryFn: async ({ signal }) => {
         const items = await request<IOpenIdResource[]>('/openId/resources', { signal }, session);
-        return new Map(items.map((item) => [item.name, item]));
+        return PermissionService.toResources(items);
       },
     });
   }

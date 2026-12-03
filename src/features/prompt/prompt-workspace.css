@@ -226,8 +226,6 @@
   min-height: 0;
   overflow-y: auto;
   overflow-wrap: anywhere;
-  scrollbar-gutter: stable;
-  padding-right: 8px;
 }
 .prompt-view p {
   margin: 0 0 12px;

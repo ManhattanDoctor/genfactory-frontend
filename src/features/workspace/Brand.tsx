@@ -1,3 +1,4 @@
+import { showNotification } from '../../components/Notification';
 import { SettingsTransfer } from './SettingsTransfer';
 import { useState } from 'react';
 import { useAuth } from '../auth/AuthProvider';
@@ -50,8 +51,10 @@ function BrandEditor() {
                     10,
                   ),
                 }))
-              )
-                setNotice('Правила сохранены.');
+              ) {
+                setNotice('');
+                showNotification('Правила сохранены.');
+              }
             }}
           >
             Сохранить версию
@@ -71,7 +74,8 @@ function BrandEditor() {
                 }
                 try {
                   setDraft((await f.text()).slice(0, 6000));
-                  setNotice('Текст загружен. Проверьте его и сохраните версию.');
+                  setNotice('');
+                  showNotification('Текст загружен. Проверьте его и сохраните версию.');
                 } catch {
                   setNotice('Не удалось прочитать файл.');
                 }
@@ -93,7 +97,8 @@ function BrandEditor() {
                   className="text-button"
                   onClick={() => {
                     setDraft(v.text);
-                    setNotice('Версия открыта для редактирования. Сохраните её, чтобы применить.');
+                    setNotice('');
+                    showNotification('Версия открыта для редактирования. Сохраните её, чтобы применить.');
                   }}
                 >
                   Открыть версию

@@ -24,6 +24,9 @@ export function refreshTargets(keys: string[], conversationId?: unknown, fileId?
 
 export function matchesRefresh(key: readonly unknown[], targets: RefreshTarget[], userId: number): boolean {
   return targets.some((target) => {
+    if (target.resource === 'group-list') return key[0] === 'groups' && key[1] === userId && key.length === 2;
+    if (target.resource === 'file-preview' && target.id !== undefined)
+      return key[0] === 'file-preview' && key[2] === target.id;
     if (target.resource === 'conversation-covers')
       return key[0] === 'conversations' && key[1] === userId && key[2] !== 'navigation';
     return (

@@ -1,11 +1,13 @@
+import { observeComposerPanelRoom } from '../../components/observeComposerPanelRoom';
+import { showNotification } from '../../components/Notification';
+import { GROUP_FALLBACK_NOTICE } from '../../lib/files';
 import { GenerationPendingCard } from '../../components/GenerationPendingCard';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import savedVideoGenerations from './savedVideoGenerations.json';
 import { ComposerTextarea } from '../../components/ComposerTextarea';
 import { LazyImage } from '../../components/LazyImage';
 import { MessageAction } from '../../components/MessageAction';
-import { VideoDuration } from '../../components/VideoDuration';
-import { ImageAspectGrid, ImageAspectPicker } from './ImageAspectGrid';
+import { GenerationOptionsPicker } from './GenerationOptionsPicker';
 import { DesignFeed, generationsByKind, type FeedCard, type FeedTab } from './DesignFeed';
 import {
   prepareComposerTemplate,
@@ -30,12 +32,9 @@ import { ComposerAttachment, ComposerAttachmentRow } from '../../components/Comp
 import { GenerationElapsed } from '../../components/GenerationElapsed';
 import { ModelPickerList } from '../catalog/ModelPickerList';
 import { useComposerMenu } from '../../components/useComposerMenu';
-import { ModelField } from '../catalog/ModelField';
-import { followsReferenceRatio, optionFields, referenceMinimum, referenceLimit } from '../catalog/schema';
-import { bananaRatios } from './bananaSettings';
+import { followsReferenceRatio, referenceLimit } from '../catalog/schema';
 import './banana-workspace.css';
 import './seedance-workspace.css';
-import { videoRatios, videoShapes } from './videoMenus';
 import '../catalog/model-favorites.css';
 import { readFileRecipe, readRecipes, variantGroups, type IGenerationRecipe } from './variants';
 import {
@@ -54,7 +53,7 @@ import { api } from '../../lib/api';
 import type { IConversation, IGnosisFile, IModelDescription, MediaKind } from '../../lib/types';
 import { favoritesFirst, findTemplateModel, modelKey, modelTitle } from '../catalog/presentation';
 import { useConversationError } from './useConversationError';
-import { choices, modelRatios, ratioSizes, sizeRatio, suggestedRatios } from '../content-studio/controls';
+import { modelRatios, ratioSizes, sizeRatio } from '../content-studio/controls';
 import { usePublishedTemplates } from '../content-studio/publishedTemplates';
 import type { ITemplate, ITemplateCard } from '../content-studio/materials';
 
@@ -111,6 +110,7 @@ export function MediaWorkspace({
   onSubmit,
   onRepeat,
   promptInput,
+  payerButton,
   children,
 }: {
   kind: MediaKind;
@@ -151,6 +151,7 @@ export function MediaWorkspace({
   onSubmit: (onStarted: () => void) => void;
   onRepeat: (file: IGnosisFile, input?: IGenerationRecipe['workspaceInput']) => void;
   promptInput: RefObject<HTMLTextAreaElement | null>;
+  payerButton?: ReactNode;
   children?: ReactNode;
 }): ReactElement {
   const navigate = useNavigate();
@@ -210,7 +211,7 @@ export function MediaWorkspace({
     if (conversation?.id) setFeedTab('generations');
   }, [conversation?.id]);
   const showHistory = banana || seedance || feedTab === 'generations';
-  const [settingsOpen, setSettingsOpen] = useState(false);
+
   const [mobileImageWall, setMobileImageWall] = useState(false);
   const [bottom, setBottom] = useState(234);
   const selected = imageTemplates.find((item) => item.id === templateId);
@@ -237,12 +238,6 @@ export function MediaWorkspace({
   }, [appliedCardId, promptInput]);
   const needsTemplateImages = missingPhotos > 0;
   const [notice, setNotice] = useState('');
-  const [emptyPromptTime, setEmptyPromptTime] = useState(0);
-  useEffect(() => {
-    if (!emptyPromptTime) return;
-    const timer = window.setTimeout(() => setEmptyPromptTime(0), 2800);
-    return () => window.clearTimeout(timer);
-  }, [emptyPromptTime]);
   const conversationError = useConversationError(conversation);
   const [answerView, setAnswerView] = useState<string>();
   useEffect(() => setAnswerView(undefined), [conversation?.id]);
@@ -358,58 +353,25 @@ export function MediaWorkspace({
     const measure = () => {
       const compact = window.matchMedia('(max-width: 780px)').matches;
       setMobileImageWall(compact);
-      if (!compact) setSettingsOpen(false);
+
       const dockOffset = dock.current ? Number.parseFloat(getComputedStyle(dock.current).bottom) : 72;
       setBottom((dock.current?.offsetHeight || 146) + dockOffset + 16);
     };
+    const stopMeasuringRoom = observeComposerPanelRoom(dock.current);
     const observer = new ResizeObserver(measure);
     if (root.current) observer.observe(root.current);
     if (dock.current) observer.observe(dock.current);
     measure();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      stopMeasuringRoom?.();
+    };
   }, []);
   const fields = model?.schema.properties?.options?.properties || {};
   const sizes = ratioSizes(model);
-  const ratios = fields.aspectRatio ? choices(fields.aspectRatio, suggestedRatios) : [...sizes.keys()];
-  if (typeof options.size === 'string' && !fields.aspectRatio && !sizes.has(sizeRatio(options.size))) {
-    sizes.set(sizeRatio(options.size), options.size);
-    ratios.push(sizeRatio(options.size));
-  }
   const referenceRatio = followsReferenceRatio(model, references.length);
-  const ratio = referenceRatio
-    ? ''
-    : String(options.aspectRatio || (options.size ? sizeRatio(String(options.size)) : ''));
-  const qualityKey = fields.resolution
-    ? 'resolution'
-    : fields.quality
-      ? 'quality'
-      : fields.imageSize
-        ? 'imageSize'
-        : '';
-  const quality = qualityKey
-    ? choices(fields[qualityKey], [String(fields[qualityKey].default || '')].filter(Boolean))
-    : [];
-  const durations = choices(fields.duration, [4, 6, 8, 10, 15]);
-  const soundOptions = choices(fields.generateAudio, [false, true]);
-  const frameLimit = fields.frameImages?.maxItems ?? 0;
+  const ratio = referenceRatio ? '' : String(options.aspectRatio || sizeRatio(String(options.size || '')));
   const photoCount = references.filter((file) => file.type === 'IMAGE').length;
-  const limits =
-    video && model && !references.length && !templateReference && !templateCard && !selected
-      ? [
-          durations.length ? `До ${fields.duration?.maximum ?? Math.max(...durations)} с` : '',
-          frameLimit && !missingPhotos && !referenceMinimum(model)
-            ? frameLimit > 1
-              ? 'Начальный и конечный кадры по желанию'
-              : 'Начальный кадр по желанию'
-            : '',
-          fields.inputReferences?.maxItems ? `До ${fields.inputReferences.maxItems} референсов` : '',
-          soundOptions.length === 1 ? (soundOptions[0] ? 'Со звуком' : 'Без звука') : '',
-        ]
-          .filter(Boolean)
-          .join(' · ')
-      : '';
-  const chooseRatio = (value: string) =>
-    onOptions({ ...options, ...(fields.aspectRatio ? { aspectRatio: value } : { size: sizes.get(value) }) });
   const [templateGlowActive, setTemplateGlowActive] = useState(false);
   const templateGlowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(templateGlowTimer.current), []);
@@ -530,6 +492,7 @@ export function MediaWorkspace({
           >
             <Media file={file} />
           </button>
+          {file.origin?.groupFallback && <p role="status">{GROUP_FALLBACK_NOTICE}</p>}
           <FileActions file={file} repeatDisabled={busy} onRepeat={() => repeatFile(file)} />
         </article>
       )),
@@ -541,6 +504,7 @@ export function MediaWorkspace({
       (_, index) => (
         <GenerationPendingCard
           key={`pending:${pendingTasks[index]?.id || index}`}
+          taskId={pendingTasks[index]?.id}
           ratio={
             (conversation && !pendingTasks[index] && conversationFrameRatio(conversation, kind)) ||
             ratio ||
@@ -606,99 +570,7 @@ export function MediaWorkspace({
         ]
       : []),
   ];
-  const grouped = mobileImageWall && !video && !banana;
   const compactTools = mobileImageWall && !banana;
-  const resolutionSetting = video && choices(fields.resolution, []).length > 0 && (
-    <ImageMenu
-      asField={compactTools || mediaComposer}
-      label={String(options.resolution || 'Разрешение')}
-      name="Разрешение"
-      note="Размер видео. Влияет на детализацию и стоимость."
-      values={choices(fields.resolution, []).map(String)}
-      selection={String(options.resolution || '')}
-      disabled={busy || !choices(fields.resolution, []).length}
-      onSelect={(value) => onOptions({ ...options, resolution: value })}
-    />
-  );
-  const shapeSetting = video && (
-    <ImageMenu
-      asField={compactTools || mediaComposer}
-      label={shape === 'sequence' ? 'Набор сцен' : 'Один кадр'}
-      name="Структура ролика"
-      note="Как собрать ролик внутри выбранной длины. На выходе всегда один файл."
-      descriptions={videoShapes}
-      values={['Один кадр', 'Набор сцен']}
-      selection={shape === 'template' ? undefined : shape === 'sequence' ? 'Набор сцен' : 'Один кадр'}
-      disabled={busy}
-      onSelect={(value) => onShape?.(value === 'Набор сцен' ? 'sequence' : 'single')}
-    />
-  );
-  const videoSettings = video && (
-    <>
-      <VideoDuration
-        values={durations}
-        value={Number(options.duration || 0)}
-        disabled={busy}
-        mobile={compactTools}
-        label="Длина ролика"
-        onChange={(duration) => {
-          if (feedTemplate && boundTemplate && composerTemplate) {
-            const text = updateFeedDuration(prompt, feedTemplate.prompt, Number(options.duration), duration);
-            if (text !== prompt) {
-              onPrompt(text);
-              onComposerTemplate({ ...rebaseComposerTemplate(boundTemplate, text), id: composerTemplate.id });
-            }
-          }
-          onOptions({ ...options, duration });
-        }}
-      />
-      {soundOptions.length > 0 && (
-        <button
-          className="cw-chip"
-          type="button"
-          aria-label="Звук"
-          aria-pressed={!!options.generateAudio}
-          disabled={busy || soundOptions.length < 2}
-          onClick={() => onOptions({ ...options, generateAudio: !options.generateAudio })}
-        >
-          {options.generateAudio ? (mediaComposer ? 'Звук' : 'Со звуком') : 'Без звука'}
-        </button>
-      )}
-      {(!mediaComposer || compactTools) && resolutionSetting}
-      {(!mediaComposer || compactTools) && shapeSetting}
-    </>
-  );
-  const qualityField = !video && quality.length > 0 && (
-    <label className="setting-field">
-      <span>Качество</span>
-      <SelectControl
-        disabled={busy}
-        value={String(options[qualityKey] || quality[0])}
-        onChange={(event) => onOptions({ ...options, [qualityKey]: event.target.value })}
-      >
-        {quality.map((value) => (
-          <option key={value} value={value}>
-            {value}
-          </option>
-        ))}
-      </SelectControl>
-    </label>
-  );
-  const aspectGrid = (close: () => void) => (
-    <ImageAspectGrid
-      values={ratios}
-      selected={ratio}
-      disabled={!!busy || !!referenceRatio}
-      onSelect={(value) => {
-        chooseRatio(value);
-        close();
-      }}
-    />
-  );
-  const extraSettings =
-    grouped && model
-      ? optionFields(model).filter(([key]) => !['size', 'aspectRatio', qualityKey].includes(key))
-      : [];
   const visibleFiles = showHistory ? fileCards : [];
   const imageFeed = mediaComposer && !video;
   const feedUsesMasonry = mediaComposer && feedTab === 'generations';
@@ -860,7 +732,7 @@ export function MediaWorkspace({
         onSubmit={(e) => {
           e.preventDefault();
           if (mediaComposer && !prompt.trim() && !selected && !(video && references.length)) {
-            setEmptyPromptTime(Date.now());
+            showNotification(video ? 'Опишите сцену ролика' : 'Напишите, что нарисовать');
             promptInput.current?.focus();
             return;
           }
@@ -871,11 +743,6 @@ export function MediaWorkspace({
           submitTemplate();
         }}
       >
-        {!!emptyPromptTime && (
-          <div className="image-composer-toast" role="status">
-            {video ? 'Опишите сцену ролика' : 'Напишите, что нарисовать'}
-          </div>
-        )}
         <div className={appliedCard ? 'cw-field feed-template-fields' : 'cw-field'}>
           {appliedCard ? (
             <AppliedTemplate
@@ -899,7 +766,6 @@ export function MediaWorkspace({
               photoDisabled={busy || !!unavailable}
               photoCount={photoCount}
               missingPhotos={missingPhotos}
-              video={video}
               onReset={onResetComposerTemplate}
               onAdd={() => onLibrary(true)}
             >
@@ -932,7 +798,6 @@ export function MediaWorkspace({
                   ...rebaseComposerTemplate(boundTemplate, text),
                   id: composerTemplate.id,
                 });
-              if (emptyPromptTime) setEmptyPromptTime(0);
               onPrompt(text);
             }}
             placeholder={
@@ -979,95 +844,70 @@ export function MediaWorkspace({
                 </UploadButtonContent>
               </button>
             )}
-            <MediaModelPicker
-              label={
-                model
-                  ? modelTitle(model)
-                  : banana
-                    ? 'Nano Banana 2'
-                    : seedance
-                      ? 'Seedance 2.5'
-                      : 'Выбрать модель'
-              }
-              name="Модель"
-              disabled={busy}
-              models={models}
-              kind={kind}
-              mobile={mobileImageWall && !mediaComposer}
-              composer={mediaComposer}
-              selected={model && modelKey(model)}
-              favorites={prefs.value.favoriteModels}
-              onFavorite={prefs.toggleFavoriteModel}
-              onSelect={(key) => {
-                const chosen = models.find((m) => modelKey(m) === key);
-                if (chosen) onModel(chosen);
-              }}
-            />
-            {compactTools &&
-              (video || ratios.length > 0 || quality.length > 0 || extraSettings.length > 0) && (
-                <button
-                  type="button"
-                  className="cw-chip"
-                  aria-haspopup="dialog"
-                  aria-expanded={settingsOpen}
-                  onClick={(event) => {
-                    event.currentTarget.focus({ preventScroll: true });
-                    setSettingsOpen(true);
-                  }}
-                >
-                  Ещё
-                </button>
-              )}
-            {!compactTools && mediaComposer && (video || ratios.length > 0 || quality.length > 0) && (
-              <ImageAspectPicker value={ratio} referenceRatio={!!referenceRatio} disabled={busy}>
-                {(close) => (
-                  <>
-                    {aspectGrid(close)}
-                    {qualityField}
-                    {video && resolutionSetting}
-                    {video && shapeSetting}
-                    {limits && <p className="video-model-limits">{limits}</p>}
-                  </>
-                )}
-              </ImageAspectPicker>
-            )}
-            {!mediaComposer && !compactTools && (!!ratios.length || banana) && (
-              <ImageMenu
+            <div className="model-settings-control" role="group" aria-label="Модель и настройки">
+              <MediaModelPicker
                 label={
-                  referenceRatio
-                    ? 'По исходному кадру'
-                    : ratio || (banana ? (user ? 'Не задаётся' : '1:1') : 'Стороны')
+                  model
+                    ? modelTitle(model)
+                    : banana
+                      ? 'Nano Banana 2'
+                      : seedance
+                        ? 'Seedance 2.5'
+                        : 'Выбрать модель'
                 }
-                name="Стороны"
-                note={
-                  banana
-                    ? 'Форма картинки: квадрат, вертикаль или ширина.'
-                    : video
-                      ? 'Форма кадра: вертикаль, квадрат или ширина.'
-                      : undefined
-                }
-                descriptions={video ? videoRatios : undefined}
-                values={banana ? [...new Set([...bananaRatios, ...ratios])] : ratios}
-                allowedValues={banana ? ratios : undefined}
-                ratioIcons={banana}
-                selection={ratio}
-                disabled={busy || referenceRatio || !ratios.length}
-                onSelect={chooseRatio}
+                name="Модель"
+                disabled={busy}
+                models={models}
+                kind={kind}
+                mobile={mobileImageWall && !mediaComposer}
+                composer={mediaComposer}
+                selected={model && modelKey(model)}
+                favorites={prefs.value.favoriteModels}
+                onFavorite={prefs.toggleFavoriteModel}
+                onSelect={(key) => {
+                  const chosen = models.find((m) => modelKey(m) === key);
+                  if (chosen) onModel(chosen);
+                }}
               />
-            )}
-            {banana && (
-              <ImageMenu
-                label={String(options[qualityKey] || quality[0] || (user ? 'Не задаётся' : '1K'))}
-                name={banana ? 'Размер' : 'Качество'}
-                note={banana ? 'Крупность файла. 1K быстрее, 4K детальнее.' : undefined}
-                values={quality.map(String)}
-                selection={String(options[qualityKey])}
-                disabled={busy || !quality.length}
-                onSelect={(value) => onOptions({ ...options, [qualityKey]: value })}
+              <GenerationOptionsPicker
+                model={model}
+                kind={kind}
+                options={options}
+                disabled={busy}
+                referenceRatio={referenceRatio}
+                describe={!references.length && !templateReference && !templateCard && !selected}
+                shape={shape}
+                onShape={(value) => onShape?.(value)}
+                onChange={(key, value) => {
+                  if (
+                    key === 'duration' &&
+                    typeof value === 'number' &&
+                    feedTemplate &&
+                    boundTemplate &&
+                    composerTemplate
+                  ) {
+                    const text = updateFeedDuration(
+                      prompt,
+                      feedTemplate.prompt,
+                      Number(options.duration),
+                      value,
+                    );
+                    if (text !== prompt) {
+                      onPrompt(text);
+                      onComposerTemplate({
+                        ...rebaseComposerTemplate(boundTemplate, text),
+                        id: composerTemplate.id,
+                      });
+                    }
+                  }
+                  if (key === 'aspectRatio' && !fields.aspectRatio)
+                    onOptions({ ...options, size: sizes.get(String(value)) ?? options.size });
+                  else onOptions({ ...options, [key]: value });
+                }}
               />
-            )}
-            {!compactTools && videoSettings}
+            </div>
           </div>
+          {payerButton}
           <button
             className="cw-send"
             type="submit"
@@ -1109,50 +949,6 @@ export function MediaWorkspace({
           </p>
         )}
       </form>
-      {compactTools && (
-        <Modal
-          swipeToClose
-          open={settingsOpen}
-          title={video ? 'Кадр, длина и звук' : 'Ещё настройки'}
-          className={`studio-mobile-sheet image-settings-sheet ${mediaComposer ? 'design-image-settings' : ''}`}
-          onClose={() => setSettingsOpen(false)}
-        >
-          {video && <p className="aspect-title">Размер кадра</p>}
-          {mediaComposer && aspectGrid(() => setSettingsOpen(false))}
-          {!mediaComposer && ratios.length > 0 && (
-            <label className="setting-field">
-              <span>Соотношение сторон</span>
-              <SelectControl
-                disabled={busy || referenceRatio}
-                value={ratio}
-                onChange={(event) => chooseRatio(event.target.value)}
-              >
-                {!ratio && (
-                  <option value="" disabled>
-                    {referenceRatio ? 'По исходному кадру' : 'По умолчанию'}
-                  </option>
-                )}
-                {ratios.map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </SelectControl>
-            </label>
-          )}
-          {videoSettings}
-          {qualityField}
-          {extraSettings.map(([key, schema]) => (
-            <ModelField
-              key={key}
-              name={key}
-              schema={schema}
-              value={options[key]}
-              onChange={(value) => onOptions({ ...options, [key]: value })}
-            />
-          ))}
-        </Modal>
-      )}
       {answerView && (
         <Modal
           title="Ответ по запросу"
@@ -1308,7 +1104,11 @@ export function ImageMenu({
         {models && <ChevronDown size={12} />}
       </button>
       {open && (
-        <div className="cw-model-menu" role="listbox" aria-label={name}>
+        <div
+          className={models ? 'cw-model-menu panel-scroll' : 'cw-model-menu'}
+          role="listbox"
+          aria-label={name}
+        >
           {note && <p className="image-menu-note">{note}</p>}
           {autoOption && (
             <button
@@ -1375,7 +1175,7 @@ export function ImageMenu({
                     {descriptions[value] && <small>{descriptions[value]}</small>}
                   </span>
                 ) : (
-                  value
+                  <span className="menu-label">{value}</span>
                 )}
                 <i className="image-choice-mark" aria-hidden="true" />
               </button>

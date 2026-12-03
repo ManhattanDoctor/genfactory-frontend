@@ -38,7 +38,6 @@
 .shell-navigation {
   min-height: 0;
   overflow-y: auto;
-  scrollbar-width: thin;
   padding: 0;
 }
 .shell-nav-item {
@@ -214,7 +213,6 @@
 }
 .home-task:focus-within {
   border-color: var(--focus-border);
-  box-shadow: var(--focus-shadow);
 }
 .home-task textarea {
   flex: 1;

@@ -1,3 +1,4 @@
+import { PickerOptionLabel } from './PickerOptionLabel';
 import { LazyImage } from '../../components/LazyImage';
 import { MODEL_SEARCH_MIN_COUNT } from './presentation';
 import { Fragment, useState } from 'react';
@@ -98,11 +99,7 @@ export function ModelPickerList({
                     <Box size={18} />
                   </span>
                 )}
-                <span className="gf-model-copy">
-                  <span className="gf-model-heading">
-                    <span className="gf-model-name">{title}</span>
-                  </span>
-                  {summary && <small className="gf-model-summary">{summary}</small>}
+                <PickerOptionLabel title={title} summary={summary}>
                   <span className="gf-model-tags">
                     {' '}
                     {(tags ?? (/\b(fast|turbo|highspeed)\b/i.test(model) ? ['Быстро'] : [])).map((tag) => (
@@ -111,7 +108,7 @@ export function ModelPickerList({
                       </span>
                     ))}
                   </span>
-                </span>
+                </PickerOptionLabel>
                 {!onClose && (
                   <span aria-hidden="true" className="gf-model-check">
                     {selected === id && <Check size={12} />}
@@ -119,6 +116,11 @@ export function ModelPickerList({
                 )}
               </button>
               <div className="gf-model-actions">
+                {onClose && selected === id && (
+                  <span aria-hidden="true" className="gf-model-check">
+                    <Check size={18} strokeWidth={2.5} />
+                  </span>
+                )}
                 {onFavorite && (
                   <button
                     type="button"
@@ -128,11 +130,6 @@ export function ModelPickerList({
                   >
                     <Heart size={onClose ? 18 : 16} fill={favorite ? 'currentColor' : 'none'} />
                   </button>
-                )}
-                {onClose && selected === id && (
-                  <span aria-hidden="true" className="gf-model-check">
-                    <Check size={12} />
-                  </span>
                 )}
                 {onInfo && (
                   <button

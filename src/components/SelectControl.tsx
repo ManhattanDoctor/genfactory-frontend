@@ -1,11 +1,14 @@
 import type { ComponentProps, ReactNode } from 'react';
 import { ChevronDown } from 'lucide-react';
-export function SelectControl({
+function SelectFrame({
   leading,
   className = '',
   children,
-  ...props
-}: ComponentProps<'select'> & { leading?: ReactNode }) {
+}: {
+  leading?: ReactNode;
+  className?: string;
+  children: ReactNode;
+}) {
   return (
     <div className={`select-control ${leading ? 'with-leading' : ''} ${className}`}>
       {leading && (
@@ -13,8 +16,29 @@ export function SelectControl({
           {leading}
         </span>
       )}
-      <select {...props}>{children}</select>
+      {children}
       <ChevronDown className="select-chevron" size={16} aria-hidden="true" />
     </div>
+  );
+}
+
+export function SelectControl({
+  leading,
+  className,
+  children,
+  ...props
+}: ComponentProps<'select'> & { leading?: ReactNode }) {
+  return (
+    <SelectFrame leading={leading} className={className}>
+      <select {...props}>{children}</select>
+    </SelectFrame>
+  );
+}
+
+export function SelectDialogButton(props: ComponentProps<'button'>) {
+  return (
+    <SelectFrame>
+      <button {...props} type="button" aria-haspopup="dialog" />
+    </SelectFrame>
   );
 }

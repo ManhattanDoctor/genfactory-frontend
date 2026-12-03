@@ -78,22 +78,19 @@ export function StudioQuestionCard({
             disabled={inactive}
             onChange={() => setSelected(null)}
           />
-          <div className="msg-choice-copy">
-            <label htmlFor={name + '-custom'} className="msg-choice-title">
-              Свой вариант
-            </label>
-            <span className="msg-choice-body">Кратко опишите, как сделать кадр или ролик</span>
-            <textarea
-              className="msg-choice-custom-input"
-              aria-label="Свой ответ"
-              placeholder="Например: чашка слева, за окном закат, без текста на этикетке"
-              value={customText}
-              maxLength={2000}
-              rows={3}
-              disabled={inactive || choice !== null}
-              onChange={(event) => setCustom(event.target.value)}
-            />
-          </div>
+          <label htmlFor={name + '-custom'} className="msg-choice-title">
+            Свой вариант
+          </label>
+          <textarea
+            className="msg-choice-custom-input"
+            aria-label="Свой ответ"
+            placeholder="Например: чашка слева, за окном закат, без текста на этикетке"
+            value={customText}
+            maxLength={2000}
+            rows={3}
+            disabled={inactive || choice !== null}
+            onChange={(event) => setCustom(event.target.value)}
+          />
         </div>
         {resolved !== undefined ? (
           <p className="msg-choice-hint">Вариант выбран</p>
