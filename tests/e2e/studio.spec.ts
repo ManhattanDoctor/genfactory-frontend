@@ -4523,24 +4523,22 @@ test(
     await page.setViewportSize({ width: 320, height: 640 });
     await page.goto('/chat');
     await page.getByRole('button', { name: 'Видео', exact: true }).click();
-    await page.getByRole('button', { name: 'Ещё', exact: true }).click();
-    const sheet = page.getByRole('dialog', { name: 'Кадр и длина' });
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+    const sheet = page.getByRole('dialog', { name: 'Настройки', exact: true });
     const stepper = sheet.getByRole('group', { name: 'Длительность видео' });
-    const sound = sheet.getByRole('button', { name: 'Без звука', exact: true });
-    const scenes = sheet.getByRole('button', { name: 'Один кадр', exact: true });
-    await expect(sound).toBeVisible();
+    const scenes = sheet.getByRole('combobox', { name: 'Структура ролика' });
+    await expect(scenes).toBeVisible();
 
     const durationBox = (await stepper.boundingBox())!;
-    const soundBox = (await sound.boundingBox())!;
     const scenesBox = (await scenes.boundingBox())!;
-    expect(soundBox.y - durationBox.y - durationBox.height).toBeGreaterThanOrEqual(8);
-    expect(scenesBox.x - soundBox.x - soundBox.width).toBeGreaterThanOrEqual(8);
-
-    await sound.click();
-    await sheet.getByRole('option', { name: 'Со звуком', exact: true }).click();
-    await scenes.click();
-    await sheet.getByRole('option', { name: 'Набор сцен', exact: true }).click();
-    await expect(sheet.getByRole('button', { name: 'Набор сцен', exact: true })).toBeVisible();
+    expect(scenesBox.y - durationBox.y - durationBox.height).toBeGreaterThanOrEqual(8);
+    for (const box of [durationBox, scenesBox]) {
+      expect(box.x).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width).toBeLessThanOrEqual(320);
+    }
+    await stepper.getByRole('button', { name: 'Длиннее' }).click();
+    await scenes.selectOption('sequence');
+    await expect(scenes).toHaveValue('sequence');
   },
 );
 
