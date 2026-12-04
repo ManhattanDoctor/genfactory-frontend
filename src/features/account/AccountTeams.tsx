@@ -291,9 +291,8 @@ function TeamTransfer({
     <Modal
       title="Пополнить баланс команды"
       className="account-form-dialog"
-      onClose={() => {
-        if (!transfer.isPending) onClose();
-      }}
+      closeDisabled={transfer.isPending}
+      onClose={onClose}
     >
       <form
         className="file-form"
@@ -335,8 +334,8 @@ function TeamTransfer({
           <button type="button" className="button" disabled={transfer.isPending} onClick={onClose}>
             Отмена
           </button>
-          <button className="button primary" disabled={!valid}>
-            {transfer.isPending ? 'Переводим…' : 'Перевести'}
+          <button className="button primary" disabled={!valid} aria-busy={transfer.isPending}>
+            Перевести
           </button>
         </ModalFooter>
       </form>
@@ -414,6 +413,14 @@ function TeamEditor({
           team && cache.invalidateQueries({ queryKey: ['groups', userId, team.id], exact: true }),
         ]);
       }
+      const message = {
+        create: 'Команда создана',
+        rename: 'Название команды изменено',
+        add: 'Участник добавлен',
+        edit: 'Настройки участника сохранены',
+        remove: 'Участник исключён',
+      }[editor.kind];
+      showNotification(message);
       onClose();
       if (id !== undefined) onCreated?.(id);
     },
@@ -426,13 +433,7 @@ function TeamEditor({
     remove: 'Исключить участника?',
   }[editor.kind];
   return (
-    <Modal
-      className="account-form-dialog"
-      title={title}
-      onClose={() => {
-        if (!save.isPending) onClose();
-      }}
-    >
+    <Modal className="account-form-dialog" title={title} closeDisabled={save.isPending} onClose={onClose}>
       <form
         className="file-form"
         onSubmit={(event) => {
@@ -518,16 +519,14 @@ function TeamEditor({
           <button type="button" className="button" disabled={save.isPending} onClick={onClose}>
             Отмена
           </button>
-          <button className="button primary" disabled={!valid || save.isPending}>
-            {save.isPending
-              ? 'Сохраняем…'
-              : removing
-                ? 'Исключить'
-                : adding
-                  ? 'Добавить'
-                  : editor.kind === 'create'
-                    ? 'Создать'
-                    : 'Сохранить'}
+          <button className="button primary" disabled={!valid || save.isPending} aria-busy={save.isPending}>
+            {removing
+              ? 'Исключить'
+              : adding
+                ? 'Добавить'
+                : editor.kind === 'create'
+                  ? 'Создать'
+                  : 'Сохранить'}
           </button>
         </ModalFooter>
       </form>

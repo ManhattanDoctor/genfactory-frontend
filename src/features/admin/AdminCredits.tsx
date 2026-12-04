@@ -153,12 +153,7 @@ export default function AdminCredits({ session }: { session: string }) {
       )}
       {notice && <p role={uncertain ? 'alert' : 'status'}>{notice}</p>}
       {confirming && user && minor && (
-        <Modal
-          title="Подтвердить начисление"
-          onClose={() => {
-            if (!pending) setConfirming(false);
-          }}
-        >
+        <Modal title="Подтвердить начисление" closeDisabled={pending} onClose={() => setConfirming(false)}>
           <p>
             Начислить <strong>{formatBalance(minor, 'RUB')} GF</strong> пользователю{' '}
             <strong>{user.login}</strong> (ID {user.id})?
@@ -167,8 +162,13 @@ export default function AdminCredits({ session }: { session: string }) {
             <button className="button" disabled={pending} onClick={() => setConfirming(false)}>
               Отмена
             </button>
-            <button className="button primary" disabled={pending} onClick={() => void grant()}>
-              {pending ? 'Начисляем…' : 'Подтвердить'}
+            <button
+              className="button primary"
+              aria-busy={pending}
+              disabled={pending}
+              onClick={() => void grant()}
+            >
+              Подтвердить
             </button>
           </ModalFooter>
         </Modal>

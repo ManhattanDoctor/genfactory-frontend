@@ -235,7 +235,12 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
         </header>
       )}
       {creating && (
-        <Modal className="template-create-dialog" title="Создать шаблон" onClose={closeCreate}>
+        <Modal
+          className="template-create-dialog"
+          title="Создать шаблон"
+          closeDisabled={create.isPending}
+          onClose={closeCreate}
+        >
           <form
             className="file-form"
             onSubmit={(event) => {

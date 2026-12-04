@@ -114,13 +114,15 @@
   padding: 8px 14px;
   border: 0;
   border-radius: 12px;
-  background: #2a2b30;
-  color: #f4f4f5;
   font: inherit;
   font-size: 14px;
   box-shadow: none;
 }
-.template-dialog .button:hover {
+.template-dialog .button:not(.primary) {
+  background: #2a2b30;
+  color: #f4f4f5;
+}
+.template-dialog .button:not(.primary):hover {
   background: #35363b;
 }
 .template-dialog .text-button {
@@ -129,12 +131,7 @@
   font-size: 13px;
 }
 .template-dialog .button.primary {
-  background: #d2f800;
-  color: #111;
   font-weight: 500;
-}
-.template-dialog .button.primary:hover {
-  background: #c5e900;
 }
 .template-duration {
   display: flex;

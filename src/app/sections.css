@@ -2311,21 +2311,16 @@ dialog.modal:is(.folder-create-dialog, .template-create-dialog) .modal-footer {
 dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .modal-footer .button {
   min-height: 44px;
   padding: 0 16px;
-  border: 1px solid rgba(244, 244, 240, 0.1);
-  background: rgba(244, 244, 240, 0.06);
-  color: var(--gf-text);
   font-size: 14px;
   font-weight: 650;
   border-radius: 12px;
 }
-dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .modal-footer .primary {
-  border: 0;
-  background: var(--gf-accent);
-  color: #111;
-}
-dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .modal-footer .primary:disabled {
-  opacity: 0.4;
-  cursor: not-allowed;
+dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog)
+  .modal-footer
+  .button:not(.primary) {
+  border: 1px solid rgba(244, 244, 240, 0.1);
+  background: rgba(244, 244, 240, 0.06);
+  color: var(--gf-text);
 }
 
 .gf-section-main .library-page > .file-browser {

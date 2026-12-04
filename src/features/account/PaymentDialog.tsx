@@ -84,7 +84,12 @@ export function PaymentDialog({
   };
   const valid = /^\d+$/.test(amount) && Number(amount) >= 100 && Number(amount) <= 999999;
   return (
-    <Modal title="Пополнить баланс" className="account-form-dialog" onClose={onClose}>
+    <Modal
+      title="Пополнить баланс"
+      className="account-form-dialog"
+      closeDisabled={create.isPending}
+      onClose={onClose}
+    >
       {orderId ? (
         result === 'credited' ? (
           <p role="status">Средства зачислены на ваш баланс.</p>
@@ -141,15 +146,16 @@ export function PaymentDialog({
             </p>
           )}
           <ModalFooter>
-            <button className="button" onClick={onClose}>
+            <button className="button" disabled={create.isPending} onClick={onClose}>
               Отмена
             </button>
             <button
               className="button primary"
+              aria-busy={create.isPending}
               disabled={!valid || create.isPending || !canTopUp}
               onClick={() => create.mutate()}
             >
-              {create.isPending ? 'Открываем оплату…' : 'Оплатить'}
+              Оплатить
             </button>
           </ModalFooter>
         </>

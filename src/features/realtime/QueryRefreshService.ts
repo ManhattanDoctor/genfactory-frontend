@@ -8,6 +8,7 @@ import type {
   ITaskExecution,
   ITaskFinished,
 } from '../../lib/types';
+import { showNotification } from '../../components/Notification';
 import { apiErrorMessage } from '../../lib/errorMessages';
 import { refreshFilePreview } from './filePreviewRefresh';
 import { matchesRefresh, refreshTargets, taskConversationId, type RefreshTarget } from './refreshTargets';
@@ -71,6 +72,7 @@ const resources = [
 
 /** Session-scoped cache updates and reconciliation policy, independent of React. */
 export class QueryRefreshService {
+  private readonly notifiedMemberships = new Set<number>();
   private readonly recentEvents = new Set<string>();
   private readonly pending = new Map<string, RefreshTarget>();
   private readonly previewRequests = new Set<number>();
@@ -151,6 +153,17 @@ export class QueryRefreshService {
     const listKey = ['groups', this.userId];
     const detail = this.client.getQueryState<Team>(detailKey);
     const list = this.client.getQueryState<ISessionGroup[]>(listKey);
+    if (
+      added &&
+      group?.member?.userId === this.userId &&
+      group.ownerId !== this.userId &&
+      group.name &&
+      !(Array.isArray(list?.data) && list.data.some((team) => team.id === id)) &&
+      !this.notifiedMemberships.has(id)
+    ) {
+      this.notifiedMemberships.add(id);
+      showNotification(`Вас добавили в команду «${group.name}»`);
+    }
     if (!added && (!complete || detail?.data?.budget !== group.budget))
       this.enqueue([{ resource: 'group-transactions', id }]);
     if (detail) {
@@ -182,6 +195,7 @@ export class QueryRefreshService {
       this.schedule(['groups']);
       return;
     }
+    this.notifiedMemberships.delete(id);
     const key = ['groups', this.userId];
     const list = this.client.getQueryState<Team[]>(key);
     if (Array.isArray(list?.data) && list.fetchStatus === 'idle' && !list.isInvalidated)

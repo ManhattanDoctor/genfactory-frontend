@@ -19,14 +19,7 @@ export function FolderPicker({ title, confirmLabel, disabled, error, onSelect, o
   const [preview, setPreview] = useState<IGnosisFile>();
   return createPortal(
     <>
-      <Modal
-        title={title}
-        onClose={() => {
-          if (!disabled) onClose();
-        }}
-        wide
-        className="file-move-dialog"
-      >
+      <Modal title={title} closeDisabled={disabled} onClose={onClose} wide className="file-move-dialog">
         <div className="file-form">
           <FileBrowser folderPicker onOpen={setPreview} onTrailChange={setTrail} />
           {error && <p role="alert">{error}</p>}

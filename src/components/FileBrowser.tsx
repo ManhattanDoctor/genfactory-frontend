@@ -737,6 +737,7 @@ export function FileBrowser({
       {confirmBatch && (
         <Modal
           title="Удалить выбранные файлы"
+          closeDisabled={busy}
           onClose={() => {
             if (!batchLock.current) setConfirmBatch(false);
           }}
@@ -760,9 +761,10 @@ export function FileBrowser({
               type="button"
               className="button primary"
               disabled={busy}
+              aria-busy={busy}
               onClick={() => void removeBatch()}
             >
-              {busy ? 'Удаление…' : 'Удалить безвозвратно'}
+              Удалить безвозвратно
             </button>
           </ModalFooter>
         </Modal>
@@ -811,9 +813,8 @@ export function FileBrowser({
         <Modal
           title="Новая папка"
           className="folder-create-dialog"
-          onClose={() => {
-            if (!busy) setAction(undefined);
-          }}
+          closeDisabled={busy}
+          onClose={() => setAction(undefined)}
         >
           <form
             className="file-form"
@@ -845,8 +846,13 @@ export function FileBrowser({
               <button type="button" className="button" disabled={busy} onClick={() => setAction(undefined)}>
                 Отмена
               </button>
-              <button type="submit" className="button primary" disabled={busy || name.trim().length < 3}>
-                {busy ? 'Создаём…' : 'Создать'}
+              <button
+                type="submit"
+                className="button primary"
+                aria-busy={busy}
+                disabled={busy || name.trim().length < 3}
+              >
+                Создать
               </button>
             </ModalFooter>
           </form>

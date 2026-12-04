@@ -72,12 +72,21 @@ export function Dialog({
   );
 }
 
-export function CloseButton({ onClose, className }: { onClose: () => void; className?: string }) {
+export function CloseButton({
+  onClose,
+  className,
+  disabled,
+}: {
+  onClose: () => void;
+  className?: string;
+  disabled?: boolean;
+}) {
   return (
     <button
       type="button"
       className={className ? `icon-button ${className}` : 'icon-button'}
       onClick={onClose}
+      disabled={disabled}
       aria-label="Закрыть"
     >
       <X size={20} />
@@ -89,6 +98,7 @@ export function Modal({
   title,
   children,
   onClose,
+  closeDisabled = false,
   wide = false,
   open = true,
   headerActions,
@@ -100,6 +110,7 @@ export function Modal({
   title: string;
   children: ReactNode;
   onClose: () => void;
+  closeDisabled?: boolean;
   wide?: boolean;
   open?: boolean;
   headerActions?: ReactNode;
@@ -107,12 +118,21 @@ export function Modal({
   hideHeader?: boolean;
 }): ReactElement {
   const titleId = useId();
-  const closeButton = <CloseButton className={hideHeader ? 'modal-close' : undefined} onClose={onClose} />;
+  const close = () => {
+    if (!closeDisabled) onClose();
+  };
+  const closeButton = (
+    <CloseButton
+      disabled={closeDisabled}
+      className={hideHeader ? 'modal-close' : undefined}
+      onClose={onClose}
+    />
+  );
   return (
     <Dialog
       open={open}
       swipeToClose={swipeToClose}
-      onClose={onClose}
+      onClose={close}
       aria-labelledby={hideHeader ? undefined : titleId}
       aria-label={hideHeader ? title : undefined}
       className={`modal ${wide ? 'wide' : ''} ${className}`}

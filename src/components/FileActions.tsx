@@ -509,7 +509,7 @@ export function FileActions({
       {action === 'move' && (
         <FolderPicker
           title="Переместить файл"
-          confirmLabel={working ? 'Перемещение…' : 'Переместить'}
+          confirmLabel="Переместить"
           disabled={busy}
           error={error}
           onSelect={save}
@@ -521,9 +521,8 @@ export function FileActions({
         createPortal(
           <Modal
             title={action === 'edit' ? 'Название и теги' : 'Удалить файл'}
-            onClose={() => {
-              if (!busy) setAction(undefined);
-            }}
+            closeDisabled={busy}
+            onClose={() => setAction(undefined)}
           >
             <form
               className="file-form"
@@ -577,13 +576,7 @@ export function FileActions({
                   aria-busy={working}
                   disabled={busy || (action === 'edit' && name.trim().length < 3)}
                 >
-                  {busy
-                    ? action === 'delete'
-                      ? 'Удаление…'
-                      : 'Сохраняем…'
-                    : action === 'delete'
-                      ? 'Удалить'
-                      : 'Сохранить'}
+                  {action === 'delete' ? 'Удалить' : 'Сохранить'}
                 </button>
               </ModalFooter>
             </form>
