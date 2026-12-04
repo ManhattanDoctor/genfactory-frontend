@@ -2,7 +2,6 @@
   {
     "id": "image-feed-gen_02_Nano_Banana_2.1_0",
     "title": "Nano Banana 2.1",
-    "prompt": "Подходит для простых предметных кадров и коротких надписей. На очень узких и очень широких форматах картинка часто ломае",
     "src": "/media/home/02_Nano_Banana_2.1/good_04_брать.jpg",
     "poster": "",
     "modelTitle": "Nano Banana 2.1",
@@ -16,7 +15,6 @@
   {
     "id": "image-feed-gen_02_Nano_Banana_2.1_1",
     "title": "Nano Banana 2.1",
-    "prompt": "Подходит для простых предметных кадров и коротких надписей. На очень узких и очень широких форматах картинка часто ломае",
     "src": "/media/home/02_Nano_Banana_2.1/good_05_не брать.jpg",
     "poster": "",
     "modelTitle": "Nano Banana 2.1",
@@ -30,7 +28,6 @@
   {
     "id": "image-feed-gen_02_Nano_Banana_2.1_2",
     "title": "Nano Banana 2.1",
-    "prompt": "Подходит для простых предметных кадров и коротких надписей. На очень узких и очень широких форматах картинка часто ломае",
     "src": "/media/home/02_Nano_Banana_2.1/good_06_править.jpg",
     "poster": "",
     "modelTitle": "Nano Banana 2.1",
@@ -44,7 +41,6 @@
   {
     "id": "image-feed-gen_02_Nano_Banana_2.1_3",
     "title": "Nano Banana 2.1",
-    "prompt": "Подходит для простых предметных кадров и коротких надписей. На очень узких и очень широких форматах картинка часто ломае",
     "src": "/media/home/02_Nano_Banana_2.1/good_08_править.jpg",
     "poster": "",
     "modelTitle": "Nano Banana 2.1",
@@ -58,7 +54,6 @@
   {
     "id": "image-feed-gen_04_Nano_Banana_Pro_0",
     "title": "Nano Banana Pro",
-    "prompt": "Хорошо подходит для реалистичных бытовых кадров: свет и фактура похожи на фото. Заказанную надпись иногда теряет или пиш",
     "src": "/media/home/04_Nano_Banana_Pro/good_02_править.png",
     "poster": "",
     "modelTitle": "Nano Banana Pro",
@@ -72,7 +67,6 @@
   {
     "id": "image-feed-gen_04_Nano_Banana_Pro_1",
     "title": "Nano Banana Pro",
-    "prompt": "Хорошо подходит для реалистичных бытовых кадров: свет и фактура похожи на фото. Заказанную надпись иногда теряет или пиш",
     "src": "/media/home/04_Nano_Banana_Pro/good_03_брать.png",
     "poster": "",
     "modelTitle": "Nano Banana Pro",
@@ -86,7 +80,6 @@
   {
     "id": "image-feed-gen_04_Nano_Banana_Pro_2",
     "title": "Nano Banana Pro",
-    "prompt": "Хорошо подходит для реалистичных бытовых кадров: свет и фактура похожи на фото. Заказанную надпись иногда теряет или пиш",
     "src": "/media/home/04_Nano_Banana_Pro/good_04_брать.png",
     "poster": "",
     "modelTitle": "Nano Banana Pro",
@@ -100,7 +93,6 @@
   {
     "id": "image-feed-gen_04_Nano_Banana_Pro_3",
     "title": "Nano Banana Pro",
-    "prompt": "Хорошо подходит для реалистичных бытовых кадров: свет и фактура похожи на фото. Заказанную надпись иногда теряет или пиш",
     "src": "/media/home/04_Nano_Banana_Pro/good_05_брать.png",
     "poster": "",
     "modelTitle": "Nano Banana Pro",
@@ -114,7 +106,6 @@
   {
     "id": "image-feed-gen_06_Seedream_5_Pro_0",
     "title": "Seedream 5 Pro",
-    "prompt": "Даёт кинематографичный свет и живые сцены. Короткий текст на предметах часто читается, но в пустой кадр модель нередко д",
     "src": "/media/home/06_Seedream_5_Pro/good_02_править.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Pro",
@@ -128,7 +119,6 @@
   {
     "id": "image-feed-gen_06_Seedream_5_Pro_1",
     "title": "Seedream 5 Pro",
-    "prompt": "Даёт кинематографичный свет и живые сцены. Короткий текст на предметах часто читается, но в пустой кадр модель нередко д",
     "src": "/media/home/06_Seedream_5_Pro/good_03_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Pro",
@@ -142,7 +132,6 @@
   {
     "id": "image-feed-gen_06_Seedream_5_Pro_2",
     "title": "Seedream 5 Pro",
-    "prompt": "Даёт кинематографичный свет и живые сцены. Короткий текст на предметах часто читается, но в пустой кадр модель нередко д",
     "src": "/media/home/06_Seedream_5_Pro/good_04_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Pro",
@@ -156,7 +145,6 @@
   {
     "id": "image-feed-gen_06_Seedream_5_Pro_3",
     "title": "Seedream 5 Pro",
-    "prompt": "Даёт кинематографичный свет и живые сцены. Короткий текст на предметах часто читается, но в пустой кадр модель нередко д",
     "src": "/media/home/06_Seedream_5_Pro/good_05_править.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Pro",
@@ -170,7 +158,6 @@
   {
     "id": "image-feed-gen_08_FLUX_3_0",
     "title": "FLUX 3",
-    "prompt": "Хорошо собирает сцены и короткие надписи. Длинный текст и чужие лица по заданию часто ломаются.",
     "src": "/media/home/08_FLUX_3/good_02_править.png",
     "poster": "",
     "modelTitle": "FLUX 3",
@@ -184,7 +171,6 @@
   {
     "id": "image-feed-gen_08_FLUX_3_1",
     "title": "FLUX 3",
-    "prompt": "Хорошо собирает сцены и короткие надписи. Длинный текст и чужие лица по заданию часто ломаются.",
     "src": "/media/home/08_FLUX_3/good_03_править.png",
     "poster": "",
     "modelTitle": "FLUX 3",
@@ -198,7 +184,6 @@
   {
     "id": "image-feed-gen_08_FLUX_3_2",
     "title": "FLUX 3",
-    "prompt": "Хорошо собирает сцены и короткие надписи. Длинный текст и чужие лица по заданию часто ломаются.",
     "src": "/media/home/08_FLUX_3/good_04_брать.png",
     "poster": "",
     "modelTitle": "FLUX 3",
@@ -212,7 +197,6 @@
   {
     "id": "image-feed-gen_08_FLUX_3_3",
     "title": "FLUX 3",
-    "prompt": "Хорошо собирает сцены и короткие надписи. Длинный текст и чужие лица по заданию часто ломаются.",
     "src": "/media/home/08_FLUX_3/good_05_править.png",
     "poster": "",
     "modelTitle": "FLUX 3",
@@ -226,7 +210,6 @@
   {
     "id": "image-feed-gen_12_Nano_Banana_Pro_Preview_0",
     "title": "Nano Banana Pro Preview",
-    "prompt": "Хорошо даёт реализм и короткие слова, но в кадр часто попадают чужие служебные надписи и неверные бирки.",
     "src": "/media/home/12_Nano_Banana_Pro_Preview/good_02_править.jpg",
     "poster": "",
     "modelTitle": "Nano Banana Pro Preview",
@@ -240,7 +223,6 @@
   {
     "id": "image-feed-gen_12_Nano_Banana_Pro_Preview_1",
     "title": "Nano Banana Pro Preview",
-    "prompt": "Хорошо даёт реализм и короткие слова, но в кадр часто попадают чужие служебные надписи и неверные бирки.",
     "src": "/media/home/12_Nano_Banana_Pro_Preview/good_03_править.jpg",
     "poster": "",
     "modelTitle": "Nano Banana Pro Preview",
@@ -254,7 +236,6 @@
   {
     "id": "image-feed-gen_12_Nano_Banana_Pro_Preview_2",
     "title": "Nano Banana Pro Preview",
-    "prompt": "Хорошо даёт реализм и короткие слова, но в кадр часто попадают чужие служебные надписи и неверные бирки.",
     "src": "/media/home/12_Nano_Banana_Pro_Preview/good_04_брать.jpg",
     "poster": "",
     "modelTitle": "Nano Banana Pro Preview",
@@ -268,7 +249,6 @@
   {
     "id": "image-feed-gen_12_Nano_Banana_Pro_Preview_3",
     "title": "Nano Banana Pro Preview",
-    "prompt": "Хорошо даёт реализм и короткие слова, но в кадр часто попадают чужие служебные надписи и неверные бирки.",
     "src": "/media/home/12_Nano_Banana_Pro_Preview/good_05_брать.jpg",
     "poster": "",
     "modelTitle": "Nano Banana Pro Preview",
@@ -282,7 +262,6 @@
   {
     "id": "image-feed-gen_15_Seedream_4.5_0",
     "title": "Seedream 4.5",
-    "prompt": "Свет и фактура живые, короткое слово часто на месте. Слабые места - лишние люди в кадре и ошибки в отражениях и вывесках",
     "src": "/media/home/15_Seedream_4.5/good_02_править.jpg",
     "poster": "",
     "modelTitle": "Seedream 4.5",
@@ -296,7 +275,6 @@
   {
     "id": "image-feed-gen_15_Seedream_4.5_1",
     "title": "Seedream 4.5",
-    "prompt": "Свет и фактура живые, короткое слово часто на месте. Слабые места - лишние люди в кадре и ошибки в отражениях и вывесках",
     "src": "/media/home/15_Seedream_4.5/good_03_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 4.5",
@@ -310,7 +288,6 @@
   {
     "id": "image-feed-gen_15_Seedream_4.5_2",
     "title": "Seedream 4.5",
-    "prompt": "Свет и фактура живые, короткое слово часто на месте. Слабые места - лишние люди в кадре и ошибки в отражениях и вывесках",
     "src": "/media/home/15_Seedream_4.5/good_04_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 4.5",
@@ -324,7 +301,6 @@
   {
     "id": "image-feed-gen_15_Seedream_4.5_3",
     "title": "Seedream 4.5",
-    "prompt": "Свет и фактура живые, короткое слово часто на месте. Слабые места - лишние люди в кадре и ошибки в отражениях и вывесках",
     "src": "/media/home/15_Seedream_4.5/good_05_править.jpg",
     "poster": "",
     "modelTitle": "Seedream 4.5",
@@ -338,7 +314,6 @@
   {
     "id": "image-feed-gen_30_Seedream_5_Lite_0",
     "title": "Seedream 5 Lite",
-    "prompt": "Простые живые сцены и короткие надписи почти всегда целые. Схемы, фирменный стиль и инфографика часто уходят в выдуманны",
     "src": "/media/home/30_Seedream_5_Lite/good_02_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Lite",
@@ -352,7 +327,6 @@
   {
     "id": "image-feed-gen_30_Seedream_5_Lite_1",
     "title": "Seedream 5 Lite",
-    "prompt": "Простые живые сцены и короткие надписи почти всегда целые. Схемы, фирменный стиль и инфографика часто уходят в выдуманны",
     "src": "/media/home/30_Seedream_5_Lite/good_03_не брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Lite",
@@ -366,7 +340,6 @@
   {
     "id": "image-feed-gen_30_Seedream_5_Lite_2",
     "title": "Seedream 5 Lite",
-    "prompt": "Простые живые сцены и короткие надписи почти всегда целые. Схемы, фирменный стиль и инфографика часто уходят в выдуманны",
     "src": "/media/home/30_Seedream_5_Lite/good_04_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Lite",
@@ -380,7 +353,6 @@
   {
     "id": "image-feed-gen_30_Seedream_5_Lite_3",
     "title": "Seedream 5 Lite",
-    "prompt": "Простые живые сцены и короткие надписи почти всегда целые. Схемы, фирменный стиль и инфографика часто уходят в выдуманны",
     "src": "/media/home/30_Seedream_5_Lite/good_05_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Lite",
@@ -394,7 +366,6 @@
   {
     "id": "image-feed-gen_40_Recraft_V4.1_Utility_Pro_0",
     "title": "Recraft V4.1 Utility Pro",
-    "prompt": "Хорошо подходит для плоских плакатов с нужным текстом на месте. Срывы точечные: вместо иконки получается баннер, вместо ",
     "src": "/media/home/40_Recraft_V4.1_Utility_Pro/good_02_править.webp",
     "poster": "",
     "modelTitle": "Recraft V4.1 Utility Pro",
@@ -408,7 +379,6 @@
   {
     "id": "image-feed-gen_40_Recraft_V4.1_Utility_Pro_1",
     "title": "Recraft V4.1 Utility Pro",
-    "prompt": "Хорошо подходит для плоских плакатов с нужным текстом на месте. Срывы точечные: вместо иконки получается баннер, вместо ",
     "src": "/media/home/40_Recraft_V4.1_Utility_Pro/good_03_брать.webp",
     "poster": "",
     "modelTitle": "Recraft V4.1 Utility Pro",
@@ -422,7 +392,6 @@
   {
     "id": "image-feed-gen_40_Recraft_V4.1_Utility_Pro_2",
     "title": "Recraft V4.1 Utility Pro",
-    "prompt": "Хорошо подходит для плоских плакатов с нужным текстом на месте. Срывы точечные: вместо иконки получается баннер, вместо ",
     "src": "/media/home/40_Recraft_V4.1_Utility_Pro/good_04_брать.webp",
     "poster": "",
     "modelTitle": "Recraft V4.1 Utility Pro",
@@ -436,7 +405,6 @@
   {
     "id": "image-feed-gen_40_Recraft_V4.1_Utility_Pro_3",
     "title": "Recraft V4.1 Utility Pro",
-    "prompt": "Хорошо подходит для плоских плакатов с нужным текстом на месте. Срывы точечные: вместо иконки получается баннер, вместо ",
     "src": "/media/home/40_Recraft_V4.1_Utility_Pro/good_05_брать.webp",
     "poster": "",
     "modelTitle": "Recraft V4.1 Utility Pro",
@@ -450,7 +418,6 @@
   {
     "id": "image-feed-gen_41_Seedream_5_Flash_0",
     "title": "Seedream 5 Flash",
-    "prompt": "Предметные кадры живые, короткая надпись обычно на месте. Мелкий текст, линейки, логотипы и комиксы часто разваливаются.",
     "src": "/media/home/41_Seedream_5_Flash/good_02_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Flash",
@@ -464,7 +431,6 @@
   {
     "id": "image-feed-gen_41_Seedream_5_Flash_1",
     "title": "Seedream 5 Flash",
-    "prompt": "Предметные кадры живые, короткая надпись обычно на месте. Мелкий текст, линейки, логотипы и комиксы часто разваливаются.",
     "src": "/media/home/41_Seedream_5_Flash/good_03_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Flash",
@@ -478,7 +444,6 @@
   {
     "id": "image-feed-gen_41_Seedream_5_Flash_2",
     "title": "Seedream 5 Flash",
-    "prompt": "Предметные кадры живые, короткая надпись обычно на месте. Мелкий текст, линейки, логотипы и комиксы часто разваливаются.",
     "src": "/media/home/41_Seedream_5_Flash/good_04_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Flash",
@@ -492,7 +457,6 @@
   {
     "id": "image-feed-gen_41_Seedream_5_Flash_3",
     "title": "Seedream 5 Flash",
-    "prompt": "Предметные кадры живые, короткая надпись обычно на месте. Мелкий текст, линейки, логотипы и комиксы часто разваливаются.",
     "src": "/media/home/41_Seedream_5_Flash/good_05_брать.jpg",
     "poster": "",
     "modelTitle": "Seedream 5 Flash",
@@ -506,7 +470,6 @@
   {
     "id": "image-feed-gen_46_FLUX_3_Klein_0",
     "title": "FLUX 3 Klein",
-    "prompt": "Сильные предметные кадры почти всегда целые и с верной короткой надписью. Длинный текст, интерфейсы, логотипы и QR-код о",
     "src": "/media/home/46_FLUX_3_Klein/good_02_брать.jpg",
     "poster": "",
     "modelTitle": "FLUX 3 Klein",
@@ -520,7 +483,6 @@
   {
     "id": "image-feed-gen_46_FLUX_3_Klein_1",
     "title": "FLUX 3 Klein",
-    "prompt": "Сильные предметные кадры почти всегда целые и с верной короткой надписью. Длинный текст, интерфейсы, логотипы и QR-код о",
     "src": "/media/home/46_FLUX_3_Klein/good_03_брать.jpg",
     "poster": "",
     "modelTitle": "FLUX 3 Klein",
@@ -534,7 +496,6 @@
   {
     "id": "image-feed-gen_46_FLUX_3_Klein_2",
     "title": "FLUX 3 Klein",
-    "prompt": "Сильные предметные кадры почти всегда целые и с верной короткой надписью. Длинный текст, интерфейсы, логотипы и QR-код о",
     "src": "/media/home/46_FLUX_3_Klein/good_04_брать.jpg",
     "poster": "",
     "modelTitle": "FLUX 3 Klein",
@@ -548,7 +509,6 @@
   {
     "id": "image-feed-gen_46_FLUX_3_Klein_3",
     "title": "FLUX 3 Klein",
-    "prompt": "Сильные предметные кадры почти всегда целые и с верной короткой надписью. Длинный текст, интерфейсы, логотипы и QR-код о",
     "src": "/media/home/46_FLUX_3_Klein/good_05_править.jpg",
     "poster": "",
     "modelTitle": "FLUX 3 Klein",
@@ -562,7 +522,6 @@
   {
     "id": "image-feed-gen_49_Recraft_V4.1_Utility_0",
     "title": "Recraft V4.1 Utility",
-    "prompt": "Плакаты почти всегда плоские и с верным коротким словом. Срывы редкие: лишнее поле, размер букв и кусок фото там, где пр",
     "src": "/media/home/49_Recraft_V4.1_Utility/good_02_брать.webp",
     "poster": "",
     "modelTitle": "Recraft V4.1 Utility",
@@ -576,7 +535,6 @@
   {
     "id": "image-feed-gen_49_Recraft_V4.1_Utility_1",
     "title": "Recraft V4.1 Utility",
-    "prompt": "Плакаты почти всегда плоские и с верным коротким словом. Срывы редкие: лишнее поле, размер букв и кусок фото там, где пр",
     "src": "/media/home/49_Recraft_V4.1_Utility/good_03_брать.webp",
     "poster": "",
     "modelTitle": "Recraft V4.1 Utility",
@@ -590,7 +548,6 @@
   {
     "id": "image-feed-gen_49_Recraft_V4.1_Utility_2",
     "title": "Recraft V4.1 Utility",
-    "prompt": "Плакаты почти всегда плоские и с верным коротким словом. Срывы редкие: лишнее поле, размер букв и кусок фото там, где пр",
     "src": "/media/home/49_Recraft_V4.1_Utility/good_04_брать.webp",
     "poster": "",
     "modelTitle": "Recraft V4.1 Utility",
@@ -604,7 +561,6 @@
   {
     "id": "image-feed-gen_49_Recraft_V4.1_Utility_3",
     "title": "Recraft V4.1 Utility",
-    "prompt": "Плакаты почти всегда плоские и с верным коротким словом. Срывы редкие: лишнее поле, размер букв и кусок фото там, где пр",
     "src": "/media/home/49_Recraft_V4.1_Utility/good_05_править.webp",
     "poster": "",
     "modelTitle": "Recraft V4.1 Utility",
@@ -618,7 +574,6 @@
   {
     "id": "image-feed-gen_01_Nano_Banana_2_0",
     "title": "Nano Banana 2",
-    "prompt": "Базовая модель линейки: справляется с простыми предметными кадрами и короткими надписями, но на сложных форматах и точно",
     "src": "/media/home/01_Nano_Banana_2/good_04.jpg",
     "poster": "",
     "modelTitle": "Nano Banana 2",
@@ -632,7 +587,6 @@
   {
     "id": "image-feed-gen_01_Nano_Banana_2_1",
     "title": "Nano Banana 2",
-    "prompt": "Базовая модель линейки: справляется с простыми предметными кадрами и короткими надписями, но на сложных форматах и точно",
     "src": "/media/home/01_Nano_Banana_2/good_05.jpg",
     "poster": "",
     "modelTitle": "Nano Banana 2",
@@ -646,7 +600,6 @@
   {
     "id": "image-feed-gen_01_Nano_Banana_2_2",
     "title": "Nano Banana 2",
-    "prompt": "Базовая модель линейки: справляется с простыми предметными кадрами и короткими надписями, но на сложных форматах и точно",
     "src": "/media/home/01_Nano_Banana_2/good_06.jpg",
     "poster": "",
     "modelTitle": "Nano Banana 2",
@@ -660,7 +613,6 @@
   {
     "id": "image-feed-gen_01_Nano_Banana_2_3",
     "title": "Nano Banana 2",
-    "prompt": "Базовая модель линейки: справляется с простыми предметными кадрами и короткими надписями, но на сложных форматах и точно",
     "src": "/media/home/01_Nano_Banana_2/good_08.jpg",
     "poster": "",
     "modelTitle": "Nano Banana 2",

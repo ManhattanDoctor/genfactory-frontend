@@ -146,7 +146,7 @@ export function MediaModelPicker({
               close();
             }}
           >
-            Выбрать эту модель
+            Выбрать
           </button>
         </ModelDigest>
       )}
@@ -242,7 +242,7 @@ export function MediaModelPicker({
             role="listbox"
             aria-label={name}
           >
-            <div className="panel-scroll">{content}</div>
+            {composer ? content : <div className="panel-scroll">{content}</div>}
           </div>
         ))}
     </div>

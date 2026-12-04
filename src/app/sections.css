@@ -697,9 +697,6 @@
     padding: 12px 12px 6px;
     gap: 8px;
   }
-  .gf-section-main .artifacts-page .chips {
-    order: 1;
-  }
   .gf-section-main .artifacts-page .chip {
     width: 44px;
     height: 44px;
@@ -767,7 +764,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 4px 20px 0;
+  padding: 0;
   flex-shrink: 0;
 }
 .gf-section-main .library-page:not(.artifacts-page) .file-breadcrumbs[hidden] {
@@ -799,16 +796,11 @@
   .gf-section-main .library-page:not(.artifacts-page) .file-filters .chips {
     order: 1;
   }
-  .gf-section-main .library-page:not(.artifacts-page) .file-toolbar {
-    order: 2;
-    margin-left: auto;
-  }
   .gf-section-main .library-page:not(.artifacts-page) .chip {
     width: 44px;
     height: 44px;
   }
   .gf-section-main .library-page:not(.artifacts-page) .file-breadcrumbs {
-    padding: 4px 12px 0;
     flex-wrap: wrap;
   }
   .gf-section-main .library-page:not(.artifacts-page) .library-grid {
@@ -1890,9 +1882,10 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   --panel-inset: 10px;
   padding: var(--panel-inset);
   border-radius: 16px;
-  background: var(--gf-surface);
-  border: 1px solid rgba(244, 244, 240, 0.1);
-  box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  --composer-panel-background: #1c1c20;
+  background: var(--composer-panel-background);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 48%);
   overflow: hidden;
   grid-template-rows: minmax(0, 1fr);
 }
@@ -1915,17 +1908,14 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   overflow-wrap: anywhere;
 }
 .gf-section-main .media-model-popup .image-model-head {
-  background: var(--gf-surface);
+  background: var(--composer-panel-background);
 }
-.image-model-close {
-  width: 40px;
-  height: 40px;
-  flex-shrink: 0;
-  border: 0;
-  background: transparent;
-  color: var(--gf-text-3);
-  font-size: 22px;
-  border-radius: 10px;
+@media (min-width: 781px) {
+  .gf-section-main
+    :is(.design-media-composer .image-model-menu, .studio-compose .cw-model-pick)
+    > .media-model-popup {
+    max-height: min(600px, var(--composer-panel-room, 100dvh));
+  }
 }
 @media (max-width: 780px) {
   .gf-section-main
@@ -2004,16 +1994,12 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
 }
 
 @media (max-width: 780px) {
-  .gf-section-main .artifacts-page .library-toolbar .chips {
-    order: 0;
-  }
-  .gf-section-main .artifacts-page .library-toolbar > .library-search {
-    order: 3;
+  .gf-section-main .artifacts-page .library-toolbar > .file-toolbar {
+    flex-basis: 100%;
   }
   .gf-section-main .library-page .file-controls .file-toolbar > .library-search {
     order: -1;
   }
-  .gf-section-main .artifacts-page .library-toolbar > .library-search,
   .gf-section-main .library-page .file-controls .file-toolbar > .library-search {
     flex: 1 0 100%;
     width: 100%;
@@ -2231,6 +2217,8 @@ dialog.modal.folder-create-dialog {
 }
 
 .gf-section-main .content-studio #cw-compose .cw-model-pick {
+  display: flex;
+  height: auto;
   position: static;
 }
 .gf-section-main .content-studio #cw-compose {
@@ -2340,9 +2328,6 @@ dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .moda
   cursor: not-allowed;
 }
 
-.gf-section-main .page-content.library-page:has(> .file-browser) {
-  padding-top: 0;
-}
 .gf-section-main .library-page > .file-browser {
   gap: 0;
   min-width: 0;
@@ -2375,13 +2360,6 @@ dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .moda
 @media (max-width: 780px) {
   .gf-section-main .library-page > .file-browser .library-section-heading {
     margin-top: 10px;
-  }
-}
-
-@media (max-width: 780px) {
-  .gf-home:has(.page-content.library-page > .file-browser) .gf-mobile-bar {
-    height: 65px;
-    min-height: 65px;
   }
 }
 
@@ -2845,11 +2823,12 @@ html:has(dialog:is(.studio-mobile-sheet, .design-image-settings, .studio-gallery
 }
 .gf-section-main .library-page > .file-browser > .file-controls {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   padding-block: 12px;
 }
+.gf-section-main .library-page > .file-browser > .file-breadcrumbs:empty + .file-controls,
 .gf-section-main dialog.library-picker > .file-browser:has(> .file-breadcrumbs:empty) > .file-controls {
   padding-top: 0;
 }
@@ -2862,7 +2841,7 @@ html:has(dialog:is(.studio-mobile-sheet, .design-image-settings, .studio-gallery
   margin: 0;
 }
 .gf-section-main .library-page .file-controls .file-filters {
-  order: -1;
+  order: 0;
 }
 .gf-section-main .library-page .file-filters .select-control {
   display: flex;
@@ -2887,9 +2866,6 @@ html:has(dialog:is(.studio-mobile-sheet, .design-image-settings, .studio-gallery
 @container library-browser (max-width: 720px) {
   .gf-section-main .library-page > .file-browser > .file-controls {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .gf-section-main .library-page:not(.artifacts-page) .file-controls .file-toolbar {
-    order: 0;
   }
   .gf-section-main .library-page .file-controls .file-filters {
     justify-content: flex-start;
@@ -2928,6 +2904,11 @@ html:has(dialog:is(.studio-mobile-sheet, .design-image-settings, .studio-gallery
   width: 36px;
   height: 34px;
   justify-content: center;
+}
+.gf-section-main
+  :is(#cw-compose, .img-dock)
+  :is(.cw-model, .cw-chip, .image-aspect-trigger, .generation-settings-trigger)[aria-expanded='true'] {
+  color: var(--gf-accent);
 }
 .model-settings-control > .image-aspect-trigger::before {
   content: '';

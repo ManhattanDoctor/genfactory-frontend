@@ -50,7 +50,7 @@ export function ReferenceChoice({
           <div role="alert">
             <p>Не удалось загрузить предыдущий результат.</p>
             <button className="button" onClick={() => void results.refetch()}>
-              Повторить загрузку
+              Повторить
             </button>
           </div>
         )}

@@ -147,10 +147,6 @@ export function SellerDetails() {
           ['Продавец услуг GenFactory', seller],
           ['ИНН', '9701332593'],
           ['ОГРН', '1267700317521'],
-          [
-            'Юридический адрес',
-            '105094, г. Москва, вн. тер. г. муниципальный округ Басманный, наб. Семёновская, д. 2/1, стр. 2, кв. 172',
-          ],
         ].map(([label, value]) => (
           <div key={label}>
             <dt>{label}</dt>
@@ -158,9 +154,22 @@ export function SellerDetails() {
           </div>
         ))}
         <div>
+          <dt>Телефон</dt>
+          <dd>
+            <a href="tel:+79937000024">+7 (993) 700-00-24</a>
+          </dd>
+        </div>
+        <div>
           <dt>Email</dt>
           <dd>
             <a href="mailto:artem@ntiai.ru">artem@ntiai.ru</a>
+          </dd>
+        </div>
+        <div className="seller-address">
+          <dt>Юридический адрес</dt>
+          <dd>
+            105094, г. Москва, вн. тер. г. муниципальный округ Басманный, наб. Семёновская, д. 2/1, стр. 2,
+            кв. 172
           </dd>
         </div>
       </dl>

@@ -509,7 +509,7 @@ export function FileActions({
       {action === 'move' && (
         <FolderPicker
           title="Переместить файл"
-          confirmLabel={working ? 'Перемещение…' : 'Переместить сюда'}
+          confirmLabel={working ? 'Перемещение…' : 'Переместить'}
           disabled={busy}
           error={error}
           onSelect={save}

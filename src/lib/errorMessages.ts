@@ -107,6 +107,16 @@ export function apiErrorMessage(data: unknown, status: number): string {
     data && typeof data === 'object'
       ? (data as { code?: unknown; message?: unknown; details?: unknown })
       : {};
+  const paymentErrors: Record<string, string> = {
+    PAYMENT_NOT_CONFIGURED: 'Оплата для этого аккаунта пока недоступна.',
+    PAYMENT_CONFLICT: 'Данные попытки оплаты изменились. Откройте платёж ещё раз.',
+    PAYMENT_ATTEMPT_EXPIRED: 'Срок оплаты истёк. Создайте новый платёж.',
+    PAYMENT_MISMATCH: 'Не удалось подтвердить данные платежа.',
+    PAYMENT_PROVIDER_UNAVAILABLE: 'Платёжный сервис временно недоступен. Повторите попытку.',
+  };
+  for (const field of [value.code, value.message]) {
+    if (typeof field === 'string' && Object.hasOwn(paymentErrors, field)) return paymentErrors[field];
+  }
   const referenceErrors: Record<string, string> = {
     GROUP_FORBIDDEN: 'Недостаточно прав для этой группы.',
     FILE_REFERENCES_REQUIRED: 'Обновите страницу: запрос использует устаревший формат вложений.',

@@ -1,3 +1,6 @@
+import { AccountBalanceCard } from './AccountBalanceCard';
+import { PickerOptionLabel } from '../catalog/PickerOptionLabel';
+import '../catalog/model-picker-list.css';
 import { memberName } from './memberName';
 import { SectionHeading } from '../../components/SectionHeading';
 import './account.css';
@@ -5,7 +8,7 @@ import { BalanceHistory } from './BalanceHistory';
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, Pencil, UserPlus, UserMinus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Plus, Users, Pencil, UserPlus, UserMinus } from 'lucide-react';
 import type { IGroupGetDtoResponse as Team } from '../../../.gnosis-client/api/group';
 import type { GroupMember } from '../../../.gnosis-client/group/GroupMember';
 import { useRealtime } from '../realtime/RealtimeProvider';
@@ -14,9 +17,10 @@ import { request } from '../../lib/api';
 import { Modal, ModalFooter } from '../../components/Modal';
 import { SelectControl } from '../../components/SelectControl';
 import { LoadingRows } from '../../components/Skeleton';
+import { UserAvatar } from '../../components/UserAvatar';
 import { UserSearch } from '../../components/UserSearch';
 import { showNotification } from '../../components/Notification';
-import { currencyLabel, formatBalance, groupLimitPeriods, minorUnits } from '../../lib/money';
+import { currencyLabel, formatBalance, groupLimitPeriods, minorUnits, teamSummary } from '../../lib/money';
 
 type Editor =
   | { kind: 'create' }
@@ -57,7 +61,7 @@ export function AccountTeams({ userId, session }: { userId: number; session: str
         <div className="team-list">
           {teams.data.map((item) => (
             <Link key={item.id} className="team-list-item" to={`/group/${item.id}`}>
-              <span>{item.name}</span>
+              <PickerOptionLabel title={item.name} summary={teamSummary(item)} />
               <ChevronRight size={16} />
             </Link>
           ))}
@@ -100,10 +104,10 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
     (!('memberId' in editor) || (member && member.userId !== team.ownerId));
   return (
     <div className="page-content page-enter account-page team-page">
-      <section className="account-card">
-        <Link to="/account#teams" className="team-back">
-          <ChevronLeft size={16} />К командам
-        </Link>
+      <Link to="/account#teams" className="team-back">
+        <ChevronLeft size={16} />К командам
+      </Link>
+      <div className={team ? 'account-grid' : 'account-card'}>
         {detail.isPending ? (
           <LoadingRows label="Загружаем команду…" />
         ) : detail.isError ? (
@@ -117,43 +121,37 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
           <p>Команда недоступна.</p>
         ) : (
           <>
-            <header className="team-page-heading">
-              <h1>{team.name}</h1>
-              {manage && (
-                <button
-                  type="button"
-                  className="icon-button"
-                  aria-label="Переименовать"
-                  title="Переименовать"
-                  onClick={() => setEditor({ kind: 'rename', teamId: id })}
-                >
-                  <Pencil size={16} aria-hidden="true" />
-                </button>
-              )}
-            </header>
-            <div className="team-detail">
-              <div className="team-balance">
-                <SectionHeading primary>Баланс команды</SectionHeading>
-                <div className="team-balance-actions">
-                  <strong>
-                    {team.budget} {currencyLabel(team.coinId)}
-                  </strong>
-                  {manage && (
-                    <button
-                      className="btn-plus"
-                      aria-label="Пополнить баланс команды"
-                      title="Пополнить баланс команды"
-                      onClick={() => setFunding(true)}
-                    >
-                      <Plus aria-hidden="true" />
-                    </button>
-                  )}
+            <section className="account-card profile-card">
+              <div className="profile-row">
+                <div className="avatar">
+                  <Users aria-hidden="true" />
                 </div>
+                <div className="team-profile-info">
+                  <SectionHeading primary>{team.name}</SectionHeading>
+                  <p className="muted">Команда № {team.id}</p>
+                </div>
+                {manage && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Переименовать"
+                    title="Переименовать"
+                    onClick={() => setEditor({ kind: 'rename', teamId: id })}
+                  >
+                    <Pencil size={16} aria-hidden="true" />
+                  </button>
+                )}
               </div>
-            </div>
+            </section>
+            <AccountBalanceCard
+              title="Баланс команды"
+              balances={[[team.coinId, team.budget ?? '—']]}
+              topUpLabel="Пополнить баланс команды"
+              onTopUp={manage ? () => setFunding(true) : undefined}
+            />
           </>
         )}
-      </section>
+      </div>
       {team && !detail.isError && (
         <section className="account-card account-list-card">
           <header className="team-page-heading account-list-header">
@@ -172,6 +170,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
           </header>
           {(team.members?.length ? team.members : team.member ? [team.member] : []).map((person) => (
             <div key={person.id} className="team-member">
+              <UserAvatar src={person.user?.preferences?.picture} />
               <div>
                 <strong>{memberName(person)}</strong>
                 <p className="small muted">

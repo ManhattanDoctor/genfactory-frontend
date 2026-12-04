@@ -9,6 +9,7 @@
   --raised: #202123;
   --line: #292a2c;
   --gf-divider-inset: 10px;
+  --gf-list-hover: rgba(244, 244, 240, 0.05);
   --icon-button-size: 34px;
   --modal-divider-color: #393b3e;
   --modal-divider: 1px solid var(--modal-divider-color);

@@ -846,7 +846,7 @@ export function FileBrowser({
                 Отмена
               </button>
               <button type="submit" className="button primary" disabled={busy || name.trim().length < 3}>
-                {busy ? 'Сохраняем…' : 'Сохранить папку'}
+                {busy ? 'Создаём…' : 'Создать'}
               </button>
             </ModalFooter>
           </form>

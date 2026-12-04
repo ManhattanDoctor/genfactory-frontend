@@ -10,6 +10,7 @@ import { request, api, getSession, setSession, SESSION_KEY } from '../../lib/api
 import type { IInitResponse, ISessionGroup } from '../../lib/types';
 
 interface IAuth {
+  canTopUp: boolean;
   groups: UseQueryResult<ISessionGroup[], Error>;
   canEditTemplates: boolean;
   canGrantCredits: boolean;
@@ -42,6 +43,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     queryFn: async ({ signal }) => {
       const data = await request<
         IInitResponse & {
+          canTopUp?: boolean;
           groups?: ISessionGroup[];
           resources: { gnosis: IOpenIdResource[]; genfactory: IOpenIdResource[] };
         }
@@ -59,8 +61,12 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       }
       return data;
     },
-    select: (data) =>
-      data.resources.genfactory.some((item) => item.name === 'template' && item.scopes.includes('edit')),
+    select: (data) => ({
+      canTopUp: data.canTopUp === true,
+      canEditTemplates: data.resources.genfactory.some(
+        (item) => item.name === 'template' && item.scopes.includes('edit'),
+      ),
+    }),
     retry: false,
   });
   const sessionFetched = !!session && templateAccess.isFetched;
@@ -194,7 +200,8 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
           permissions.has(session, 'user', 'search'),
         creditAccessLoading: !!session && gnosisAccess.isPending,
         creditAccessError: gnosisAccess.error,
-        canEditTemplates: templateAccess.data === true,
+        canEditTemplates: templateAccess.data?.canEditTemplates === true,
+        canTopUp: templateAccess.data?.canTopUp === true,
         templateAccessLoading: !!session && templateAccess.isPending,
         templateAccessError: templateAccess.error,
         hasPermission: (name, scope) => permissions.has(session, name, scope),

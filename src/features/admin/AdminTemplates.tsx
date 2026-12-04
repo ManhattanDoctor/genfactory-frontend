@@ -203,7 +203,7 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
                 onClick={() => openCreate('', 'image')}
               >
                 <Plus size={16} aria-hidden="true" />
-                <span className="file-action-label">Создать шаблон</span>
+                <span className="file-action-label">Создать</span>
               </button>
             </div>
             <div className="file-filters">
@@ -290,7 +290,7 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
                 Отмена
               </button>
               <button className="button primary" disabled={!canCreate}>
-                Создать шаблон
+                Создать
               </button>
             </ModalFooter>
           </form>

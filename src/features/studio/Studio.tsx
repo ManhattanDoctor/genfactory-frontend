@@ -1116,7 +1116,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         payerButton={
           auth.user && (
             <GenerationSettingsButton
-              teams={wallets}
+              teams={teams.data ?? []}
               balance={auth.balances.RUB}
               value={payerId}
               output={fileOutput.value}
@@ -1785,7 +1785,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
                     }
                   }}
                 >
-                  Сохранить шаблон
+                  Сохранить
                 </button>
               </div>
             </details>

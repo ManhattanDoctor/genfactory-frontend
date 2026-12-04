@@ -158,6 +158,20 @@ export function Artifacts(): ReactElement {
       {user && (
         <>
           <div className="library-toolbar">
+            <div className="file-toolbar">
+              <LibrarySearch
+                aria-label="Поиск по истории"
+                placeholder="Поиск по названию и запросу"
+                maxLength={512}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+              />
+              {search && (
+                <button className="text-button" onClick={() => setSearch('')}>
+                  Сбросить
+                </button>
+              )}
+            </div>
             <div className="chips" aria-label="Тип записей истории">
               {(
                 [
@@ -180,18 +194,6 @@ export function Artifacts(): ReactElement {
                 </button>
               ))}
             </div>
-            <LibrarySearch
-              aria-label="Поиск по истории"
-              placeholder="Поиск по названию и запросу"
-              maxLength={512}
-              value={search}
-              onChange={(event) => setSearch(event.target.value)}
-            />
-            {search && (
-              <button className="text-button" onClick={() => setSearch('')}>
-                Сбросить
-              </button>
-            )}
           </div>
           {list.error && (
             <div role="alert">
@@ -354,7 +356,7 @@ export function Artifacts(): ReactElement {
             {error && <p role="alert">{error}</p>}
             <ModalFooter>
               <button className="button" disabled={acting !== undefined || name.trim().length < 2}>
-                Сохранить название
+                Сохранить
               </button>
               <button
                 className="button"

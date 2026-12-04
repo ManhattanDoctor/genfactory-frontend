@@ -73,7 +73,7 @@ export function App(): ReactElement {
   const templateId = templateIdFromPath(location.pathname);
   const teamId = /^\/group\/([1-9]\d*)\/?$/i.exec(location.pathname)?.[1];
   const sections: Record<string, [string, ReactElement]> = {
-    '/': ['Главная', <Home />],
+    '/': ['GenFactory', <Home />],
     '/image': ['Изображения', <Studio key="image" kind="image" />],
     '/video': ['Видео', <Studio key="video" kind="video" />],
     '/chat': ['Студия контента', <ContentStudio key={auth.user?.id} />],

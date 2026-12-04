@@ -1,3 +1,4 @@
+import { CloseButton } from '../../components/Modal';
 import { PickerOptionLabel } from './PickerOptionLabel';
 import { LazyImage } from '../../components/LazyImage';
 import { MODEL_SEARCH_MIN_COUNT } from './presentation';
@@ -66,89 +67,87 @@ export function ModelPickerList({
             value={search}
             onChange={(event) => setSearch(event.target.value)}
           />
-          {onClose && (
-            <button type="button" className="image-model-close" aria-label="Закрыть" onClick={onClose}>
-              ×
-            </button>
-          )}
+          {onClose && <CloseButton onClose={onClose} />}
         </div>
       )}
-      {matches.map(({ id, title, summary, tags }) => {
-        // The part before ":" identifies the adapter, which can serve multiple brands.
-        const model = id.slice(id.indexOf(':') + 1);
-        const mark = marks.find(([pattern]) => pattern.test(model + ' ' + title))?.[1];
-        const favorite = favorites?.includes(id);
-        return (
-          <Fragment key={id}>
-            {onClose && firstFavorite && (id === firstFavorite || id === firstOther) && (
-              <div className="model-group-label">{id === firstFavorite ? 'Избранное' : 'Все модели'}</div>
-            )}
-            <div className="gf-model-row">
-              <button
-                type="button"
-                role="option"
-                aria-selected={selected === id}
-                aria-label={title}
-                className="gf-model-choice"
-                onClick={() => onSelect(id)}
-              >
-                {mark ? (
-                  <LazyImage src={'/media/model-logos/' + mark + '.svg'} width="26" height="26" alt="" />
-                ) : (
-                  <span aria-hidden="true" className="gf-model-placeholder">
-                    <Box size={18} />
-                  </span>
-                )}
-                <PickerOptionLabel title={title} summary={summary}>
-                  <span className="gf-model-tags">
-                    {' '}
-                    {(tags ?? (/\b(fast|turbo|highspeed)\b/i.test(model) ? ['Быстро'] : [])).map((tag) => (
-                      <span key={tag} className="compact-tag">
-                        {tag}
-                      </span>
-                    ))}
-                  </span>
-                </PickerOptionLabel>
-                {!onClose && (
-                  <span aria-hidden="true" className="gf-model-check">
-                    {selected === id && <Check size={12} />}
-                  </span>
-                )}
-              </button>
-              <div className="gf-model-actions">
-                {onClose && selected === id && (
-                  <span aria-hidden="true" className="gf-model-check">
-                    <Check size={18} strokeWidth={2.5} />
-                  </span>
-                )}
-                {onFavorite && (
-                  <button
-                    type="button"
-                    aria-pressed={favorite}
-                    aria-label={(favorite ? 'Убрать из избранных: ' : 'В избранные: ') + title}
-                    onClick={() => onFavorite(id)}
-                  >
-                    <Heart size={onClose ? 18 : 16} fill={favorite ? 'currentColor' : 'none'} />
-                  </button>
-                )}
-                {onInfo && (
-                  <button
-                    type="button"
-                    aria-label={'О модели ' + title}
-                    onClick={(event) => {
-                      event.currentTarget.focus({ preventScroll: true });
-                      onInfo(id);
-                    }}
-                  >
-                    {onClose ? 'i' : <Info size={16} />}
-                  </button>
-                )}
+      <div className={onClose ? 'gf-model-results panel-scroll' : 'gf-model-results'}>
+        {matches.map(({ id, title, summary, tags }) => {
+          // The part before ":" identifies the adapter, which can serve multiple brands.
+          const model = id.slice(id.indexOf(':') + 1);
+          const mark = marks.find(([pattern]) => pattern.test(model + ' ' + title))?.[1];
+          const favorite = favorites?.includes(id);
+          return (
+            <Fragment key={id}>
+              {onClose && firstFavorite && (id === firstFavorite || id === firstOther) && (
+                <div className="model-group-label">{id === firstFavorite ? 'Избранное' : 'Все модели'}</div>
+              )}
+              <div className="gf-model-row">
+                <button
+                  type="button"
+                  role="option"
+                  aria-selected={selected === id}
+                  aria-label={title}
+                  className="gf-model-choice"
+                  onClick={() => onSelect(id)}
+                >
+                  {mark ? (
+                    <LazyImage src={'/media/model-logos/' + mark + '.svg'} width="26" height="26" alt="" />
+                  ) : (
+                    <span aria-hidden="true" className="gf-model-placeholder">
+                      <Box size={18} />
+                    </span>
+                  )}
+                  <PickerOptionLabel title={title} summary={summary}>
+                    <span className="gf-model-tags">
+                      {' '}
+                      {(tags ?? (/\b(fast|turbo|highspeed)\b/i.test(model) ? ['Быстро'] : [])).map((tag) => (
+                        <span key={tag} className="compact-tag">
+                          {tag}
+                        </span>
+                      ))}
+                    </span>
+                  </PickerOptionLabel>
+                  {!onClose && (
+                    <span aria-hidden="true" className="gf-model-check">
+                      {selected === id && <Check size={12} />}
+                    </span>
+                  )}
+                </button>
+                <div className="gf-model-actions">
+                  {onClose && selected === id && (
+                    <span aria-hidden="true" className="gf-model-check">
+                      <Check size={18} strokeWidth={2.5} />
+                    </span>
+                  )}
+                  {onFavorite && (
+                    <button
+                      type="button"
+                      aria-pressed={favorite}
+                      aria-label={(favorite ? 'Убрать из избранных: ' : 'В избранные: ') + title}
+                      onClick={() => onFavorite(id)}
+                    >
+                      <Heart size={onClose ? 18 : 16} fill={favorite ? 'currentColor' : 'none'} />
+                    </button>
+                  )}
+                  {onInfo && (
+                    <button
+                      type="button"
+                      aria-label={'О модели ' + title}
+                      onClick={(event) => {
+                        event.currentTarget.focus({ preventScroll: true });
+                        onInfo(id);
+                      }}
+                    >
+                      {onClose ? 'i' : <Info size={16} />}
+                    </button>
+                  )}
+                </div>
               </div>
-            </div>
-          </Fragment>
-        );
-      })}
-      {!matches.length && <p role="status">Модели не найдены.</p>}
+            </Fragment>
+          );
+        })}
+        {!matches.length && <p role="status">Модели не найдены.</p>}
+      </div>
     </div>
   );
 }

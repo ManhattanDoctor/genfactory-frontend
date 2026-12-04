@@ -1,4 +1,5 @@
-.gf-model-list {
+.gf-model-list,
+.gf-model-results {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   width: 100%;
@@ -206,11 +207,21 @@
   gap: 2px;
   font-family: var(--gf-font);
 }
-.composer-model-list .image-model-head {
-  padding-inline: 0;
+.gf-model-list.composer-model-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  gap: 0;
 }
-.composer-model-list .image-model-close {
-  margin-inline-start: auto;
+.composer-model-list .gf-model-results {
+  grid-auto-rows: max-content;
+  align-content: start;
+  width: auto;
+  gap: 2px;
+}
+.composer-model-list .image-model-head {
+  position: static;
+  flex: none;
 }
 .composer-model-list input.gf-model-search {
   min-height: 44px;
@@ -223,8 +234,13 @@
   border-radius: 12px;
   color: var(--gf-text);
 }
+@media (min-width: 781px) and (max-height: 700px) {
+  .composer-model-list .gf-model-row {
+    padding-block: 2px;
+  }
+}
 .composer-model-list .gf-model-row:hover {
-  background: rgba(244, 244, 240, 0.05);
+  background: var(--gf-list-hover);
 }
 .composer-model-list .gf-model-row:has(.gf-model-choice:is([aria-selected='true'], [aria-pressed='true'])) {
   background: rgba(244, 244, 240, 0.07);

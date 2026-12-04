@@ -164,6 +164,7 @@ for (const kind of ['image', 'video'] as const) {
               name: 'Редакция',
               coinId: 'RUB',
               budget: '450',
+              memberCount: 2,
               member: { userId: 7, limit: '100', limitPeriod: 'day' },
             },
           ],
@@ -171,38 +172,38 @@ for (const kind of ['image', 'video'] as const) {
       }),
     );
     await page.goto('/' + kind);
-    const payer = page.getByRole('button', { name: /^Настройки генерации\. Счёт списания:/ });
+    const payer = page.getByRole('button', { name: /^Настройки результата ·/ });
     const form = page.locator('.img-dock');
     await page.getByRole('textbox', { name: /^(Идея|Идея ролика)$/ }).fill('Чашка кофе в утреннем свете');
     const send = page.getByRole('button', {
       name: kind === 'image' ? 'Собрать изображение' : 'Собрать видео',
       exact: true,
     });
-    await expect(payer).toHaveAccessibleName('Настройки генерации. Счёт списания: личный');
+    await expect(payer).toHaveAccessibleName('Настройки результата · Личный счёт');
     await expect(send).toBeDisabled();
     await form.screenshot({ path: testInfo.outputPath('personal.png') });
     await payer.click();
     await page
-      .getByRole('region', { name: 'Настройки генерации' })
+      .getByRole('region', { name: 'Настройки результата' })
       .getByRole('combobox', { name: 'Счёт списания' })
       .selectOption('3');
     await expect(
-      page.getByRole('region', { name: 'Настройки генерации' }).getByLabel('Кому доступны результаты'),
+      page.getByRole('region', { name: 'Настройки результата' }).getByLabel('Кому доступны результаты'),
     ).toHaveValue('personal');
     await page.getByLabel('Теги результатов через запятую').fill('товар, каталог');
     await page.getByRole('button', { name: 'Папка результатов', exact: true }).click();
     await page.getByRole('button', { name: /^Кампания Папка/ }).click();
-    await page.getByRole('button', { name: 'Сохранять в эту папку' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Выбрать', exact: true }).click();
     await page
-      .getByRole('region', { name: 'Настройки генерации' })
+      .getByRole('region', { name: 'Настройки результата' })
       .screenshot({ path: testInfo.outputPath('dialog.png') });
     await payer.click();
-    await expect(payer).toHaveAccessibleName('Настройки генерации. Счёт списания: командный');
+    await expect(payer).toHaveAccessibleName('Настройки результата · Командный счёт');
     await payer.click();
     await expect(
       page
-        .getByRole('region', { name: 'Настройки генерации' })
-        .getByRole('option', { name: /Редакция.*Ваш лимит: 100 GF в день/ }),
+        .getByRole('region', { name: 'Настройки результата' })
+        .getByRole('option', { name: 'Редакция · 450 GF', exact: true }),
     ).toHaveJSProperty('selected', true);
     await payer.click();
     expect(groupRequests).toBe(0);
@@ -230,17 +231,17 @@ test('a team limit rejection retains the payer and draft without charging the pe
     return route.fulfill({ status: 402, json: { code: 'GROUP_MEMBER_LIMIT_EXCEED' } });
   });
   await page.goto('/image');
-  const payer = page.getByRole('button', { name: /^Настройки генерации\. Счёт списания:/ });
+  const payer = page.getByRole('button', { name: /^Настройки результата ·/ });
   await payer.click();
   await page
-    .getByRole('region', { name: 'Настройки генерации' })
+    .getByRole('region', { name: 'Настройки результата' })
     .getByRole('combobox', { name: 'Счёт списания' })
     .selectOption('3');
   await payer.click();
   await page.locator('#img-draft').fill('Чашка');
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
   await expect(page.getByText('Ваш лимит расходов команды исчерпан.', { exact: true }).first()).toBeVisible();
-  await expect(payer).toHaveAccessibleName('Настройки генерации. Счёт списания: командный');
+  await expect(payer).toHaveAccessibleName('Настройки результата · Командный счёт');
   await expect(page.locator('#img-draft')).toHaveValue('Чашка');
   expect(requests).toEqual([{ type: 'GROUP', id: 3 }]);
 });

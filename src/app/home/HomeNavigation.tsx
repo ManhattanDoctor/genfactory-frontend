@@ -13,7 +13,7 @@ export const modes = [
   { icon: 'video', to: '/video', label: 'Видео', action: 'Создать видео' },
 ] as const;
 
-export function HomeShell({ children, title = 'Главная' }: { children: ReactNode; title?: string }) {
+export function HomeShell({ children, title = 'GenFactory' }: { children: ReactNode; title?: string }) {
   const pathname = useLocation().pathname.replace(/\/+$/, '').toLowerCase() || '/';
   const activePath = templateIdFromPath(pathname) ? templateListPath : pathname;
   const auth = useAuth();

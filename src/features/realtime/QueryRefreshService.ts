@@ -3,6 +3,7 @@ import type { QueryClient } from '@tanstack/react-query';
 import type {
   IConversation,
   IInitResponse,
+  ISessionGroup,
   IPagination,
   ITaskExecution,
   ITaskFinished,
@@ -149,7 +150,7 @@ export class QueryRefreshService {
     const detailKey = ['groups', this.userId, id];
     const listKey = ['groups', this.userId];
     const detail = this.client.getQueryState<Team>(detailKey);
-    const list = this.client.getQueryState<Team[]>(listKey);
+    const list = this.client.getQueryState<ISessionGroup[]>(listKey);
     if (!added && (!complete || detail?.data?.budget !== group.budget))
       this.enqueue([{ resource: 'group-transactions', id }]);
     if (detail) {
@@ -164,11 +165,13 @@ export class QueryRefreshService {
         Array.isArray(list.data) &&
         (added || list.data.some((item) => item.id === id))
       ) {
+        const { members, ...summary } = group;
+        summary.memberCount ??= members?.length || undefined;
         this.client.setQueryData(
           listKey,
           list.data.some((item) => item.id === id)
-            ? list.data.map((item) => (item.id === id ? group : item))
-            : [...list.data, group],
+            ? list.data.map((item) => (item.id === id ? summary : item))
+            : [...list.data, summary],
         );
       } else this.enqueue([{ resource: 'group-list' }]);
     }

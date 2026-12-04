@@ -1,0 +1,10 @@
+.user-avatar {
+  display: block;
+  flex: none;
+  width: 24px;
+  height: 24px;
+}
+img.user-avatar {
+  border-radius: 4px;
+  object-fit: cover;
+}

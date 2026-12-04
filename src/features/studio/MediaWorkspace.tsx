@@ -444,38 +444,16 @@ export function MediaWorkspace({
     });
   };
   const repeatFile = useEventCallback((file: IGnosisFile) => onRepeat(file, repeatInput(file)));
-  async function applyFeedCard(card: FeedCard) {
+  function applyFeedCard(card: FeedCard) {
     if (busy) return;
     const target = findTemplateModel(models, card.modelId, card.modelTitle);
-    if (!user) {
-      await signIn();
-      return;
-    }
     if (!target) {
       setNotice('Модель «' + card.modelTitle + '» сейчас недоступна.');
       return;
     }
-    try {
-      await applyTemplateText(
-        {
-          id: card.id,
-          kind,
-          title: card.title,
-          prompt: card.prompt,
-          src: card.src,
-          ratio: card.ratio,
-          model: target.reference,
-          references: { min: card.photos },
-          recommendedDuration: card.duration || undefined,
-        },
-        video && card.duration
-          ? updateFeedDuration(card.prompt, card.prompt, undefined, card.duration)
-          : card.prompt,
-      );
-      promptInput.current?.focus();
-    } catch (error) {
-      setNotice(error instanceof Error ? error.message : 'Не удалось применить шаблон.');
-    }
+    onModel(target);
+    setNotice('');
+    promptInput.current?.focus();
   }
   const fileCards = useMemo(
     () =>
@@ -715,7 +693,7 @@ export function MediaWorkspace({
             }}
             kind={video ? 'video' : 'image'}
             busy={busy || (!!user && catalogLoading)}
-            onApply={(card) => void applyFeedCard(card)}
+            onApply={applyFeedCard}
             layout={{
               scrollRoot: wall,
               estimateHeight: (key, width) =>
@@ -883,6 +861,7 @@ export function MediaWorkspace({
                     key === 'duration' &&
                     typeof value === 'number' &&
                     feedTemplate &&
+                    'prompt' in feedTemplate &&
                     boundTemplate &&
                     composerTemplate
                   ) {

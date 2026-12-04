@@ -24,13 +24,6 @@
   border: 0;
   color: inherit;
 }
-.credit-search [role='option'] > :is(img, svg) {
-  flex-shrink: 0;
-}
-.credit-search [role='option'] img {
-  border-radius: 4px;
-  object-fit: cover;
-}
 .credit-search [role='option'] small {
   margin-inline-start: auto;
   white-space: nowrap;

@@ -1,26 +1,10 @@
 import { useState, useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { UserRound } from 'lucide-react';
+import { UserAvatar } from './UserAvatar';
 import type { User } from '../../.gnosis-client/user';
 import { request } from '../lib/api';
 import './user-search.css';
 type Match = User;
-function RecipientAvatar({ src }: { src?: string }) {
-  const [failed, setFailed] = useState(false);
-  return src && !failed ? (
-    <img
-      src={src}
-      width={24}
-      height={24}
-      alt=""
-      referrerPolicy="no-referrer"
-      onError={() => setFailed(true)}
-    />
-  ) : (
-    <UserRound size={24} aria-hidden="true" />
-  );
-}
-
 export function UserSearch({
   id,
   session,
@@ -123,7 +107,7 @@ export function UserSearch({
               onMouseDown={(event) => event.preventDefault()}
               onClick={() => choose(match)}
             >
-              <RecipientAvatar key={match.preferences?.picture} src={match.preferences?.picture} />
+              <UserAvatar src={match.preferences?.picture} />
               <span>
                 {match.preferences?.name || match.login || match.preferences?.email || 'Пользователь'}
               </span>

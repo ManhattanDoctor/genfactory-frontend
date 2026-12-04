@@ -152,7 +152,7 @@ export function TemplateMediaFiles({
           }}
         />
         <button className="button" type="button" onClick={() => input.current?.click()}>
-          Выбрать файлы
+          Выбрать
         </button>
       </div>
       {rows.map((row) => {

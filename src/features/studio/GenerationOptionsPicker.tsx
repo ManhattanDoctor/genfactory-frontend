@@ -38,6 +38,7 @@ export function GenerationOptionsPicker({
   onShape: (value: string) => void;
 }) {
   const id = useId();
+  const [open, setOpen] = useState(false);
   const [panelRoot, setPanelRoot] = useState<HTMLElement | null>(null);
   if (!model) return null;
   const fields = model.schema.properties?.options?.properties || {};
@@ -84,6 +85,7 @@ export function GenerationOptionsPicker({
         ref={(button) => {
           if (button) setPanelRoot(button.closest('main'));
         }}
+        aria-expanded={open}
         popoverTarget={id}
         disabled={disabled}
       >
@@ -95,6 +97,7 @@ export function GenerationOptionsPicker({
             id={id}
             className="image-aspect-popup"
             popover="auto"
+            onToggle={(event) => setOpen(event.currentTarget.matches(':popover-open'))}
             role="dialog"
             aria-label="Настройки"
             onKeyDown={(event) => {

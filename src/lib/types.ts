@@ -111,6 +111,8 @@ export type ISessionGroup = Pick<
   IGroupGetDtoResponse,
   'id' | 'name' | 'ownerId' | 'coinId' | 'budget' | 'createdDate'
 > & {
+  members?: IGroupGetDtoResponse['members'];
+  memberCount?: number;
   member?: Pick<NonNullable<IGroupGetDtoResponse['member']>, 'role' | 'limit' | 'limitPeriod'>;
 };
 

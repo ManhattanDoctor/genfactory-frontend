@@ -15,7 +15,7 @@
   text-decoration: none;
   cursor: pointer;
 }
-.details-action:hover {
+a.details-action:hover {
   border-color: #414248;
   background: rgba(244, 244, 240, 0.08);
   color: var(--gf-text);

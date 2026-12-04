@@ -73,7 +73,7 @@ test('an editor can retry one video attachment and save the prepared set togethe
   await expect(page.getByLabel('Назначение: cup.mp4')).toHaveValue('main');
   await expect(page.getByLabel('Назначение: cover.jpg')).toHaveValue('cover');
   await expect(page.getByLabel('Назначение: steam.mp4')).toHaveValue('reference');
-  await dialog.getByRole('button', { name: 'Создать шаблон' }).click();
+  await dialog.getByRole('button', { name: 'Создать', exact: true }).click();
   await expect(page).toHaveURL(/admin\/templates\/21$/);
   const save = page.getByRole('button', { name: 'Сохранить', exact: true });
   await save.click();

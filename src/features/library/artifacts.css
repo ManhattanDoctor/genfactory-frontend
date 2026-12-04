@@ -32,6 +32,11 @@
 .gf-section-main .artifacts-page .library-toolbar {
   margin-bottom: 8px;
 }
+.gf-section-main .artifacts-page .file-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 .gf-section-main .artifacts-page .history-list.asset-feed {
   --history-gap: 14px;
   gap: var(--history-gap);

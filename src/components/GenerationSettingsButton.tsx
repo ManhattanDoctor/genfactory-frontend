@@ -1,8 +1,8 @@
 import './generation-settings.css';
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import { UserRound, UsersRound } from 'lucide-react';
-import { formatBalance, groupLimitPeriods } from '../lib/money';
+import { Folder, UserRound, UsersRound } from 'lucide-react';
+import { formatBalance } from '../lib/money';
 import type { IFileOutputSettings, ISessionGroup } from '../lib/types';
 import { SelectControl } from './SelectControl';
 import { FileOutputFields } from './FileOutputEditor';
@@ -23,9 +23,14 @@ export function GenerationSettingsButton({
   onChange: (payerId: number | undefined, output: IFileOutputSettings) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const title = value === undefined ? 'Счёт списания: личный' : 'Счёт списания: командный';
-  const settingsTitle = 'Настройки генерации';
-  const Icon = value === undefined ? UserRound : UsersRound;
+  const settingsTitle = 'Настройки результата';
+  const personal = value === undefined;
+  const folderOnly = personal && !teams.length;
+  const title = folderOnly
+    ? 'Папка и теги результата'
+    : settingsTitle + (personal ? ' · Личный счёт' : ' · Командный счёт');
+  const Icon = folderOnly ? Folder : personal ? UserRound : UsersRound;
+  const wallets = teams.filter((team) => team.coinId === 'RUB');
   const trigger = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLElement>(null);
   const panelId = useId();
@@ -52,10 +57,10 @@ export function GenerationSettingsButton({
       <button
         type="button"
         ref={trigger}
-        className="icon-button"
+        className="icon-button generation-settings-trigger"
         disabled={disabled}
-        aria-label={settingsTitle + '. ' + title}
-        title={settingsTitle + '. ' + title}
+        aria-label={title}
+        title={title}
         aria-controls={open ? panelId : undefined}
         aria-expanded={open}
         onClick={() => setOpen(!open)}
@@ -82,7 +87,7 @@ export function GenerationSettingsButton({
           >
             <div className="panel-scroll">
               <FileOutputFields value={output} disabled={disabled} onChange={(next) => onChange(value, next)}>
-                {(teams.length > 0 || value !== undefined) && (
+                {(wallets.length > 0 || value !== undefined) && (
                   <label className="setting-field">
                     <span>Счёт списания</span>
                     <SelectControl
@@ -98,20 +103,15 @@ export function GenerationSettingsButton({
                       <option value="personal">
                         Личный счёт · {formatBalance(balance ?? '0', 'RUB')} GF
                       </option>
-                      {value !== undefined && !teams.some((team) => team.id === value) && (
+                      {value !== undefined && !wallets.some((team) => team.id === value) && (
                         <option value={value} disabled>
                           Выбранная команда недоступна
                         </option>
                       )}
-                      {teams.map((team) => (
+                      {wallets.map((team) => (
                         <option key={team.id} value={team.id}>
                           {team.name}
-                          {team.budget != null && ' · ' + team.budget + ' GF'}
-                          {team.member?.limit != null &&
-                            ' · Ваш лимит: ' +
-                              team.member.limit +
-                              ' GF ' +
-                              groupLimitPeriods[team.member.limitPeriod ?? 'total'].toLowerCase()}
+                          {team.budget != null && ` · ${team.budget} GF`}
                         </option>
                       ))}
                     </SelectControl>

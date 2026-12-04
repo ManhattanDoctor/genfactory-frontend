@@ -27,7 +27,7 @@ test('top-up accepts presets and custom amounts without submitting a payment', a
   await expect(amount).toHaveValue('3000');
   await amount.fill('1700');
   await expect(dialog.getByRole('button', { name: '3 000 GF' })).toHaveAttribute('aria-pressed', 'false');
-  await expect(dialog.getByRole('button', { name: 'Оплатить через ЮKassa' })).toBeDisabled();
+  await expect(dialog.getByRole('button', { name: 'Оплатить' })).toBeDisabled();
   await dialog.getByRole('button', { name: 'Отмена' }).click();
   await expect(dialog).toHaveCount(0);
   await expect(page.locator('.balance-row')).toContainText('1 000,00');

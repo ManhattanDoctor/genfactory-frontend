@@ -44,7 +44,11 @@ for (const administrator of [true, false]) {
       if (path === '/api/init') body = account;
       if (path === '/api/openId/resources') body = resources;
       if (path === '/genfactory/api/session')
-        body = { ...account, groups: teams, resources: { gnosis: resources, genfactory: [] } };
+        body = {
+          ...account,
+          groups: teams.map(({ members, ...group }) => ({ ...group, memberCount: 2 })),
+          resources: { gnosis: resources, genfactory: [] },
+        };
       if (path === '/api/group') {
         if (req.method() === 'POST') {
           const { name } = req.postDataJSON();
@@ -97,11 +101,15 @@ for (const administrator of [true, false]) {
       const last = await headings.last().boundingBox();
       expect(last!.x).toBe(first!.x);
       expect(last!.width).toBe(first!.width);
-      const member = await page.locator('.team-member strong').first().boundingBox();
-      expect(member!.x).toBe(first!.x);
+      const member = await page.locator('.team-member .user-avatar').first().boundingBox();
+      const row = page.locator('.team-member').first();
+      const inset = await row.evaluate((element) => parseFloat(getComputedStyle(element).paddingLeft));
+      expect(member!.x).toBe(first!.x + inset);
       await page.locator('.team-page').screenshot({ path: test.info().outputPath('team-page.png') });
     }
-    await expect(page.getByRole('link', { name: 'Студия', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: /^Студия/ })).toBeVisible();
+    const summary = page.locator('.team-list-item .gf-model-summary');
+    await expect(summary).toHaveText('50 GF · 2 участника');
     async function typography(name: string) {
       return page.getByRole('heading', { name, exact: true }).evaluate((element) => {
         const style = getComputedStyle(element);
@@ -134,7 +142,7 @@ for (const administrator of [true, false]) {
     }
     if (!administrator) {
       await expect(create).toHaveCount(0);
-      await page.getByRole('link', { name: 'Студия', exact: true }).click();
+      await page.getByRole('link', { name: /^Студия/ }).click();
       await expect(page).toHaveURL(/\/group\/3$/);
       await page.reload();
       await expect(page.getByRole('heading', { name: 'Моё участие' })).toBeVisible();
@@ -186,7 +194,9 @@ for (const administrator of [true, false]) {
     await amount.fill('12,50');
     await transfer.click();
     await expect(dialog).toHaveCount(0);
-    await expect(page.locator('.team-balance')).toContainText('62.50 GF');
+    const balance = page.locator('.balance-card .balance-row');
+    await expect(balance.locator('strong')).toHaveText('62.50');
+    await expect(balance.locator('span')).toHaveText('GF');
     await expect(page.locator('.gf-account-meta')).toContainText('87,75 GF');
     expect(transfers).toEqual([
       { groupId: 4, amount: '12.50', source: 'PERSONAL', traceId: expect.any(String) },

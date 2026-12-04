@@ -623,7 +623,6 @@ export function ContentStudio(): ReactElement {
   );
   const initialStudioValue = useRef({ ...studioValue, draft: '' });
 
-  const wallets = teams.data?.filter((group) => group.coinId === 'RUB') ?? [];
   const studioDraft = useDraft(`content-studio.${work.id ?? 'new'}`, studioValue, true);
   const requiredPhotos = Math.max(0, (currentTemplate?.references?.min ?? 0) - (publicReference ? 1 : 0));
   const photoCount = attachments.filter(
@@ -1954,7 +1953,7 @@ export function ContentStudio(): ReactElement {
                   <div className="studio-send-actions">
                     {user && (
                       <GenerationSettingsButton
-                        teams={wallets}
+                        teams={teams.data ?? []}
                         balance={balances.RUB}
                         value={payer?.type === PayerType.GROUP ? payer.id : undefined}
                         output={fileOutput ?? {}}

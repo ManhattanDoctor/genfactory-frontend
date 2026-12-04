@@ -134,7 +134,7 @@ export function FileOutputFields({
       {picker && (
         <FolderPicker
           title="Папка результатов"
-          confirmLabel="Сохранять в эту папку"
+          confirmLabel="Выбрать"
           onClose={() => setPicker(false)}
           onSelect={(folder) => {
             const path = folder ? directoryPath(folder) : null;

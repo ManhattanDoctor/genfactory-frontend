@@ -56,13 +56,6 @@ export function Company(): ReactElement {
         ))}
       </section>
       <SellerDetails />
-      <footer className="company-footer">
-        <strong>NTIAI</strong>
-        <span>ООО «Новые Технологии Интеллекта»</span>
-        <a href="https://ntiai.ru/" target="_blank" rel="noreferrer">
-          О компании и контакты <ArrowUpRight size={16} />
-        </a>
-      </footer>
       <CustomerLinks />
     </div>
   );

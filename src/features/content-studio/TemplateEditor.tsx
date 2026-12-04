@@ -171,7 +171,7 @@ export function TemplateEditor({
           )}
           <p className="template-caption">Применит текст. Генерация начнётся после отправки.</p>
           <button type="button" className="button primary" onClick={apply}>
-            Использовать шаблон
+            Применить
           </button>
         </ModalFooter>
       </Modal>

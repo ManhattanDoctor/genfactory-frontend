@@ -1,7 +1,7 @@
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { storefrontOriginal } from '../../lib/storefrontImage';
 import { useMemo, useState, type ComponentProps, type ReactElement } from 'react';
-import { Download, RotateCcw, Trash2 } from 'lucide-react';
+import { Download, Trash2 } from 'lucide-react';
 import imageGenerations from './image-generations.json';
 import type { IModelDescription } from '../../lib/types';
 import { findTemplateModel } from '../catalog/presentation';
@@ -108,9 +108,9 @@ export function DesignFeed({
               previewSrc: template ? card.previewSrc : undefined,
             }}
             aspectRatio={aspectRatio}
-            label={(template ? 'Использовать шаблон ' : 'Повторить ') + card.title}
+            label={(template ? 'Использовать шаблон ' : 'Выбрать модель: ') + card.title}
             title={template ? card.title : card.modelTitle}
-            action={template ? 'Использовать шаблон' : 'Создать похожее'}
+            action={template ? 'Использовать шаблон' : 'Выбрать модель'}
             disabled={busy}
             onOpen={apply}
           />
@@ -119,9 +119,6 @@ export function DesignFeed({
               <a className="icon-btn" href={storefrontOriginal(card.src)} download aria-label="Скачать">
                 <Download />
               </a>
-              <button className="icon-btn" aria-label="Повторить" disabled={busy} onClick={apply}>
-                <RotateCcw />
-              </button>
               <button
                 className="icon-btn"
                 aria-label="Удалить из ленты"

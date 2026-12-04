@@ -72,6 +72,19 @@ export function Dialog({
   );
 }
 
+export function CloseButton({ onClose, className }: { onClose: () => void; className?: string }) {
+  return (
+    <button
+      type="button"
+      className={className ? `icon-button ${className}` : 'icon-button'}
+      onClick={onClose}
+      aria-label="Закрыть"
+    >
+      <X size={20} />
+    </button>
+  );
+}
+
 export function Modal({
   title,
   children,
@@ -94,16 +107,7 @@ export function Modal({
   hideHeader?: boolean;
 }): ReactElement {
   const titleId = useId();
-  const closeButton = (
-    <button
-      type="button"
-      className={hideHeader ? 'icon-button modal-close' : 'icon-button'}
-      onClick={onClose}
-      aria-label="Закрыть"
-    >
-      <X size={20} />
-    </button>
-  );
+  const closeButton = <CloseButton className={hideHeader ? 'modal-close' : undefined} onClose={onClose} />;
   return (
     <Dialog
       open={open}

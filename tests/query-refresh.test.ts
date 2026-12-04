@@ -123,11 +123,12 @@ describe('generation refresh queue', () => {
       ['messages', 7, 5],
     ].map((key) => observe(client, key));
     client.setQueryData(['groups', 7], [group]);
-    const item = { ...group, budget: '15.50' };
+    const item = { ...group, memberCount: 3, budget: '15.50' };
     queue.receive({ name: 'GroupChangedEvent', data: { id: 4, item } });
     await vi.advanceTimersByTimeAsync(250);
     expect(client.getQueryData(['groups', 7, 4])).toEqual(item);
-    expect(client.getQueryData(['groups', 7])).toEqual([item]);
+    const { members, ...summary } = item;
+    expect(client.getQueryData(['groups', 7])).toEqual([summary]);
     queries.forEach((query) => expect(query).not.toHaveBeenCalled());
   });
 
@@ -147,7 +148,8 @@ describe('generation refresh queue', () => {
     };
     queue.receive({ name: 'GroupAddedEvent', data: group });
     queue.receive({ name: 'GroupAddedEvent', data: group });
-    expect(client.getQueryData(['groups', 7])).toEqual([group]);
+    const { members, ...summary } = group;
+    expect(client.getQueryData(['groups', 7])).toEqual([summary]);
     queue.receive({ name: 'GroupRemovedEvent', data: { id: 4 } });
     expect(client.getQueryData(['groups', 7])).toEqual([]);
     await vi.advanceTimersByTimeAsync(250);
