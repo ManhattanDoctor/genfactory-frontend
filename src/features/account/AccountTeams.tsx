@@ -1,3 +1,4 @@
+import { IconTabs } from '../../components/IconTabs';
 import { AccountBalanceCard } from './AccountBalanceCard';
 import { PickerOptionLabel } from '../catalog/PickerOptionLabel';
 import '../catalog/model-picker-list.css';
@@ -8,12 +9,23 @@ import { BalanceHistory } from './BalanceHistory';
 import { Link, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight, Plus, Users, Pencil, UserPlus, UserMinus } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Plus,
+  Users,
+  Pencil,
+  UserPlus,
+  UserMinus,
+  Mail,
+  ReceiptText,
+  X,
+} from 'lucide-react';
 import type { IGroupGetDtoResponse as Team } from '../../../.gnosis-client/api/group';
 import type { GroupMember } from '../../../.gnosis-client/group/GroupMember';
 import { useRealtime } from '../realtime/RealtimeProvider';
 import { useAuth } from '../auth/AuthProvider';
-import { request } from '../../lib/api';
+import { ApiError, request } from '../../lib/api';
 import { Modal, ModalFooter } from '../../components/Modal';
 import { SelectControl } from '../../components/SelectControl';
 import { LoadingRows } from '../../components/Skeleton';
@@ -22,16 +34,26 @@ import { UserSearch } from '../../components/UserSearch';
 import { showNotification } from '../../components/Notification';
 import { currencyLabel, formatBalance, groupLimitPeriods, minorUnits, teamSummary } from '../../lib/money';
 
+import type { GroupInvitation } from '../../../.gnosis-client/group/GroupInvitation';
+
 type Editor =
   | { kind: 'create' }
-  | { kind: 'rename' | 'add'; teamId: number }
+  | { kind: 'rename' | 'add' | 'invite'; teamId: number }
+  | { kind: 'revoke' | 'editInvite'; teamId: number; invitation: GroupInvitation }
   | { kind: 'edit' | 'remove'; teamId: number; memberId: number };
 
-export function AccountTeams({ userId, session }: { userId: number; session: string }) {
-  const { hasPermission, groups: teams } = useAuth();
+export function AccountTeams({
+  userId,
+  session,
+  canCreate,
+}: {
+  userId: number;
+  session: string;
+  canCreate: boolean;
+}) {
+  const { groups: teams } = useAuth();
   const navigate = useNavigate();
   const [creating, setCreating] = useState(false);
-  const canCreate = hasPermission('group', 'add');
   return (
     <section className="account-card account-teams account-list-card" id="teams">
       <div className="balance-head account-list-header">
@@ -82,6 +104,12 @@ export function AccountTeams({ userId, session }: { userId: number; session: str
   );
 }
 
+const teamTabs = [
+  { key: 'operations', name: 'Операции', icon: <ReceiptText aria-hidden /> },
+  { key: 'members', name: 'Участники', icon: <Users aria-hidden /> },
+  { key: 'invitations', name: 'Приглашения', icon: <Mail aria-hidden /> },
+] as const;
+
 export function AccountTeamPage({ id, userId, session }: { id: number; userId: number; session: string }) {
   const { hasPermission } = useAuth();
   const detail = useQuery({
@@ -92,14 +120,18 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
   const [funding, setFunding] = useState(false);
   const [editor, setEditor] = useState<Exclude<Editor, { kind: 'create' }>>();
   const team = detail.isSuccess ? detail.data : undefined;
-  const manage =
-    team && (team.ownerId === userId || team.member?.role === 'ADMIN' || hasPermission('group', 'edit'));
+  const canTransfer = team && (team.ownerId === userId || team.member?.role === 'ADMIN');
+  const manage = team && (canTransfer || hasPermission('group', 'edit'));
+  const [selectedTab, setSelectedTab] = useState<(typeof teamTabs)[number]['key']>(teamTabs[0].key);
+  const tab = canTransfer ? selectedTab : 'members';
   const canSearch = hasPermission('user', 'search');
   const member =
     editor && 'memberId' in editor ? team?.members?.find((item) => item.id === editor.memberId) : undefined;
   const editable =
     editor &&
     manage &&
+    editor.teamId === id &&
+    ((editor.kind !== 'invite' && !('invitation' in editor)) || canTransfer) &&
     (editor.kind !== 'add' || canSearch) &&
     (!('memberId' in editor) || (member && member.userId !== team.ownerId));
   return (
@@ -144,73 +176,93 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
               </div>
             </section>
             <AccountBalanceCard
-              title="Баланс команды"
+              title="Баланс"
               balances={[[team.coinId, team.budget ?? '—']]}
+              refreshLabel="Обновить баланс команды"
+              onRefresh={async () => (await detail.refetch()).isSuccess}
               topUpLabel="Пополнить баланс команды"
-              onTopUp={manage ? () => setFunding(true) : undefined}
+              onTopUp={canTransfer ? () => setFunding(true) : undefined}
             />
           </>
         )}
       </div>
-      {team && !detail.isError && (
-        <section className="account-card account-list-card">
-          <header className="team-page-heading account-list-header">
-            <SectionHeading>{team.members?.length ? 'Участники' : 'Моё участие'}</SectionHeading>
-            {manage && canSearch && (
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Добавить участника"
-                title="Добавить участника"
-                onClick={() => setEditor({ kind: 'add', teamId: id })}
-              >
-                <UserPlus size={16} aria-hidden="true" />
-              </button>
-            )}
-          </header>
-          {(team.members?.length ? team.members : team.member ? [team.member] : []).map((person) => (
-            <div key={person.id} className="team-member">
-              <UserAvatar src={person.user?.preferences?.picture} />
-              <div>
-                <strong>{memberName(person)}</strong>
-                <p className="small muted">
-                  {person.userId === team.ownerId
-                    ? 'Владелец'
-                    : person.role === 'ADMIN'
-                      ? 'Администратор'
-                      : 'Участник'}{' '}
-                  ·{' '}
-                  {person.limit == null
-                    ? 'Без лимита'
-                    : `${person.limit} ${currencyLabel(team.coinId)} · ${groupLimitPeriods[person.limitPeriod ?? 'total']}`}
-                </p>
-              </div>
-              {manage && person.userId !== team.ownerId && (
-                <div className="team-member-actions">
-                  <button
-                    className="icon-button"
-                    aria-label={`Изменить настройки: ${memberName(person)}`}
-                    title="Изменить настройки"
-                    onClick={() => setEditor({ kind: 'edit', teamId: team.id, memberId: person.id })}
-                  >
-                    <Pencil size={16} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    aria-label={`Исключить из команды: ${memberName(person)}`}
-                    title="Исключить из команды"
-                    onClick={() => setEditor({ kind: 'remove', teamId: team.id, memberId: person.id })}
-                  >
-                    <UserMinus size={16} />
-                  </button>
-                </div>
-              )}
-            </div>
-          ))}
-        </section>
+      {team && canTransfer && (
+        <IconTabs
+          variant="studio"
+          label="Разделы команды"
+          panelId="team-section"
+          tabs={teamTabs}
+          value={tab}
+          onChange={setSelectedTab}
+        />
       )}
-      {team && (team.ownerId === userId || team.member?.role === 'ADMIN') && <BalanceHistory team={team} />}
-      {funding && manage && team && (
+      {team && (
+        <div
+          id="team-section"
+          role={canTransfer ? 'tabpanel' : undefined}
+          aria-label={canTransfer ? teamTabs.find((item) => item.key === tab)?.name : undefined}
+        >
+          {tab === 'members' && (
+            <section className="account-card account-list-card">
+              <header className="team-page-heading account-list-header">
+                <SectionHeading>{team.members?.length ? 'Участники' : 'Моё участие'}</SectionHeading>
+                {manage && canSearch && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Добавить участника"
+                    title="Добавить участника"
+                    onClick={() => setEditor({ kind: 'add', teamId: id })}
+                  >
+                    <UserPlus size={16} aria-hidden="true" />
+                  </button>
+                )}
+              </header>
+              {(team.members?.length ? team.members : team.member ? [team.member] : []).map((person) => (
+                <div key={person.id} className="team-member">
+                  <UserAvatar src={person.user?.preferences?.picture} />
+                  <div>
+                    <strong>{memberName(person)}</strong>
+                    <p className="small muted">
+                      {person.userId === team.ownerId
+                        ? 'Владелец'
+                        : person.role === 'ADMIN'
+                          ? 'Администратор'
+                          : 'Участник'}{' '}
+                      · {memberLimitLabel(person, team)}
+                    </p>
+                  </div>
+                  {manage && person.userId !== team.ownerId && (
+                    <div className="team-member-actions">
+                      <button
+                        className="icon-button"
+                        aria-label={`Изменить настройки: ${memberName(person)}`}
+                        title="Изменить настройки"
+                        onClick={() => setEditor({ kind: 'edit', teamId: team.id, memberId: person.id })}
+                      >
+                        <Pencil size={16} />
+                      </button>
+                      <button
+                        className="icon-button"
+                        aria-label={`Исключить из команды: ${memberName(person)}`}
+                        title="Исключить из команды"
+                        onClick={() => setEditor({ kind: 'remove', teamId: team.id, memberId: person.id })}
+                      >
+                        <UserMinus size={16} />
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+          {tab === 'invitations' && (
+            <TeamInvitations team={team} session={session} userId={userId} onEdit={setEditor} />
+          )}
+          {tab === 'operations' && <BalanceHistory team={team} />}
+        </div>
+      )}
+      {funding && canTransfer && team && (
         <TeamTransfer
           key={team.id}
           team={team}
@@ -234,6 +286,93 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
   );
 }
 
+function TeamInvitations({
+  team,
+  userId,
+  session,
+  onEdit,
+}: {
+  team: Team;
+  userId: number;
+  session: string;
+  onEdit: (
+    editor: Extract<Editor, { invitation: GroupInvitation }> | { kind: 'invite'; teamId: number },
+  ) => void;
+}) {
+  const invitations = useQuery({
+    queryKey: ['group-invitations', userId, team.id],
+    queryFn: ({ signal }) => request<GroupInvitation[]>(`/group/${team.id}/invitation`, { signal }, session),
+    retry: false,
+  });
+  return (
+    <section className="account-card account-list-card">
+      <header className="team-page-heading account-list-header">
+        <SectionHeading>Приглашения</SectionHeading>
+        <button
+          type="button"
+          className="icon-button"
+          title="Пригласить по email"
+          aria-label="Пригласить по email"
+          onClick={() => onEdit({ kind: 'invite', teamId: team.id })}
+        >
+          <Plus size={16} />
+        </button>
+      </header>
+      {invitations.isPending ? (
+        <LoadingRows label="Загружаем приглашения…" />
+      ) : invitations.isError ? (
+        <div className="inline-error" role="alert">
+          Не удалось загрузить приглашения.{' '}
+          <button className="button" onClick={() => void invitations.refetch()}>
+            Повторить
+          </button>
+        </div>
+      ) : invitations.data.length ? (
+        invitations.data.map((invitation) => (
+          <div className="team-member" key={invitation.id}>
+            <Mail className="user-avatar" aria-hidden="true" />
+            <div>
+              <strong>{invitation.email}</strong>
+              <p className="small muted">
+                {invitation.role === 'ADMIN' ? 'Администратор' : 'Участник'} ·{' '}
+                {memberLimitLabel(invitation, team)}
+              </p>
+            </div>
+            <div className="team-member-actions">
+              <button
+                type="button"
+                className="icon-button"
+                title="Изменить приглашение"
+                aria-label={`Изменить приглашение: ${invitation.email}`}
+                onClick={() => onEdit({ kind: 'editInvite', teamId: team.id, invitation })}
+              >
+                <Pencil size={16} />
+              </button>
+              <button
+                type="button"
+                className="icon-button"
+                title="Отозвать приглашение"
+                aria-label={`Отозвать приглашение: ${invitation.email}`}
+                onClick={() => onEdit({ kind: 'revoke', teamId: team.id, invitation })}
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        ))
+      ) : (
+        <p className="muted">Нет ожидающих приглашений.</p>
+      )}
+    </section>
+  );
+}
+
+function memberLimitLabel({ limit }: Pick<GroupMember, 'limit'>, team: Team) {
+  return limit?.value == null
+    ? 'Без лимита'
+    : `${limit.value} ${currencyLabel(team.coinId)} · ${groupLimitPeriods[limit.period ?? 'total']}`;
+}
+
 function TeamTransfer({
   team,
   userId,
@@ -249,29 +388,46 @@ function TeamTransfer({
   const { connected } = useRealtime();
   const cache = useQueryClient();
   const [amount, setAmount] = useState('');
-  const [traceId, setTraceId] = useState(() => crypto.randomUUID());
   const minor = minorUnits(amount);
   const balance = balances[team.coinId] ?? '0';
   const available = BigInt(balance.split('.')[0] || '0');
-  const exceeds = minor !== undefined && BigInt(minor) > available;
+  const key = `genfactory.group-transfer.${userId}.${team.id}.${team.coinId}.${minor}`;
+  const exceeds = minor !== undefined && BigInt(minor) > available && !sessionStorage.getItem(key);
   const unit = currencyLabel(team.coinId);
   const transfer = useMutation({
     retry: false,
-    mutationFn: () =>
-      request<void>(
-        `/group/${team.id}/budget`,
-        {
-          method: 'POST',
-          body: JSON.stringify({
-            groupId: team.id,
-            source: 'PERSONAL',
-            amount: amount.trim().replace(',', '.'),
-            traceId,
-          }),
-          outcomeHint: 'Проверьте баланс команды перед повтором.',
-        },
-        session,
-      ),
+    mutationFn: async () => {
+      const pendingId = sessionStorage.getItem(key);
+      const traceId = pendingId || crypto.randomUUID();
+      sessionStorage.setItem(key, traceId);
+      try {
+        await request<void>(
+          `/group/${team.id}/budget`,
+          {
+            method: 'POST',
+            body: JSON.stringify({
+              groupId: team.id,
+              source: 'PERSONAL',
+              amount: amount.trim().replace(',', '.'),
+              traceId,
+            }),
+            outcomeHint: 'Проверьте баланс команды перед повтором.',
+          },
+          session,
+        );
+      } catch (error) {
+        if (
+          !pendingId &&
+          error instanceof ApiError &&
+          error.status >= 400 &&
+          error.status < 500 &&
+          error.status !== 408
+        )
+          sessionStorage.removeItem(key);
+        throw error;
+      }
+      sessionStorage.removeItem(key);
+    },
     onSuccess: () => {
       if (!connected || team.member?.userId !== userId) {
         void cache.invalidateQueries({ queryKey: ['groups', userId], exact: true });
@@ -315,7 +471,6 @@ function TeamTransfer({
             disabled={transfer.isPending}
             onChange={(event) => {
               setAmount(event.target.value);
-              setTraceId(crypto.randomUUID());
               transfer.reset();
             }}
           />
@@ -365,18 +520,31 @@ function TeamEditor({
   const [name, setName] = useState(editor.kind === 'rename' ? (team?.name ?? '') : '');
   const [input, setInput] = useState('');
   const [person, setPerson] = useState<number>();
-  const [role, setRole] = useState<string>(member?.role ?? 'MEMBER');
-  const [limit, setLimit] = useState(member?.limit ?? '');
-  const [period, setPeriod] = useState<string>(member?.limitPeriod ?? 'total');
+  const initialSettings = editor.kind === 'editInvite' ? editor.invitation : member;
+  const [role, setRole] = useState<string>(initialSettings?.role ?? 'MEMBER');
+  const [limit, setLimit] = useState(initialSettings?.limit?.value ?? '');
+  const [period, setPeriod] = useState<string>(initialSettings?.limit?.period ?? 'total');
   const naming = editor.kind === 'create' || editor.kind === 'rename';
   const adding = editor.kind === 'add';
+  const inviting = editor.kind === 'invite';
+  const revoking = editor.kind === 'revoke';
   const removing = editor.kind === 'remove';
   const duplicate = adding && person !== undefined && team?.members?.some((item) => item.userId === person);
   const amount = limit.trim().replace(',', '.');
+  const editingInvite = editor.kind === 'editInvite';
+  const roleChanged = role !== initialSettings?.role;
+  const limitChanged =
+    amount !== (initialSettings?.limit?.value ?? '') ||
+    (!!amount && period !== (initialSettings?.limit?.period ?? 'total'));
   const valid = naming
     ? name.trim().length >= 3
-    : removing ||
-      ((!adding || person !== undefined) && !duplicate && (!amount || /^\d+(?:\.\d+)?$/.test(amount)));
+    : revoking ||
+      removing ||
+      ((!editingInvite || roleChanged || limitChanged) &&
+        (!inviting || !!input.trim()) &&
+        (!adding || person !== undefined) &&
+        !duplicate &&
+        (!amount || /^\d+(?:\.\d+)?$/.test(amount)));
   const save = useMutation({
     retry: false,
     mutationFn: async () => {
@@ -389,31 +557,55 @@ function TeamEditor({
         );
         return created ? result.id : undefined;
       }
-      const path = adding ? `/group/${team!.id}/member` : `/group/member/${member!.id}`;
+      const spendingLimit = amount
+        ? { value: amount, period: period === 'total' ? undefined : period }
+        : null;
+      const settings = {
+        role: !editingInvite || roleChanged ? role : undefined,
+        limit: !editingInvite || limitChanged ? spendingLimit : undefined,
+      };
+      if ('invitation' in editor) {
+        await request(
+          `/group/${editor.teamId}/invitation/${editor.invitation.id}`,
+          revoking ? { method: 'DELETE' } : { method: 'PUT', body: JSON.stringify(settings) },
+          session,
+        );
+        return;
+      }
+      const path = inviting
+        ? `/group/${team!.id}/invitation`
+        : adding
+          ? `/group/${team!.id}/member`
+          : `/group/member/${member!.id}`;
       await request(
         path,
         {
-          method: removing ? 'DELETE' : adding ? 'POST' : 'PUT',
+          method: removing ? 'DELETE' : adding || inviting ? 'POST' : 'PUT',
           body: removing
             ? undefined
             : JSON.stringify({
+                email: inviting ? input.trim() : undefined,
                 userId: adding ? person : undefined,
-                role,
-                limit: amount || null,
-                limitPeriod: amount ? period : null,
+                ...settings,
               }),
         },
         session,
       );
     },
     onSuccess: async (id) => {
-      if (!connected || (team && team.member?.userId !== userId)) {
+      if (!connected && (inviting || 'invitation' in editor)) {
+        await cache.invalidateQueries({ queryKey: ['group-invitations', userId, team!.id] });
+      }
+      if (!('invitation' in editor) && (!connected || (team && team.member?.userId !== userId))) {
         await Promise.all([
           cache.invalidateQueries({ queryKey: ['groups', userId], exact: true }),
           team && cache.invalidateQueries({ queryKey: ['groups', userId, team.id], exact: true }),
         ]);
       }
       const message = {
+        invite: 'Приглашение создано',
+        editInvite: 'Приглашение изменено',
+        revoke: 'Приглашение отозвано',
         create: 'Команда создана',
         rename: 'Название команды изменено',
         add: 'Участник добавлен',
@@ -426,6 +618,9 @@ function TeamEditor({
     },
   });
   const title = {
+    invite: 'Пригласить по email',
+    editInvite: 'Изменить приглашение',
+    revoke: 'Отозвать приглашение?',
     create: 'Создать команду',
     rename: 'Название команды',
     add: 'Добавить участника',
@@ -452,13 +647,27 @@ function TeamEditor({
               onChange={(event) => setName(event.target.value)}
             />
           </label>
+        ) : editor.kind === 'revoke' ? (
+          <p>{editor.invitation.email}</p>
         ) : removing ? (
           <p>
             {memberName(member!)} потеряет доступ к командным файлам и бюджету команды «{team?.name}».
           </p>
         ) : (
           <>
-            {adding ? (
+            {inviting ? (
+              <label className="setting-field">
+                <span>Email</span>
+                <input
+                  type="email"
+                  required
+                  maxLength={254}
+                  autoComplete="email"
+                  value={input}
+                  onChange={(event) => setInput(event.target.value)}
+                />
+              </label>
+            ) : adding ? (
               <div className="setting-field">
                 <label htmlFor="team-member">Пользователь</label>
                 <UserSearch
@@ -479,13 +688,23 @@ function TeamEditor({
                 {duplicate && <p role="status">Уже в команде</p>}
               </div>
             ) : (
-              <strong>{memberName(member!)}</strong>
+              <strong>{editor.kind === 'editInvite' ? editor.invitation.email : memberName(member!)}</strong>
             )}
             <label className="setting-field">
               <span>Роль</span>
               <SelectControl value={role} onChange={(e) => setRole(e.target.value)}>
                 <option value="MEMBER">Участник</option>
                 <option value="ADMIN">Администратор</option>
+              </SelectControl>
+            </label>
+            <label className="setting-field">
+              <span>Период лимита</span>
+              <SelectControl value={period} onChange={(e) => setPeriod(e.target.value)}>
+                {Object.entries(groupLimitPeriods).map(([key, label]) => (
+                  <option value={key} key={key}>
+                    {label}
+                  </option>
+                ))}
               </SelectControl>
             </label>
             <label className="setting-field">
@@ -497,16 +716,6 @@ function TeamEditor({
                 value={limit}
                 onChange={(e) => setLimit(e.target.value)}
               />
-            </label>
-            <label className="setting-field">
-              <span>Период лимита</span>
-              <SelectControl value={period} onChange={(e) => setPeriod(e.target.value)}>
-                {Object.entries(groupLimitPeriods).map(([key, label]) => (
-                  <option value={key} key={key}>
-                    {label}
-                  </option>
-                ))}
-              </SelectControl>
             </label>
           </>
         )}
@@ -520,13 +729,17 @@ function TeamEditor({
             Отмена
           </button>
           <button className="button primary" disabled={!valid || save.isPending} aria-busy={save.isPending}>
-            {removing
-              ? 'Исключить'
-              : adding
-                ? 'Добавить'
-                : editor.kind === 'create'
-                  ? 'Создать'
-                  : 'Сохранить'}
+            {revoking
+              ? 'Отозвать'
+              : inviting
+                ? 'Пригласить'
+                : removing
+                  ? 'Исключить'
+                  : adding
+                    ? 'Добавить'
+                    : editor.kind === 'create'
+                      ? 'Создать'
+                      : 'Сохранить'}
           </button>
         </ModalFooter>
       </form>

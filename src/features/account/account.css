@@ -268,21 +268,14 @@
   color: #9a9aa0;
   cursor: pointer;
 }
-.account-page .transaction-preview img {
+.account-page div.transaction-preview {
+  cursor: default;
+}
+.account-page .transaction-preview img.transaction-thumbnail,
+.account-page .transaction-preview .media-video-preview > .media-video-poster {
   width: 100%;
   height: 100%;
   object-fit: cover;
-}
-.account-page .transaction-preview.is-loading {
-  cursor: default;
-  background: #232428;
-}
-.account-page .transaction-preview-play {
-  position: absolute;
-  bottom: 5px;
-  left: 5px;
-  filter: drop-shadow(0 1px 3px #000);
-  color: #fff;
 }
 .account-page .transaction-preview-count {
   position: absolute;
@@ -315,13 +308,16 @@
 }
 
 .account-page .transaction-preview .file-placeholder {
+  color: #d4d4d4;
+  background: #222;
   min-height: 0;
   padding: 8px;
 }
 .account-page .transaction-preview .file-placeholder-icon {
   width: 32px;
   height: 32px;
-  border-radius: 8px;
+  border: 0;
+  background: transparent;
 }
 .account-page .transaction-preview .file-placeholder-icon svg {
   width: 22px;
@@ -422,7 +418,7 @@
   column-gap: 12px;
 }
 .account-page .team-member > .user-avatar,
-.account-page .transaction-row :is(.transaction-preview, .transaction-icon) {
+.account-page .transaction-row .transaction-preview {
   width: var(--account-list-image-size);
   height: var(--account-list-image-size);
   box-sizing: border-box;
@@ -472,9 +468,6 @@
   }
 }
 
-.account-teams {
-  margin-bottom: 14px;
-}
 .team-list {
   display: grid;
 }
@@ -558,12 +551,20 @@
 .team-list-item {
   text-decoration: none;
 }
-.team-page {
+.account-page.page-content {
   display: grid;
   align-content: start;
   gap: 14px;
 }
-.team-page .account-grid {
+.account-page > .cw-gallery-tabs {
+  flex-wrap: wrap;
+  justify-self: start;
+  max-width: 100%;
+}
+.gf-section-main .account-page > .cw-gallery-tabs button {
+  flex: 0 1 auto;
+}
+.account-page .account-grid {
   margin: 0;
 }
 .team-profile-info {

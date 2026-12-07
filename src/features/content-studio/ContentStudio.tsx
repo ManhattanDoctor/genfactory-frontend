@@ -1,3 +1,5 @@
+import { useDraftReferences } from './useDraftReferences';
+import { IconTabs } from '../../components/IconTabs';
 import { observeComposerPanelRoom } from '../../components/observeComposerPanelRoom';
 import { isLibraryFile } from '../../lib/files';
 import { StudioUserBubble } from './StudioUserBubble';
@@ -20,6 +22,7 @@ import {
 } from './templatePublicReference';
 import { PayerType, type IPayer } from '../../../.gnosis-client/group/Payer';
 import type { IFileOutputSettings } from '../../lib/types';
+import { mediaEstimateRequest } from '../../components/GenerationEstimate';
 import { GenerationSettingsButton } from '../../components/GenerationSettingsButton';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { ReactElement } from 'react';
@@ -28,7 +31,7 @@ import { Icon } from './StudioIcon';
 import { StudioTemplateGallery } from './StudioTemplateGallery';
 import { useStudioCatalog, useStudioModels } from './useStudioModels';
 import { useStudioQuestion } from './useStudioQuestion';
-import { buildStudioMessage } from './buildStudioMessage';
+import { buildStudioMessage, studioMediaInput } from './buildStudioMessage';
 import designSettings from './designSettings.json';
 import { fields, modes, SCRIPT_WRITER_ENABLED } from './studioConfig';
 import type { StudioMode, IAttachment, IReferenceDraft } from './studioTypes';
@@ -55,10 +58,10 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEventCallback } from '../../lib/useEventCallback';
 import { useLocation } from 'react-router-dom';
 import { api, getSession, type IUploadProgress } from '../../lib/api';
-import { FileReferenceType, type IGnosisFile, type IFileGeneration } from '../../lib/types';
+import { FileReferenceType, type IFileReference, type IGnosisFile, type IFileGeneration } from '../../lib/types';
 import { studioMessagesQuery, useContentConversation } from './useContentConversation';
 import { ContentThread } from './ContentThread';
-import { extraImageOptions, modelRatios, qualityKeyFor, sizeRatio } from './controls';
+import { extraImageOptions, modelQuality, modelRatios, qualityKeyFor, sizeRatio } from './controls';
 import { referenceLimit, supportsReferences, isSchemaValue } from '../catalog/schema';
 import { templateFrame, type ITemplate, type ITemplateCard, type ITemplateVideoReference } from './materials';
 import {
@@ -67,7 +70,7 @@ import {
   videoReferenceError,
   validateVideoReferenceMetadata,
 } from '../catalog/videoInputs';
-import { mediaOptions } from './request';
+import { mediaOptions, resolveMediaOptions } from './request';
 import { UploadButtonContent } from '../../components/UploadButtonContent';
 import { createPortal } from 'react-dom';
 import { ArrowUp, Plus, X, Menu, LayoutGrid, Sun, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -204,10 +207,6 @@ export function ContentStudio(): ReactElement {
     pending: loadingReference,
     error: referenceError,
   } = usePublicReference(mode === 'video' ? templateVideoReference : undefined);
-  const [restoringReferences, setRestoringReferences] = useState<{
-    scope: string;
-    values: Array<IReferenceDraft>;
-  }>();
   const [frameSlot, setFrameSlot] = useState<'start' | 'end'>();
   const [frameMenu, setFrameMenu] = useState<'start' | 'end'>();
   const [library, setLibrary] = useState<{ scope: string; slot?: 'start' | 'end' }>();
@@ -531,6 +530,12 @@ export function ContentStudio(): ReactElement {
       'reload',
   );
   const draftScope = `${user?.id ?? 'guest'}:${work.id ?? `new:${location.key}`}`;
+  const [restoringReferences, setRestoringReferences] = useDraftReferences(
+    draftScope,
+    user?.id,
+    session,
+    setAttachments,
+  );
   const [generationDraft, setGenerationDraft] = useState<{
     scope: string;
     settings: { payer: IPayer | null; fileOutput: IFileOutputSettings };
@@ -733,68 +738,6 @@ export function ContentStudio(): ReactElement {
     createdConversation.current = undefined;
     setReadyScope(draftScope);
   }, [draftScope, readyScope, work.conversation, studioDraft.available, published.isPending]);
-  useEffect(() => {
-    if (!restoringReferences || restoringReferences.scope !== draftScope || !user || !session) return;
-    let cancelled = false;
-    const sid = session;
-    const values = restoringReferences.values.filter((item) => item && typeof item.name === 'string');
-    const pending: IAttachment[] = values.map((item) => ({
-      id: crypto.randomUUID(),
-      name: item.name,
-      url: '',
-      type: 'image/',
-      slot: item.slot === 'start' || item.slot === 'end' ? item.slot : undefined,
-      restoreId: item.id,
-      isUnavailable: true,
-    }));
-    setAttachments(pending);
-    void Promise.all(
-      values.map(async (item, index): Promise<IAttachment> => {
-        const slot = item.slot === 'start' || item.slot === 'end' ? item.slot : undefined;
-        const id =
-          item.userId === user.id && Number.isSafeInteger(item.id) && item.id! > 0 ? item.id : undefined;
-        if (id) {
-          try {
-            const file = await api.file(id, sid);
-            if (isLibraryFile(file, user.id) && (file.type === 'IMAGE' || file.type === 'VIDEO')) {
-              return {
-                id: pending[index].id,
-                name: file.name,
-                url: file.path,
-                type: file.mime,
-                saved: file,
-                slot,
-              };
-            }
-          } catch {
-            // Keep an unavailable reference visible; never silently generate without it.
-          }
-        }
-        return {
-          id: crypto.randomUUID(),
-          name: item.name,
-          url: '',
-          type: 'image/',
-          slot,
-          restoreId: id,
-          isUnavailable: true,
-        };
-      }),
-    ).then((items) => {
-      if (cancelled || getSession() !== sid) return;
-      // Keep removals made while file metadata was loading.
-      setAttachments((previous) =>
-        previous.flatMap((item) => {
-          const index = pending.indexOf(item);
-          return index === -1 ? [item] : [items[index]];
-        }),
-      );
-      setRestoringReferences(undefined);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [restoringReferences, draftScope, session, user?.id]);
   const studioSerialized = studioDraft.serialized;
   useEffect(() => {
     if (!restoringReferences && readyScope === draftScope && (!work.id || restored.current === work.id))
@@ -1324,6 +1267,46 @@ export function ContentStudio(): ReactElement {
     alive,
   });
 
+  function generationEstimate() {
+    if (
+      !model ||
+      mode === 'presentation' ||
+      (SCRIPT_WRITER_ENABLED && writer) ||
+      loadingReference ||
+      referenceError ||
+      needsTemplateImages
+    )
+      return;
+    const references: IFileReference[] = [];
+    if (publicReference)
+      references.push({ type: FileReferenceType.URL, url: publicReference.path, mime: publicReference.mime });
+    for (const attachment of attachments) {
+      if (!attachment.saved || attachment.isUnavailable) return;
+      references.push({ type: FileReferenceType.FILE, id: attachment.saved.id });
+    }
+    const { values, referenceMode } = studioMediaInput(
+      {
+        model,
+        mode,
+        controls,
+        sourceAttachments: attachments,
+        restoredGeneration,
+        duration,
+        extraOptions: modelOptions[modelKey(model)],
+      },
+      references.length,
+    );
+    try {
+      const options = resolveMediaOptions(model, mode, references.length, values, referenceMode);
+      return mediaEstimateRequest(model, options, references, draft, referenceMode);
+    } catch {
+      return undefined;
+    }
+  }
+  function changeQuality(value: string): void {
+    if (mode === 'image') setImageQuality(value);
+    else setSettings((current) => ({ ...current, quality: value }));
+  }
   const qualityKey = qualityKeyFor(model, mode === 'image' ? 'image' : 'video');
   const generationControls = mode !== 'presentation' && model && (
     <GenerationOptionsPicker
@@ -1348,10 +1331,8 @@ export function ContentStudio(): ReactElement {
       onChange={(key, value) => {
         studioDraft.changed();
         if (key === 'aspectRatio') setRatio(String(value));
-        else if (key === qualityKey) {
-          if (mode === 'image') setImageQuality(String(value));
-          else setSettings((current) => ({ ...current, quality: String(value) }));
-        } else if (key === 'generateAudio') setSound(value ? 'Со звуком' : 'Без звука');
+        else if (key === qualityKey) changeQuality(String(value));
+        else if (key === 'generateAudio') setSound(value ? 'Со звуком' : 'Без звука');
         else if (key === 'duration' && typeof value === 'number') {
           if (currentTemplate && 'prompt' in currentTemplate && typeof currentTemplate.prompt === 'string') {
             const original = currentTemplate.prompt;
@@ -1377,24 +1358,22 @@ export function ContentStudio(): ReactElement {
         >
           <X size={20} aria-hidden="true" />
         </button>
-        <div className="cw-gallery-tabs" role="tablist" aria-label="Шаблоны или настройки">
-          {['templates', 'settings'].map((key, index) => (
-            <button
-              key={key}
-              type="button"
-              role="tab"
-              aria-selected={panel === key}
-              aria-label={index ? (settingsChanged ? 'Настройки, есть изменения' : 'Настройки') : 'Шаблоны'}
-              onClick={() => setPanel(key)}
-            >
-              {index ? <Sun size={18} aria-hidden /> : <LayoutGrid size={18} aria-hidden />}
-              <span className="studio-tab-label">{index ? 'Настройки' : 'Шаблоны'}</span>
-              {key === 'settings' && settingsChanged && (
-                <span className="settings-change-dot" aria-hidden="true" />
-              )}
-            </button>
-          ))}
-        </div>
+        <IconTabs
+          variant="studio"
+          label="Шаблоны или настройки"
+          value={panel}
+          onChange={setPanel}
+          tabs={[
+            { key: 'templates', name: 'Шаблоны', icon: <LayoutGrid size={18} aria-hidden /> },
+            {
+              key: 'settings',
+              name: 'Настройки',
+              icon: <Sun size={18} aria-hidden />,
+              accessibleName: settingsChanged ? 'Настройки, есть изменения' : 'Настройки',
+              indicator: settingsChanged && <span className="settings-change-dot" aria-hidden="true" />,
+            },
+          ]}
+        />
         {!mobile && (
           <div className="studio-width">
             {[1, -1].map((direction) => {
@@ -1677,7 +1656,7 @@ export function ContentStudio(): ReactElement {
     />
   );
   const outgoingTurn = showOutgoing ? (
-    <article className="as-turn cw-turn" ref={scrollToOutgoing}>
+    <article className="as-turn cw-turn" data-arriving ref={scrollToOutgoing}>
       <StudioUserBubble
         text={localMessage.text}
         status={
@@ -1900,9 +1879,7 @@ export function ContentStudio(): ReactElement {
                       }
                       onChange={(e) => {
                         const text = e.target.value;
-                        if (!text.trim()) {
-                          resetComposerTemplate();
-                        } else if (composerTemplate)
+                        if (composerTemplate)
                           setComposerTemplate(rebaseComposerTemplate(composerTemplate, text));
                         setDraft(text);
                       }}
@@ -1943,7 +1920,13 @@ export function ContentStudio(): ReactElement {
                       label={model ? modelTitle(model) : 'Выбрать модель'}
                       selected={model ? modelKey(model) : selectedModel}
                       name={`Модель: ${model ? modelTitle(model) : selectedModel}`}
-                      onSelect={setSelectedModel}
+                      onSelect={(key) => {
+                        if (mode !== 'presentation') {
+                          const chosen = catalog.data?.find((item) => modelKey(item) === key);
+                          changeQuality(modelQuality(chosen, mode, effectiveQuality).value ?? '');
+                        }
+                        setSelectedModel(key);
+                      }}
                       favorites={prefs.value.favoriteModels}
                       onFavorite={prefs.toggleFavoriteModel}
                       error={prefs.error}
@@ -1953,6 +1936,7 @@ export function ContentStudio(): ReactElement {
                   <div className="studio-send-actions">
                     {user && (
                       <GenerationSettingsButton
+                        estimate={generationEstimate()}
                         teams={teams.data ?? []}
                         balance={balances.RUB}
                         value={payer?.type === PayerType.GROUP ? payer.id : undefined}

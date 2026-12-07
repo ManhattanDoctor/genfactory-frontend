@@ -190,6 +190,7 @@ export class RealtimeService {
       'FileGroupChangedEvent',
       'GroupAddedEvent',
       'GroupChangedEvent',
+      'GroupInvitationsChangedEvent',
       'GroupRemovedEvent',
       'FileAddedEvent',
       'FileChangedEvent',

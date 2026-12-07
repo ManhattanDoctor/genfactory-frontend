@@ -67,7 +67,9 @@ export function App(): ReactElement {
   const location = useLocation();
   useEffect(() => {
     const section = location.hash && document.getElementById(location.hash.slice(1));
-    if (section) section.scrollIntoView();
+    if (location.pathname === '/account' && ['#teams', '#balance-history'].includes(location.hash)) {
+      window.scrollTo(0, 0);
+    } else if (section) section.scrollIntoView();
     else window.scrollTo(0, 0);
   }, [location.pathname, location.search, location.hash]);
   const templateId = templateIdFromPath(location.pathname);

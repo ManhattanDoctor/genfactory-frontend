@@ -113,7 +113,7 @@ export type ISessionGroup = Pick<
 > & {
   members?: IGroupGetDtoResponse['members'];
   memberCount?: number;
-  member?: Pick<NonNullable<IGroupGetDtoResponse['member']>, 'role' | 'limit' | 'limitPeriod'>;
+  member?: Pick<NonNullable<IGroupGetDtoResponse['member']>, 'role' | 'limit'>;
 };
 
 export interface IInitResponse {
@@ -180,6 +180,10 @@ export interface ITaskRequest {
   isSaveResult?: boolean;
   fileOutput?: IFileOutputSettings;
 }
+export type TaskEstimate =
+  | { status: 'FIXED' | 'ESTIMATED'; total: { amount: string; coinId: string } }
+  | { status: 'UNAVAILABLE' };
+
 export interface ITaskResponse {
   result: unknown;
   cost: {

@@ -1,3 +1,4 @@
+import { IconTabs } from '../../components/IconTabs';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { storefrontOriginal } from '../../lib/storefrontImage';
 import { useMemo, useState, type ComponentProps, type ReactElement } from 'react';
@@ -135,26 +136,23 @@ export function DesignFeed({
   return (
     <div className="design-feed">
       <div className="feed-top">
-        <div className="feed-tabs" role="tablist" aria-label="Что показать">
-          {tabs.map(({ key, name, icon }) => (
-            <button
-              key={key}
-              role="tab"
-              className={'feed-tab' + (key === tab ? ' is-active' : '')}
-              aria-label={name}
-              aria-description={hints[key]}
-              aria-selected={tab === key}
-              onClick={() => {
-                onTab(key);
-                if (key === 'shuffle') setRevision((n) => n + 1);
-              }}
-            >
+        <IconTabs
+          label="Что показать"
+          tabs={tabs.map((item) => ({
+            ...item,
+            icon: (
               <svg viewBox="0 0 24 24" aria-hidden="true">
-                {icon}
+                {item.icon}
               </svg>
-            </button>
-          ))}
-        </div>
+            ),
+          }))}
+          value={tab}
+          descriptions={hints}
+          onChange={(key) => {
+            onTab(key);
+            if (key === 'shuffle') setRevision((n) => n + 1);
+          }}
+        />
       </div>
       <div className={tab === 'generations' ? 'wall generation-wall' : 'wall'} role="tabpanel">
         {loadingTemplates && tab !== 'generations' && content.length === 0 && (

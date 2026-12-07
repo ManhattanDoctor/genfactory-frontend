@@ -134,7 +134,7 @@ test('studio navigation shows five recent dialogs, paginates, folds and opens th
   const first = list.getByRole('link').first();
   await expect(first).toHaveCSS('font-size', '12px');
   await expect(first).toHaveCSS('min-height', '32px');
-  expect(await first.locator('span').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  expect(await first.locator('.menu-label').evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   await expect(page.locator('#cw-draft')).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('studio-navigation-desktop.png') });
   await nav.getByRole('button', { name: 'Свернуть диалоги Студии контента' }).click();

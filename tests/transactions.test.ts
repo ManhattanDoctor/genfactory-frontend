@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   breakdown,
   transactionModels,
+  transactionFacts,
   transactionTitle,
   direction,
   transactionAmount,
@@ -125,4 +126,22 @@ it('prefers confirmed call models over saved selection without changing the brea
   };
   expect(transactionModels(t)).toEqual([{ label: 'Модель вызова · Изображение', reference: actual }]);
   expect(breakdown(t)).toEqual(breakdown(payment));
+});
+
+it('shows one model when the requested video model matches the result and keeps a different result', () => {
+  const reference = { provider: 'OPEN_ROUTER_VIDEO', model: 'x-ai/grok-imagine-video-1.5-lite' };
+  const file = {
+    userId: payment.userId,
+    origin: { kind: 'GENERATION', generation: { model: reference } },
+  } as IGnosisFile;
+  const details = { model: reference.provider, options: { model: reference.model } };
+  const facts = transactionFacts({ ...payment, details, results: [file] });
+  expect(facts.map((fact) => fact.label)).toEqual(['Модель']);
+  expect(
+    transactionFacts({
+      ...payment,
+      details: { ...details, options: { model: 'another-model' } },
+      results: [file],
+    }).map((fact) => fact.label),
+  ).toEqual(['Модель', 'Модель результата']);
 });

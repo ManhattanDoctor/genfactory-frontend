@@ -41,7 +41,13 @@ for (const width of [390, 1440])
         path = url.pathname;
       if (req.method() === 'POST') sends++;
       let body: any = pagination([]);
-      if (path === '/api/init') body = { user: { id: 7 }, balances: { RUB: '10000' } };
+      if (path === '/genfactory/api/session')
+        body = {
+          user: { id: 7 },
+          balances: { RUB: '10000' },
+          groups: [],
+          resources: { gnosis: [], genfactory: [] },
+        };
       if (path === '/api/paymentTransaction')
         body = pagination(
           ['task:exact', 'task:absent', null].map((operationId, i) => ({
@@ -75,8 +81,12 @@ for (const width of [390, 1440])
       .getByRole('button', { name: 'Открыть результат: Результат.mp4', exact: true });
     await expect(preview).toBeVisible();
     await expect(preview).toContainText('+1');
-    await expect(rows.nth(1).locator('.transaction-preview')).toHaveCount(0);
-    await expect(rows.nth(2).locator('.transaction-preview')).toHaveCount(0);
+    await expect(preview.locator('img')).toBeVisible();
+    await expect(preview.locator('img')).toHaveAttribute('src', /gallery-1\.jpg/);
+    for (const index of [1, 2]) {
+      await expect(rows.nth(index).getByRole('img', { name: 'Выполнение задачи' })).toBeVisible();
+    }
+    await expect(rows.locator('video')).toHaveCount(0);
     expect(originals).toBe(0);
     expect(messageReads).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

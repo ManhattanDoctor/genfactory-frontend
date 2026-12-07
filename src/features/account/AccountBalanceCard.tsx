@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react';
-import { Plus } from 'lucide-react';
+import { useState, type ReactNode } from 'react';
+import { showNotification } from '../../components/Notification';
+import { Plus, RefreshCw } from 'lucide-react';
 import { SectionHeading } from '../../components/SectionHeading';
 import { currencyLabel } from '../../lib/money';
 
@@ -8,16 +9,29 @@ export function AccountBalanceCard({
   balances,
   topUpLabel,
   onTopUp,
-  refresh,
+  onRefresh,
+  refreshLabel = 'Обновить баланс',
   children,
 }: {
   title: string;
   balances: [string, string][];
   topUpLabel: string;
   onTopUp?: () => void;
-  refresh?: ReactNode;
+  onRefresh: () => Promise<boolean>;
+  refreshLabel?: string;
   children?: ReactNode;
 }) {
+  const [refreshing, setRefreshing] = useState(false);
+  async function refresh() {
+    setRefreshing(true);
+    try {
+      showNotification((await onRefresh()) ? 'Баланс обновлён' : 'Не удалось обновить баланс');
+    } catch {
+      showNotification('Не удалось обновить баланс');
+    } finally {
+      setRefreshing(false);
+    }
+  }
   return (
     <section className="account-card balance-card">
       <div className="balance-head">
@@ -32,7 +46,17 @@ export function AccountBalanceCard({
           <SectionHeading primary>{title}</SectionHeading>
         </div>
         <div className="account-balance-actions">
-          {refresh}
+          <button
+            type="button"
+            className="icon-button"
+            aria-label={refreshLabel}
+            title={refreshLabel}
+            disabled={refreshing}
+            aria-busy={refreshing}
+            onClick={refresh}
+          >
+            <RefreshCw size={16} className={refreshing ? 'spin' : undefined} aria-hidden="true" />
+          </button>
           {onTopUp && (
             <button
               type="button"

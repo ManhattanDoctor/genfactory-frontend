@@ -1,4 +1,5 @@
 import './generation-settings.css';
+import { GenerationEstimate, type GenerationEstimateRequest } from './GenerationEstimate';
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Folder, UserRound, UsersRound } from 'lucide-react';
@@ -9,6 +10,7 @@ import { FileOutputFields } from './FileOutputEditor';
 
 export function GenerationSettingsButton({
   teams,
+  estimate,
   balance,
   output,
   value,
@@ -16,6 +18,7 @@ export function GenerationSettingsButton({
   onChange,
 }: {
   teams: ISessionGroup[];
+  estimate?: GenerationEstimateRequest;
   balance?: string;
   output: IFileOutputSettings;
   value?: number;
@@ -54,6 +57,7 @@ export function GenerationSettingsButton({
   }, [open]);
   return (
     <>
+      {estimate && <GenerationEstimate request={estimate} />}
       <button
         type="button"
         ref={trigger}

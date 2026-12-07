@@ -1,5 +1,6 @@
 import { SectionHeading } from '../../components/SectionHeading';
 import { PayerType } from '../../../.gnosis-client/group/Payer';
+import { mediaEstimateRequest } from '../../components/GenerationEstimate';
 import { GenerationSettingsButton } from '../../components/GenerationSettingsButton';
 import { userBalanceError } from '../../lib/errorMessages';
 import { showNotification } from '../../components/Notification';
@@ -36,6 +37,7 @@ import { useRetainedModel } from '../catalog/useRetainedModel';
 import { followsReferenceRatio } from '../catalog/schema';
 import { bananaDefaults, bananaTitle } from './bananaSettings';
 import { MediaWorkspace } from './MediaWorkspace';
+import { modelQuality, qualityKeyFor } from '../content-studio/controls';
 import { videoDefaults } from './videoSettings';
 import { UploadButtonContent } from '../../components/UploadButtonContent';
 import type { IUploadProgress } from '../../lib/api';
@@ -199,7 +201,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const [imageTemplateId, setImageTemplateId] = useState('');
   const [imageTemplateText, setImageTemplateText] = useState('');
   const [selected, setSelected] = useState('');
-  const [options, setOptions] = useState<Record<string, unknown>>({});
+  const [storedOptions, setOptions] = useState<Record<string, unknown>>({});
   const [references, setReferences] = useState<IGnosisFile[]>([]);
   const [templateVideoReference, setTemplateVideoReference] = useState<ITemplateVideoReference>();
   const {
@@ -290,6 +292,13 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           ? models.find((m) => m.reference.model === defaultMediaModels[kind])
           : undefined) || models[0];
   const currentKey = model ? modelKey(model) : '';
+  const options = useMemo(() => {
+    const key = qualityKeyFor(model, kind);
+    const { value } = modelQuality(model, kind, storedOptions[key]);
+    return value !== undefined && value !== storedOptions[key]
+      ? { ...storedOptions, [key]: value }
+      : storedOptions;
+  }, [model, kind, storedOptions]);
   uploadScope.current = `${auth.session}:${kind}:${currentKey}:${location.key}:${uploadEpoch.current}`;
   useEffect(() => {
     setUploading(false);
@@ -731,7 +740,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       ? 'Выбранный счёт команды недоступен. Выберите другой счёт.'
       : wallet && Number(wallet.budget) <= 0
         ? 'Недостаточно средств на счёте команды.'
-        : wallet?.member?.limit != null && Number(wallet.member.limit) === 0
+        : wallet?.member?.limit?.value != null && Number(wallet.member.limit.value) === 0
           ? 'Ваш лимит расходов команды исчерпан.'
           : !payerId && !legacy && auth.balances.RUB !== undefined && Number(auth.balances.RUB) <= 0
             ? insufficientFundsMessage
@@ -740,6 +749,27 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (kind === 'video') setPrompt((value) => syncTemplateDuration(value, options.duration));
   }, [kind, options.duration]);
   const videoShape = shot.shape || (videoTemplate?.id.startsWith('video-feed-') ? 'template' : 'single');
+  const visibleOptions = new Set((model ? optionFields(model) : []).map(([name]) => name));
+  const cleanOptions = Object.fromEntries(
+    Object.entries(options).filter(([name, v]) => visibleOptions.has(name) && v !== undefined && v !== ''),
+  );
+  if (model && followsReferenceRatio(model, videoReferences.length)) delete cleanOptions.aspectRatio;
+
+  const fileReferences = [
+    ...(publicReference ? [{ type: FileReferenceType.URL, url: publicReference.path, mime: publicReference.mime }] : []),
+    ...references.map(file => ({ type: FileReferenceType.FILE, id: file.id })),
+  ];
+  const activeReferenceMode =
+    kind === 'video' && model
+      ? videoReferenceMode(
+          model,
+          videoReferences.length,
+          !publicReference &&
+            Array.isArray(options.frameImages) &&
+            options.frameImages.length === references.length &&
+            options.frameImages.every((frame, index) => frame.url === references[index].path),
+        )
+      : undefined;
   const submit = async (onStarted?: () => void): Promise<void> => {
     if (!auth.user || !auth.session) {
       void auth.signIn();
@@ -794,11 +824,6 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         return;
       }
     }
-    const visibleOptions = new Set(optionFields(model).map(([name]) => name));
-    const cleanOptions = Object.fromEntries(
-      Object.entries(options).filter(([name, v]) => visibleOptions.has(name) && v !== undefined && v !== ''),
-    );
-    if (followsReferenceRatio(model, videoReferences.length)) delete cleanOptions.aspectRatio;
     const combinedPrompt =
       !legacy && imageTemplateId
         ? [imageTemplateText.trim(), prompt.trim()].filter(Boolean).join('\n\n')
@@ -814,14 +839,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (kind === 'image')
       body.task.references = references.map((file) => ({ type: FileReferenceType.FILE, id: file.id }));
     if (kind === 'video') {
-      body.task.referenceMode = videoReferenceMode(
-        model,
-        videoReferences.length,
-        !publicReference &&
-          Array.isArray(options.frameImages) &&
-          options.frameImages.length === references.length &&
-          options.frameImages.every((frame, index) => frame.url === references[index].path),
-      );
+      body.task.referenceMode = activeReferenceMode;
       const issue = videoReferenceError(
         model,
         videoReferences,
@@ -893,12 +911,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           options: { ...body.options },
         };
         if (kind === 'video') {
-          taskBody.task.references = [
-            ...(publicReference
-              ? [{ type: FileReferenceType.URL, url: publicReference.path, mime: publicReference.mime }]
-              : []),
-            ...actualReferences.map((file) => ({ type: FileReferenceType.FILE, id: file.id })),
-          ];
+          taskBody.task.references = fileReferences;
           if (publicReference) taskBody.task.referenceMode = 'references';
           delete taskBody.options.frameImages;
           delete taskBody.options.inputReferences;
@@ -1116,6 +1129,23 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         payerButton={
           auth.user && (
             <GenerationSettingsButton
+              estimate={
+                model &&
+                !loadingReference &&
+                !uploading &&
+                !referenceError &&
+                !videoIssue &&
+                !missingPhotos &&
+                videoReferences.length >= minRefs
+                  ? mediaEstimateRequest(
+                      model,
+                      cleanOptions,
+                      fileReferences,
+                      directMediaPrompt(kind, prompt, imageTemplateId ? imageTemplateText : '', videoShape),
+                      publicReference ? 'references' : activeReferenceMode,
+                    )
+                  : undefined
+              }
               teams={teams.data ?? []}
               balance={auth.balances.RUB}
               value={payerId}
@@ -1200,12 +1230,15 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         onModel={(value, templateOptions) => {
           draft.changed();
           const key = modelKey(value);
-          if (templateOptions) {
+          if (templateOptions || currentKey !== key) {
             const chosen = models.find((item) => modelKey(item) === key);
+            const quality = modelQuality(chosen, kind, options[qualityKeyFor(model, kind)]);
             initializedModel.current = key;
+            setError('');
             const { aspectRatio, size, ...otherOptions } = currentKey === key ? options : {};
             setOptions({
               ...modelDefaults(chosen),
+              ...(quality.value !== undefined ? { [quality.key]: quality.value } : {}),
               ...otherOptions,
               ...templateOptions,
               model: value.reference.model,

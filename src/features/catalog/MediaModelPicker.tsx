@@ -5,6 +5,7 @@ import home from '../../app/home/content.json';
 import videoDigests from './videoDigests.json';
 import { Modal } from '../../components/Modal';
 import type { IModelDescription } from '../../lib/types';
+import { modelPickerSummaries } from './modelPickerSummaries';
 import { ModelPickerList } from './ModelPickerList';
 import { imageModelGuide } from './imageModelGuide';
 import { favoritesFirst, modelKey, modelSummary, modelTitle } from './presentation';
@@ -113,12 +114,14 @@ export function MediaModelPicker({
           models
             .map((model) => {
               const digest = findDigest(model, kind);
+              const copy = digest
+                ? { summary: 'summary' in digest ? digest.summary : digest.take[0], tags: digest.tags }
+                : guide(model, kind);
               return {
                 id: modelKey(model),
                 title: digest?.title ?? modelTitle(model),
-                ...(digest
-                  ? { summary: 'summary' in digest ? digest.summary : digest.take[0], tags: digest.tags }
-                  : guide(model, kind)),
+                summary: modelPickerSummaries[model.reference.model] ?? copy.summary,
+                tags: copy.tags,
               };
             })
             .sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true })),

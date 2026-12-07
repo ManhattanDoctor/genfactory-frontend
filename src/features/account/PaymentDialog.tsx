@@ -7,7 +7,7 @@ import { useAuth } from '../auth/AuthProvider';
 import { PaymentWidget } from './PaymentWidget';
 
 interface PaymentResult {
-  status: 'pending' | 'credited' | 'canceled';
+  status: 'pending' | 'credited' | 'canceled' | 'review';
   confirmationToken?: string;
 }
 
@@ -95,6 +95,8 @@ export function PaymentDialog({
           <p role="status">Средства зачислены на ваш баланс.</p>
         ) : result === 'canceled' ? (
           <p role="status">Платёж отменён.</p>
+        ) : result === 'review' ? (
+          <p role="status">Требуется сверка платежа. Обратитесь в поддержку и укажите номер {orderId}.</p>
         ) : token ? (
           <PaymentWidget token={token} orderId={orderId} />
         ) : status.isError ? (

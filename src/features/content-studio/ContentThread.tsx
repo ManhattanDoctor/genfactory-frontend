@@ -33,15 +33,20 @@ function PendingResult({
 }: {
   conversation: IConversation;
   tools: ReturnType<typeof useConversationProgress>['tools'];
-}): ReactElement {
-  const generation = tools.find(
-    (tool) =>
-      (!tool.status || tool.status === 'STARTED') && /^(IMAGE|VIDEO)(_OPEN_(AI|ROUTER))?$/.test(tool.uid),
-  );
-  const video = generation?.uid.startsWith('VIDEO');
+}): ReactElement | null {
+  const mediaTools = tools.filter((tool) => /^(IMAGE|VIDEO)(_OPEN_(AI|ROUTER))?$/.test(tool.uid));
+  const generation =
+    mediaTools.find((tool) => !tool.status || tool.status === 'STARTED') ?? mediaTools.at(-1);
+  const [lastMedia, setLastMedia] = useState<string>();
+  const media = generation ? (generation.status === 'ERRORED' ? undefined : generation.uid) : lastMedia;
+  useEffect(() => {
+    if (generation) setLastMedia(generation.status === 'ERRORED' ? undefined : generation.uid);
+  }, [generation?.uid, generation?.status]);
+  if (!media && conversation.status !== 'LOADING') return null;
+  const video = media?.startsWith('VIDEO');
   return (
     <>
-      {generation ? (
+      {media ? (
         <div className="studio-pending-media">
           <GenerationPendingCard
             ratio={
@@ -59,7 +64,7 @@ function PendingResult({
         </div>
       )}
       {tools
-        .filter((tool) => tool !== generation)
+        .filter((tool) => tool !== generation || tool.status === 'ERRORED')
         .map((tool, index) => (
           <small className="small muted" key={index}>
             {toolLabel(tool)}
@@ -115,6 +120,12 @@ export function ContentThread({
     }
   }
   const latestTurn = turns.at(-1);
+  const [initialMessageId, setInitialMessageId] = useState<number>();
+  useEffect(() => {
+    if (initialMessageId === undefined && messages.data) {
+      setInitialMessageId(messages.data.items[0]?.id ?? 0);
+    }
+  }, [initialMessageId, messages.data]);
   useEffect(() => {
     if (latestTurn?.ask) onRequest?.(latestTurn.ask);
   }, [latestTurn?.ask, onRequest]);
@@ -156,8 +167,10 @@ export function ContentThread({
           /^Подготовь сценарий для (изображения|видео)\. Сохрани смысл исходного брифа\. При необходимости уточни детали\. Предложи сценарий отдельно, не запускай генерацию\.\n\n/,
           '',
         );
-        const waiting =
-          !outgoingTurn && !reply && index === turns.length - 1 && conversation.status === 'LOADING';
+        const pendingTurn =
+          !outgoingTurn && !reply && index === turns.length - 1 && conversation.status !== 'ERROR';
+        const waiting = pendingTurn && conversation.status === 'LOADING';
+        const newReply = reply && initialMessageId !== undefined && reply.id > initialMessageId;
         const files = reply?.files || [];
         const question = reply?.files?.length ? undefined : parseStudioQuestion(reply?.text, ask);
         const nextPrompt = displayMessageText(turns[index + 1]?.ask?.text || '');
@@ -227,8 +240,8 @@ export function ContentThread({
               </StudioUserBubble>
             )}
             <div className="as-bot">
-              <div className="as-bot-main">
-                {waiting && <PendingResult conversation={conversation} tools={progress.tools} />}
+              <div className="as-bot-main" data-arriving={newReply || undefined}>
+                {pendingTurn && <PendingResult conversation={conversation} tools={progress.tools} />}
                 {files.map((file) =>
                   file.type === 'VIDEO' ? (
                     <Media
@@ -395,7 +408,7 @@ export function ContentThread({
         );
       })}
       {outgoingTurn}
-      {outgoingTurn && conversation.status === 'LOADING' && (
+      {outgoingTurn && conversation.status !== 'ERROR' && (
         <div className="as-turn cw-turn">
           <PendingResult conversation={conversation} tools={progress.tools} />
         </div>

@@ -8,3 +8,12 @@
   gap: 12px;
   padding-inline: 4px;
 }
+
+.generation-estimate {
+  flex: none;
+  color: var(--gf-text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  white-space: nowrap;
+}

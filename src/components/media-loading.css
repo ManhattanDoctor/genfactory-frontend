@@ -25,6 +25,14 @@ img[data-image-loading] {
   height: var(--media-loading-height, 100%);
   border-radius: inherit;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .media-loading-frame > :is(img, video, .media-video-preview) {
+    transition: opacity 180ms ease-out;
+  }
+  .media-loading-frame[aria-busy='true'] > :is(img, video, .media-video-preview) {
+    opacity: 0;
+  }
+}
 .media-loading-skeleton,
 .media-loading-error {
   position: absolute;

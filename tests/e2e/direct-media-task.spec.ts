@@ -165,7 +165,7 @@ for (const kind of ['image', 'video'] as const) {
               coinId: 'RUB',
               budget: '450',
               memberCount: 2,
-              member: { userId: 7, limit: '100', limitPeriod: 'day' },
+              member: { userId: 7, limit: { value: '100', period: 'day' } },
             },
           ],
         },

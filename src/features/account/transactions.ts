@@ -1,3 +1,4 @@
+import { modelKey, modelTitle } from '../catalog/presentation';
 import type { IModelDescription, IPaymentTransaction } from '../../lib/types';
 const scale = 10n ** 12n;
 function decimal(value: unknown): bigint | undefined {
@@ -139,15 +140,46 @@ export function transactionModels(t: IPaymentTransaction) {
     if (!reference?.provider || !reference.model) continue;
     rows.push({ label: `Выбранная модель · ${toolName(tool.uid)}`, reference });
   }
-  const seen = new Set<string>();
+  const seen = new Set(rows.map(({ reference }) => modelKey({ reference })));
+  const selected = t.details?.options?.model;
+  if (selected && t.details?.model) {
+    seen.add(modelKey({ reference: { provider: t.details.model, model: selected } }));
+  }
   for (const file of t.results || []) {
     if (file.userId !== t.userId) continue;
     const reference = file.origin?.generation?.model;
     if (!reference?.provider || !reference.model) continue;
-    const key = JSON.stringify(reference);
+    const key = modelKey({ reference });
     if (seen.has(key)) continue;
     seen.add(key);
     rows.push({ label: 'Модель результата', reference });
   }
   return rows;
+}
+
+export function transactionFacts(t: IPaymentTransaction) {
+  const facts: { label: string; value: string }[] = [];
+  const details = t.details;
+  if (details?.options?.model) {
+    const model = details.options.model;
+    facts.push({
+      label: details.model?.includes('CONVERSATION') ? 'Модель ассистента' : 'Модель',
+      value: modelTitle({ reference: { provider: details.model || '', model }, name: model }),
+    });
+  }
+  for (const { label, reference } of transactionModels(t)) {
+    facts.push({ label, value: modelTitle({ reference, name: reference.model }) });
+  }
+  const tokens = details?.consumption?.model;
+  if (tokens?.input != null)
+    facts.push({ label: 'Входящие токены', value: tokens.input.toLocaleString('ru-RU') });
+  if (tokens?.output != null)
+    facts.push({ label: 'Исходящие токены', value: tokens.output.toLocaleString('ru-RU') });
+  const source = details?.source;
+  if (source?.type && source.type !== 'CONVERSATION' && source.id != null) {
+    const type =
+      source.type === 'FILE' ? 'Файл' : source.type === 'AGENT_GRAPH_RUN' ? 'Запуск агента' : source.type;
+    facts.push({ label: 'Источник', value: `${type} №${source.id}` });
+  }
+  return facts;
 }

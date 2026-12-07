@@ -112,12 +112,14 @@ export function apiErrorMessage(data: unknown, status: number): string {
     PAYMENT_CONFLICT: 'Данные попытки оплаты изменились. Откройте платёж ещё раз.',
     PAYMENT_ATTEMPT_EXPIRED: 'Срок оплаты истёк. Создайте новый платёж.',
     PAYMENT_MISMATCH: 'Не удалось подтвердить данные платежа.',
+    PAYMENT_BILLING_UNAVAILABLE: 'Сервис баланса временно недоступен. Повторите попытку.',
     PAYMENT_PROVIDER_UNAVAILABLE: 'Платёжный сервис временно недоступен. Повторите попытку.',
   };
   for (const field of [value.code, value.message]) {
     if (typeof field === 'string' && Object.hasOwn(paymentErrors, field)) return paymentErrors[field];
   }
   const referenceErrors: Record<string, string> = {
+    GROUP_INVITATION_NOT_FOUND: 'Приглашение уже принято или отозвано.',
     GROUP_FORBIDDEN: 'Недостаточно прав для этой группы.',
     FILE_REFERENCES_REQUIRED: 'Обновите страницу: запрос использует устаревший формат вложений.',
     FILE_REFERENCES_INVALID: 'Некорректный список вложений.',

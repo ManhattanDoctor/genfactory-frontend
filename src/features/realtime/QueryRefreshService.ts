@@ -66,6 +66,7 @@ const resources = [
   'file-preview',
   'transactions',
   'group-transactions',
+  'group-invitations',
   'transaction-results',
   'conversation-progress',
 ];
@@ -323,6 +324,8 @@ export class QueryRefreshService {
       data.id > 0
     )
       this.schedule(['file-preview-update', 'conversation-covers', 'artifacts'], undefined, data.id);
+    else if (name === 'GroupInvitationsChangedEvent' && typeof data.id === 'number')
+      this.enqueue([{ resource: 'group-invitations', id: data.id }]);
     else if (name === 'GroupChangedEvent') this.updateGroup(data.id, item);
     else if (name === 'GroupAddedEvent' || name === 'GroupRemovedEvent' || name === 'FileGroupChangedEvent') {
       if (name === 'GroupAddedEvent') this.updateGroup(data.id, data, true);

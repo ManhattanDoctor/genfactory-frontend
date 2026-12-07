@@ -56,12 +56,23 @@ export function qualityKeyFor(model: IModelDescription | undefined, kind: MediaK
     ''
   );
 }
-export function qualityChoices(model: IModelDescription | undefined, kind: MediaKind): string[] {
-  const field = model?.schema.properties?.options?.properties?.[qualityKeyFor(model, kind)];
-  return choices(
+export function modelQuality(model: IModelDescription | undefined, kind: MediaKind, selected?: unknown) {
+  const key = qualityKeyFor(model, kind);
+  const field = model?.schema.properties?.options?.properties?.[key];
+  const preferred = field?.default;
+  const values = choices(
     field,
-    field?.default ? [String(field.default)] : kind === 'video' ? ['480p', '720p', '1080p'] : [],
+    preferred ? [String(preferred)] : kind === 'video' ? ['480p', '720p', '1080p'] : [],
   );
+  const defaultValue =
+    values.find((value) => value === preferred) ??
+    (kind === 'video' && model?.reference.model.includes('seedance') && values.includes('480p')
+      ? '480p'
+      : kind === 'video' && values.includes('720p')
+        ? '720p'
+        : values[0]);
+  const value = typeof selected === 'string' && values.includes(selected) ? selected : defaultValue;
+  return { key, values, defaultValue, value };
 }
 
 export function imageExtraFields(model: IModelDescription, kind: MediaKind) {

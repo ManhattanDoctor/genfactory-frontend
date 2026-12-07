@@ -64,35 +64,41 @@ export function ConversationNavigation({
         )}
       </div>
       {expanded && chats.length > 0 && (
-        <div className="agent-nav-projects" role="group" aria-label={`Диалоги ${label}`}>
-          {chats.slice(0, visible).map((c) => (
-            <Link
-              key={c.id}
-              className="agent-nav-project"
-              aria-current={
-                location.pathname === path &&
-                new URLSearchParams(location.search).get('conversation') === String(c.id)
-                  ? 'page'
-                  : undefined
-              }
-              to={`${path}?conversation=${c.id}`}
-              onClick={onNavigate}
-              aria-label={c.name}
-            >
-              <span className="menu-label">{c.name || 'Диалог'}</span>
-            </Link>
-          ))}
-          {hasMore && (
-            <button
-              type="button"
-              className="agent-nav-project"
-              disabled={dialogs.isFetchingNextPage}
-              aria-busy={dialogs.isFetchingNextPage}
-              onClick={() => void showMore()}
-            >
-              <LoadingButtonLabel busy={dialogs.isFetchingNextPage}>Ещё диалоги</LoadingButtonLabel>
-            </button>
-          )}
+        <div className="agent-nav-projects-clip" inert={!menuVisible}>
+          <div className="agent-nav-projects" role="group" aria-label={`Диалоги ${label}`}>
+            {chats.slice(0, visible).map((c) => (
+              <Link
+                key={c.id}
+                className="agent-nav-project"
+                aria-current={
+                  location.pathname === path &&
+                  new URLSearchParams(location.search).get('conversation') === String(c.id)
+                    ? 'page'
+                    : undefined
+                }
+                to={`${path}?conversation=${c.id}`}
+                onClick={onNavigate}
+                aria-label={c.name}
+                aria-description={c.status === 'LOADING' ? 'Готовится ответ' : undefined}
+              >
+                <span className="agent-nav-marker" aria-hidden="true">
+                  {c.status === 'LOADING' && <span className="spinner" />}
+                </span>
+                <span className="menu-label">{c.name || 'Диалог'}</span>
+              </Link>
+            ))}
+            {hasMore && (
+              <button
+                type="button"
+                className="agent-nav-project"
+                disabled={dialogs.isFetchingNextPage}
+                aria-busy={dialogs.isFetchingNextPage}
+                onClick={() => void showMore()}
+              >
+                <LoadingButtonLabel busy={dialogs.isFetchingNextPage}>Ещё диалоги</LoadingButtonLabel>
+              </button>
+            )}
+          </div>
         </div>
       )}
     </div>

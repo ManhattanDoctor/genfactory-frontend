@@ -6,9 +6,7 @@ import { useRetainedModel } from '../catalog/useRetainedModel';
 import { followsReferenceRatio } from '../catalog/schema';
 import { defaultAssistant } from '../catalog/defaultAssistant';
 import { defaultMediaModels, modelKey } from '../catalog/presentation';
-import { choices, modelRatios, qualityChoices, qualityKeyFor, sizeRatio, suggestedRatios } from './controls';
-import { fields } from './studioConfig';
-import { videoDefaults } from '../studio/videoSettings';
+import { modelQuality, choices, modelRatios, sizeRatio, suggestedRatios } from './controls';
 import type { IAttachment, StudioMode } from './studioTypes';
 
 // Keep catalogue subscription in its original position in the page lifecycle.
@@ -144,17 +142,11 @@ export function useStudioModels({
     mode === 'video' ? '9:16' : '1:1',
   );
   const effectiveRatio = ratio || defaultRatio;
-  const qualityField = modelProperties[qualityKeyFor(model, mode === 'image' ? 'image' : 'video')];
-  const qualityOptions = model
-    ? qualityChoices(model, mode === 'image' ? 'image' : 'video')
-    : fields.find((field) => field.id === 'quality')!.options;
-  const videoQuality = mode === 'video' && model ? videoDefaults(model).resolution : undefined;
-  const defaultQuality = defaultChoice(
-    qualityOptions,
-    videoQuality ?? qualityField?.default,
-    mode === 'image' ? qualityOptions[0] || '' : '720p',
+  const qualitySetting = modelQuality(
+    model,
+    mode === 'image' ? 'image' : 'video',
+    mode === 'image' ? imageQuality : quality,
   );
-  const effectiveQuality = (mode === 'image' ? imageQuality : quality) || defaultQuality;
   const durations = model ? choices(modelProperties.duration, [4, 6, 8, 10, 15]) : [4, 6, 8, 10, 15];
   const audioValues = model ? choices(modelProperties.generateAudio, [false, true]) : [false, true];
   const soundOptions: string[] = audioValues.map((value) => (value ? 'Со звуком' : 'Без звука'));
@@ -170,15 +162,15 @@ export function useStudioModels({
     savedSize: modelSize,
     defaults: {
       ratio: defaultRatio,
-      quality: defaultQuality,
+      quality: qualitySetting.defaultValue ?? '',
       duration: defaultChoice(durations, modelProperties.duration?.default, 8),
       sound: defaultSound,
     },
     ratioOptions,
     referenceRatio,
     effectiveRatio,
-    qualityOptions,
-    effectiveQuality,
+    qualityOptions: qualitySetting.values,
+    effectiveQuality: qualitySetting.value ?? '',
     durations,
     audioValues,
     soundOptions,

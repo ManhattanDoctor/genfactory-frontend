@@ -22,12 +22,30 @@ for (const administrator of [true, false]) {
     const writes: unknown[] = [];
     const startupRequests: string[] = [];
     let personalBalance = '10025';
-    const transfers: unknown[] = [];
+    let invitations: { id: number; email: string; role: string }[] = [];
+    const transfers: Array<{ traceId: string }> = [];
     const groupReads: string[] = [];
     await mockApi(page, (route) => {
       const req = route.request(),
         path = decodeURIComponent(new URL(req.url()).pathname);
       let body: unknown = { items: [], total: 0, pages: 0 };
+      if (path.endsWith('/invitation')) {
+        expect(administrator).toBe(true);
+        if (req.method() === 'POST') {
+          invitations = [{ ...req.postDataJSON(), id: 8 }];
+          return route.fulfill({ status: 204 });
+        }
+        body = invitations;
+      }
+      if (path === '/api/group/4/invitation/8' && req.method() === 'PUT') {
+        expect(req.postDataJSON()).toEqual({ role: 'ADMIN' });
+        Object.assign(invitations[0], req.postDataJSON());
+        return route.fulfill({ status: 204 });
+      }
+      if (path === '/api/group/4/invitation/8' && req.method() === 'DELETE') {
+        invitations = [];
+        return route.fulfill({ status: 204 });
+      }
       if (path === '/api/task') body = [];
       const account = { user: { id: administrator ? 7 : 14 }, balances: { RUB: personalBalance } };
       const resources = administrator
@@ -64,6 +82,7 @@ for (const administrator of [true, false]) {
         transfers.push(req.postDataJSON());
         teams[1].budget = '62.50';
         personalBalance = '8775';
+        if (transfers.length === 1) return route.abort('failed');
         return route.fulfill({ status: 204 });
       }
       if (path === '/api/group/4/member') {
@@ -88,14 +107,34 @@ for (const administrator of [true, false]) {
           createdDate: '2026-12-03T08:00:00Z',
           activatedDate: '2026-12-03T08:00:00Z',
         };
-        body = { items: [transaction, { ...transaction, id: 81, userId: 99 }], total: 2, pages: 1 };
+        const video = {
+          ...transaction,
+          id: 82,
+          type: 'GROUP_TASK_PURCHASE',
+          debet: 'CO-00',
+          credit: 'GR-00',
+          details: { model: 'OPEN_AI_CONVERSATION', consumption: { tools: [{ type: 'VIDEO' }] } },
+        };
+        body = { items: [transaction, video, { ...transaction, id: 81, userId: 99 }], total: 3, pages: 1 };
       }
       if (path.includes('transaction')) body = { items: [], total: 0, pages: 0 };
       return route.fulfill({ json: body });
     });
     await page.goto('/account');
     const create = page.getByRole('button', { name: 'Создать команду' });
+    async function checkBalanceHeading() {
+      const header = page.locator('.balance-card .balance-head');
+      const offset = await header.evaluate((element) => {
+        const heading = element.querySelector('h2')!.getBoundingClientRect();
+        const button = element
+          .querySelector('button[aria-label^="Обновить баланс"]')!
+          .getBoundingClientRect();
+        return Math.abs(heading.y + heading.height / 2 - button.y - button.height / 2);
+      });
+      expect(offset).toBeLessThan(1);
+    }
     async function checkLayout() {
+      await checkBalanceHeading();
       const headings = page.locator('.team-page-heading');
       const first = await headings.first().boundingBox();
       const last = await headings.last().boundingBox();
@@ -107,9 +146,6 @@ for (const administrator of [true, false]) {
       expect(member!.x).toBe(first!.x + inset);
       await page.locator('.team-page').screenshot({ path: test.info().outputPath('team-page.png') });
     }
-    await expect(page.getByRole('link', { name: /^Студия/ })).toBeVisible();
-    const summary = page.locator('.team-list-item .gf-model-summary');
-    await expect(summary).toHaveText('50 GF · 2 участника');
     async function typography(name: string) {
       return page.getByRole('heading', { name, exact: true }).evaluate((element) => {
         const style = getComputedStyle(element);
@@ -123,11 +159,23 @@ for (const administrator of [true, false]) {
         ];
       });
     }
+    await checkBalanceHeading();
     const primaryStyle = await typography('Баланс');
-    const listStyle = await typography('Все операции');
+    const firstTab = page.getByRole('tablist', { name: 'Разделы аккаунта' }).getByRole('tab').first();
+    await expect(firstTab).toHaveAccessibleName('Операции');
+    await expect(firstTab).toHaveAttribute('aria-selected', 'true');
+    const listStyle = await typography('Операции');
+    await page.reload();
+    await expect(page.getByRole('tab', { name: 'Операции' })).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'Команды' }).click();
+    await expect(
+      page.getByRole('tabpanel', { name: 'Команды' }).getByRole('link', { name: /^Студия/ }),
+    ).toBeVisible();
+    const summary = page.locator('.team-list-item .gf-model-summary');
+    await expect(summary).toHaveText('50 GF · 2 участника');
     expect(await typography('Ваш аккаунт')).toEqual(primaryStyle);
     expect(await typography('Команды')).toEqual(listStyle);
-    expect(startupRequests).toEqual(['/genfactory/api/session']);
+    expect(startupRequests).toEqual(['/genfactory/api/session', '/genfactory/api/session']);
     if (administrator) {
       for (const width of [390, 768, 1440]) {
         await page.setViewportSize({ width, height: 844 });
@@ -142,13 +190,20 @@ for (const administrator of [true, false]) {
     }
     if (!administrator) {
       await expect(create).toHaveCount(0);
-      await page.getByRole('link', { name: /^Студия/ }).click();
+      await page
+        .getByRole('tabpanel', { name: 'Команды' })
+        .getByRole('link', { name: /^Студия/ })
+        .click();
       await expect(page).toHaveURL(/\/group\/3$/);
       await page.reload();
+      await expect(page.getByRole('heading', { name: 'Приглашения' })).toHaveCount(0);
       await expect(page.getByRole('heading', { name: 'Моё участие' })).toBeVisible();
       await expect(page.getByRole('button', { name: 'Добавить участника' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Пополнить баланс команды' })).toHaveCount(0);
       await expect(page.locator('#balance-history')).toHaveCount(0);
+      const refreshed = page.waitForRequest((req) => new URL(req.url()).pathname === '/api/group/3');
+      await page.getByRole('button', { name: 'Обновить баланс команды' }).click();
+      await refreshed;
       expect(groupReads).toEqual([]);
       await checkLayout();
       await page.getByRole('link', { name: 'К командам' }).click();
@@ -158,6 +213,10 @@ for (const administrator of [true, false]) {
     await create.click();
     await page.getByLabel('Название команды').fill('Новая команда');
     await page.getByRole('button', { name: 'Создать', exact: true }).click();
+    const teamTabs = page.getByRole('tablist', { name: 'Разделы команды' }).getByRole('tab');
+    await expect(teamTabs).toHaveText(['Операции', 'Участники', 'Приглашения']);
+    await expect(teamTabs.first()).toHaveAttribute('aria-selected', 'true');
+    await page.getByRole('tab', { name: 'Участники' }).click();
     await page.getByRole('button', { name: 'Добавить участника' }).click();
     await page.getByRole('combobox', { name: 'Пользователь' }).fill('Мария');
     await page.getByRole('option', { name: /Мария/ }).click();
@@ -169,18 +228,41 @@ for (const administrator of [true, false]) {
     await expect(page).toHaveURL(/\/group\/4$/);
     await expect(page.getByRole('heading', { name: 'Новая команда' })).toBeVisible();
     await expect(page.getByText('maria', { exact: true })).toBeVisible();
+    expect(groupReads).toContain('/api/group/4/paymentTransaction');
+    await page.getByRole('tab', { name: 'Приглашения' }).click();
+    await page.getByRole('button', { name: 'Пригласить по email' }).click();
+    await page.getByLabel('Email', { exact: true }).fill('invitee@example.test');
+    await page.getByRole('button', { name: 'Пригласить', exact: true }).click();
+    await expect(page.getByText('invitee@example.test', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Изменить приглашение: invitee@example.test' }).click();
+    await expect(page.getByRole('button', { name: 'Сохранить', exact: true })).toBeDisabled();
+    await page.getByRole('dialog').getByLabel('Роль').selectOption('ADMIN');
+    await page.getByRole('button', { name: 'Сохранить', exact: true }).click();
+    await expect(page.getByRole('tabpanel', { name: 'Приглашения' })).toContainText('Администратор');
+    await page.getByRole('button', { name: 'Отозвать приглашение: invitee@example.test' }).click();
+    await page.getByRole('button', { name: 'Отозвать', exact: true }).click();
+    await expect(page.getByText('Нет ожидающих приглашений.')).toBeVisible();
+    await page.getByRole('tab', { name: 'Операции' }).click();
     const first = page.locator('#balance-history .transaction-row').first();
     await expect(first).toContainText('+12,50 GF');
     await expect(first).toContainText('Инициатор: maria');
+    await expect(first.getByRole('img', { name: 'Перевод на баланс группы' })).toBeVisible();
+    const video = page.locator('#balance-history .transaction-row').nth(1);
+    await expect(video.getByRole('img', { name: /^Видео/ })).toBeVisible();
+    await expect(video.locator('button.transaction-preview, img, video')).toHaveCount(0);
+    await expect(first.getByRole('button', { name: 'Детали' })).toHaveCount(0);
     await expect(page.locator('#balance-history .transaction-row').last()).toContainText(
       'Инициатор: Пользователь № 99',
     );
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
-      expect(await typography('Участники')).toEqual(await typography('Все операции'));
-      expect(await typography('Баланс команды')).toEqual(primaryStyle);
+      await page.getByRole('tab', { name: 'Операции' }).click();
+      const operationsStyle = await typography('Операции');
+      const transactions = await page.getByRole('heading', { name: 'Операции' }).boundingBox();
+      await page.getByRole('tab', { name: 'Участники' }).click();
+      expect(await typography('Участники')).toEqual(operationsStyle);
+      expect(await typography('Баланс')).toEqual(primaryStyle);
       const members = await page.getByRole('heading', { name: 'Участники' }).boundingBox();
-      const transactions = await page.getByRole('heading', { name: 'Все операции' }).boundingBox();
       expect(members!.x).toBe(transactions!.x);
     }
     await checkLayout();
@@ -193,6 +275,11 @@ for (const administrator of [true, false]) {
     await expect(dialog.getByRole('alert')).toContainText('Недостаточно средств');
     await amount.fill('12,50');
     await transfer.click();
+    await expect(dialog.getByRole('alert')).toContainText('Проверьте баланс команды');
+    await dialog.getByRole('button', { name: 'Отмена' }).click();
+    await page.getByRole('button', { name: 'Пополнить баланс команды' }).click();
+    await amount.fill('12.5');
+    await transfer.click();
     await expect(dialog).toHaveCount(0);
     const balance = page.locator('.balance-card .balance-row');
     await expect(balance.locator('strong')).toHaveText('62.50');
@@ -200,10 +287,37 @@ for (const administrator of [true, false]) {
     await expect(page.locator('.gf-account-meta')).toContainText('87,75 GF');
     expect(transfers).toEqual([
       { groupId: 4, amount: '12.50', source: 'PERSONAL', traceId: expect.any(String) },
+      { groupId: 4, amount: '12.5', source: 'PERSONAL', traceId: transfers[0].traceId },
     ]);
     await page.getByRole('button', { name: 'Изменить настройки: maria' }).click();
     await expect(page.getByLabel('Лимит расходов, GF')).toHaveValue('');
     await expect(period).toBeVisible();
-    expect(writes).toEqual([{ userId: 14, role: 'MEMBER', limit: '12.50', limitPeriod: 'week' }]);
+    expect(writes).toEqual([{ userId: 14, role: 'MEMBER', limit: { value: '12.50', period: 'week' } }]);
+  });
+}
+
+for (const canCreate of [false, true]) {
+  test('account with no teams, create permission=' + canCreate, async ({ page }) => {
+    await mockSession(page, 'team-user');
+    await page.routeWebSocket('**/socket.io/**', () => {});
+    await mockApi(page, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/genfactory/api/session')
+        return route.fulfill({
+          json: {
+            user: { id: 7 },
+            balances: { RUB: '0' },
+            groups: [],
+            resources: { gnosis: canCreate ? [{ name: 'group', scopes: ['add'] }] : [], genfactory: [] },
+          },
+        });
+      return route.fulfill({ json: { items: [], total: 0, pages: 0 } });
+    });
+    await page.goto('/account');
+    await expect(page.getByRole('button', { name: 'Обновить баланс' })).toBeVisible();
+    await expect(page.getByRole('tablist', { name: 'Разделы аккаунта' })).toHaveCount(canCreate ? 1 : 0);
+    await expect(page.getByRole('heading', { name: 'Операции', exact: true })).toBeVisible();
+    if (canCreate) await page.getByRole('tab', { name: 'Команды' }).click();
+    await expect(page.getByRole('button', { name: 'Создать команду' })).toHaveCount(canCreate ? 1 : 0);
   });
 }

@@ -18,12 +18,10 @@ import {
   validateRequest,
 } from '../catalog/schema';
 
-/** Validate the actual payload before creating a paid conversation message. */
-export function mediaOptions(
+export function resolveMediaOptions(
   model: IModelDescription,
   kind: MediaKind,
-  prompt: string,
-  files: Array<Pick<IGnosisFile, 'path' | 'type' | 'mime' | 'size'> & { id?: number }>,
+  fileCount: number,
   values: Record<string, unknown>,
   referenceMode?: VideoReferenceMode,
 ): Record<string, unknown> {
@@ -43,11 +41,24 @@ export function mediaOptions(
   if (
     followsReferenceRatio(
       model,
-      files.length,
-      referenceMode || (kind === 'video' ? videoReferenceMode(model, files.length) : undefined),
+      fileCount,
+      referenceMode || (kind === 'video' ? videoReferenceMode(model, fileCount) : undefined),
     )
   )
     delete options.aspectRatio;
+  return options;
+}
+
+/** Validate the actual payload before creating a paid conversation message. */
+export function mediaOptions(
+  model: IModelDescription,
+  kind: MediaKind,
+  prompt: string,
+  files: Array<Pick<IGnosisFile, 'path' | 'type' | 'mime' | 'size'> & { id?: number }>,
+  values: Record<string, unknown>,
+  referenceMode?: VideoReferenceMode,
+): Record<string, unknown> {
+  const options = resolveMediaOptions(model, kind, files.length, values, referenceMode);
   if (files.some((file) => file.type !== 'IMAGE' && !(kind === 'video' && file.type === 'VIDEO')))
     throw new Error('Для этой генерации доступны только изображения-референсы.');
   if (files.length && (!supportsReferences(model) || files.length > referenceLimit(model)))

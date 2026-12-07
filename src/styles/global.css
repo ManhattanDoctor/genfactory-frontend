@@ -1585,11 +1585,14 @@ a svg {
 .nav-scrim {
   display: none;
 }
+:root {
+  --content-arrival: enter 0.35s ease-out;
+}
 .gf-main-scroll,
 .gf-section-main > :not([role='alert'], [role='status'], [popover]),
 .studio-shell .route-view > *,
 .page-enter {
-  animation: enter 0.35s ease-out;
+  animation: var(--content-arrival);
 }
 @keyframes enter {
   from {

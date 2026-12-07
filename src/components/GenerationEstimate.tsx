@@ -1,0 +1,52 @@
+import { hashKey, useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import type { IFileReference, IModelDescription } from '../lib/types';
+import { api } from '../lib/api';
+import { currencyLabel } from '../lib/money';
+import { useAuth } from '../features/auth/AuthProvider';
+
+export type GenerationEstimateRequest = Parameters<typeof api.taskEstimate>[0];
+
+export function mediaEstimateRequest(
+  model: IModelDescription,
+  options: Record<string, unknown>,
+  references: IFileReference[],
+  prompt: string,
+  referenceMode?: 'frames' | 'references',
+): GenerationEstimateRequest | undefined {
+  if (model.status === 'DISABLED' || (references.length && !prompt.trim())) return;
+  const { frameImages, inputReferences, ...pricingOptions } = options;
+  return {
+    model: model.reference.provider,
+    options: { ...pricingOptions, model: model.reference.model },
+    ...(references.length ? { task: { prompt, references, referenceMode } } : {}),
+  };
+}
+
+export function GenerationEstimate({ request }: { request: GenerationEstimateRequest }) {
+  const { user } = useAuth();
+  const key = hashKey(['task-estimate', user?.id, request]);
+  const [settled, setSettled] = useState('');
+  useEffect(() => {
+    const timer = setTimeout(() => setSettled(key), 300);
+    return () => clearTimeout(timer);
+  }, [key]);
+  const estimate = useQuery({
+    queryKey: ['task-estimate', user?.id, request],
+    queryFn: ({ signal }) => api.taskEstimate(request, signal),
+    enabled: !!user && settled === key,
+    staleTime: 60_000,
+    retry: false,
+  });
+  const result = estimate.data;
+  if (estimate.isError || !result || (result.status !== 'FIXED' && result.status !== 'ESTIMATED'))
+    return null;
+  const total = result.total;
+  if (!total?.coinId || typeof total.amount !== 'string' || !/^\d+(\.\d+)?$/.test(total.amount)) return null;
+  return (
+    <span className="generation-estimate" title="Предварительная стоимость генерации">
+      {result.status === 'ESTIMATED' && '≈ '}
+      {total.amount.replace('.', ',')} {currencyLabel(total.coinId)}
+    </span>
+  );
+}

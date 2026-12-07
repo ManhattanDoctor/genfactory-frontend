@@ -32,6 +32,7 @@ import type {
   IToolDescription,
   ITaskRequest,
   ITaskResponse,
+  TaskEstimate,
   ITaskExecution,
 } from './types';
 // Leave room for multipart headers under the existing nginx 1 GiB request limit.
@@ -64,12 +65,12 @@ function notifyWrites(): void {
 }
 export async function request<T>(
   path: string,
-  { outcomeHint, ...init }: RequestInit & { outcomeHint?: string } = {},
+  { outcomeHint, readOnly, ...init }: RequestInit & { outcomeHint?: string; readOnly?: boolean } = {},
   sid: string | null = getSession(),
   responseType: 'json' | 'blob' = 'json',
   apiBase?: string,
 ): Promise<T> {
-  const writing = !['GET', 'HEAD'].includes((init.method || 'GET').toUpperCase());
+  const writing = !readOnly && !['GET', 'HEAD'].includes((init.method || 'GET').toUpperCase());
   if (writing) {
     pendingWrites++;
     notifyWrites();
@@ -202,6 +203,8 @@ export const api = {
       if (!Array.isArray(items)) throw new Error('Не удалось прочитать список задач.');
       return items;
     }),
+  taskEstimate: (body: Pick<ITaskRequest, 'model' | 'options'> & Partial<Pick<ITaskRequest, 'task'>>, signal: AbortSignal) =>
+    request<TaskEstimate>('/task/estimate', { method: 'POST', signal, body: JSON.stringify(body), readOnly: true }),
   task: async (body: ITaskRequest, sid: string) => {
     assertAllowedProvider(body.model);
     const tools = await prepareAllowedTools(

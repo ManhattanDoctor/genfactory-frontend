@@ -47,6 +47,61 @@ interface StudioMessageOptions {
   startsFresh: boolean;
   isCurrent: () => boolean;
 }
+export function studioMediaInput(
+  {
+    model,
+    mode,
+    controls,
+    duration,
+    extraOptions,
+    restoredGeneration,
+    sourceAttachments,
+  }: Pick<
+    StudioMessageOptions,
+    'model' | 'controls' | 'duration' | 'extraOptions' | 'restoredGeneration' | 'sourceAttachments'
+  > & { mode: 'image' | 'video' },
+  fileCount: number,
+) {
+  const { effectiveRatio, ratioOptions, effectiveQuality, modelProperties, audioValues, effectiveSound } =
+    controls;
+  const replay =
+    restoredGeneration &&
+    modelKey(model) === `${restoredGeneration.model.provider}:${restoredGeneration.model.model}`
+      ? restoredGeneration.options
+      : undefined;
+  const originalSize = replay?.size ?? controls.savedSize;
+  const preservedSize = typeof originalSize === 'string' && sizeRatio(originalSize) === effectiveRatio;
+  const referenceMode =
+    mode === 'video'
+      ? restoredGeneration?.referenceMode ||
+        videoReferenceMode(
+          model,
+          fileCount,
+          sourceAttachments.some((file) => !!file.slot),
+        )
+      : undefined;
+  const qualityKey = qualityKeyFor(model, mode);
+  return {
+    referenceMode,
+    values: {
+      ...replay,
+      ...extraOptions,
+      ...(preservedSize
+        ? { size: originalSize }
+        : ratioOptions.length
+          ? { aspectRatio: effectiveRatio }
+          : {}),
+      ...(qualityKey && effectiveQuality ? { [qualityKey]: effectiveQuality } : {}),
+      ...(mode === 'video'
+        ? {
+            ...(modelProperties.duration ? { duration } : {}),
+            ...(audioValues.length ? { generateAudio: effectiveSound === 'Со звуком' } : {}),
+          }
+        : {}),
+    },
+  };
+}
+
 export async function buildStudioMessage({
   mode,
   model,
@@ -73,15 +128,7 @@ export async function buildStudioMessage({
     ...savedFiles.map((file) => ({ type: FileReferenceType.FILE, id: file.id })),
   ];
   const media = publicReference ? [publicReference, ...savedFiles] : savedFiles;
-  const {
-    referenceRatio,
-    effectiveRatio,
-    ratioOptions,
-    effectiveQuality,
-    modelProperties,
-    audioValues,
-    effectiveSound,
-  } = controls;
+  const { referenceRatio, effectiveRatio } = controls;
   const creative = fields
     .filter((field) => field.id !== 'quality')
     .filter(
@@ -138,46 +185,19 @@ export async function buildStudioMessage({
       },
     };
   } else {
-    const replay =
-      restoredGeneration &&
-      modelKey(model) === `${restoredGeneration.model.provider}:${restoredGeneration.model.model}`
-        ? restoredGeneration.options
-        : undefined;
-    const originalSize = replay?.size ?? controls.savedSize;
-    const preservedSize = typeof originalSize === 'string' && sizeRatio(originalSize) === effectiveRatio;
-    const referenceMode =
-      mode === 'video'
-        ? restoredGeneration?.referenceMode ||
-          videoReferenceMode(
-            model,
-            media.length,
-            sourceAttachments.some((file) => !!file.slot),
-          )
-        : undefined;
-    const qualityKey = qualityKeyFor(model, mode);
-    const options = mediaOptions(
-      model,
-      mode,
-      prompt,
-      media,
+    const { values, referenceMode } = studioMediaInput(
       {
-        ...replay,
-        ...extraOptions,
-        ...(preservedSize
-          ? { size: originalSize }
-          : ratioOptions.length
-            ? { aspectRatio: effectiveRatio }
-            : {}),
-        ...(qualityKey && effectiveQuality ? { [qualityKey]: effectiveQuality } : {}),
-        ...(mode === 'video'
-          ? {
-              ...(modelProperties.duration ? { duration } : {}),
-              ...(audioValues.length ? { generateAudio: effectiveSound === 'Со звуком' } : {}),
-            }
-          : {}),
+        model,
+        mode,
+        controls,
+        duration,
+        extraOptions,
+        restoredGeneration,
+        sourceAttachments,
       },
-      referenceMode,
+      media.length,
     );
+    const options = mediaOptions(model, mode, prompt, media, values, referenceMode);
     const tool = toolSettings(mode, model, options);
     tools = [tool];
     body = createMessageBody(

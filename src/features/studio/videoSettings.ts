@@ -1,6 +1,6 @@
 import type { IModelDescription } from '../../lib/types';
 import { defaults } from '../catalog/schema';
-import { choices } from '../content-studio/controls';
+import { modelQuality, choices } from '../content-studio/controls';
 export function videoDefaults(model?: IModelDescription): Record<string, unknown> {
   const schema = model?.schema.properties?.options;
   const fields = schema?.properties || {};
@@ -13,13 +13,7 @@ export function videoDefaults(model?: IModelDescription): Record<string, unknown
     result.duration = durations.includes(8) ? 8 : durations[0];
   if (result.generateAudio === undefined && fields.generateAudio)
     result.generateAudio = choices(fields.generateAudio, [false, true])[0];
-  // Seedance's provider default is a larger render; the studio starts at the
-  // supported economical tier unless the catalog explicitly specifies another default.
-  if (
-    model?.reference.model.includes('seedance') &&
-    result.resolution === undefined &&
-    fields.resolution?.enum?.includes('480p')
-  )
-    result.resolution = '480p';
+  const quality = modelQuality(model, 'video');
+  if (quality.defaultValue !== undefined) result[quality.key] = quality.defaultValue;
   return result;
 }

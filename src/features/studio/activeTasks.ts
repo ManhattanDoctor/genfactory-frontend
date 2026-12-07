@@ -3,14 +3,19 @@ import type { ITaskExecution, ITaskFinished } from '../../lib/types';
 
 export const selectedImageTaskKey = (userId: number) => ['selected-image-task', userId] as const;
 
-export function taskView(item: ITaskExecution): { path: string; title: string; type: string; mime: string } {
+export function taskView(item: Pick<ITaskExecution, 'model'>): {
+  path: string;
+  title: string;
+  type: string;
+  mime: string;
+} {
   if (item.model.includes('IMAGE'))
     return { path: '/image', title: 'Создаём изображение…', type: 'IMAGE', mime: 'image/png' };
   if (item.model.includes('VIDEO'))
     return { path: '/video', title: 'Создаём видео…', type: 'VIDEO', mime: 'video/mp4' };
-  if (item.model.endsWith('_TTS'))
+  if (item.model === 'TTS' || item.model.endsWith('_TTS'))
     return { path: '/audio', title: 'Создаём аудио…', type: 'AUDIO', mime: 'audio/mpeg' };
-  if (item.model.endsWith('_STT'))
+  if (item.model === 'STT' || item.model.endsWith('_STT'))
     return { path: '/audio', title: 'Распознаём аудио…', type: 'DOCUMENT', mime: 'text/plain' };
   return { path: '/text', title: 'Создаём текст…', type: 'DOCUMENT', mime: 'text/plain' };
 }

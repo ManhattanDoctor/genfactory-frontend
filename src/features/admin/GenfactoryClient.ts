@@ -98,8 +98,12 @@ export class GenfactoryClient extends Client {
               xhr.status === 413
                 ? 'Файл слишком большой.'
                 : xhr.status === 422
-                  ? 'Не удалось обработать медиафайл.'
-                  : 'Не удалось загрузить файл.',
+                  ? file.type.startsWith('video/')
+                    ? 'Для видео нужен файл MP4 с кодеком H.264.'
+                    : 'Не удалось обработать медиафайл.'
+                  : xhr.response?.message === 'TEMPLATE_PREVIEW_UNAVAILABLE'
+                    ? 'Сервис превью временно недоступен. Повторите загрузку.'
+                    : 'Не удалось загрузить файл.',
             ),
           );
       };

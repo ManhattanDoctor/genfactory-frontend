@@ -291,8 +291,10 @@ for (const confirmed of [false, true]) {
     await page.goto('/account');
     const correction = page.locator('.transaction-row').filter({ hasText: 'Корректировка баланса' });
     await expect(correction).toContainText('+100,00 GF');
+    await expect(correction.getByRole('img', { name: 'Корректировка баланса', exact: true })).toBeVisible();
     await expect(correction.getByRole('button', { name: 'Детали' })).toHaveCount(0);
     await expect(correction.locator('.transaction-details')).toHaveCount(0);
+    if (!confirmed) await expect(page.getByRole('img', { name: 'Работа ассистента' })).toBeVisible();
     await page.getByRole('button', { name: 'Детали' }).click();
     const details = page.locator('.transaction-details');
     if (confirmed) {

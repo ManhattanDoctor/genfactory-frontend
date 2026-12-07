@@ -922,14 +922,45 @@ test('library reference survives returning to a studio with a cached catalog', a
   expect(state.tasks[0].task.references).toEqual([12].map((id) => ({ type: 'FILE', id })));
   expect(state.tasks[0].task.fileIds).toBeUndefined();
 });
-test('running conversation survives page load and blocks a second send until server completion', async ({
+test('sidebar conversation marker follows the socket status without moving its title', async ({ page }) => {
+  const state = await mockApi(page);
+  state.conversations.push({ ...savedConversation(), tags: ['genfactory', 'content-studio'] });
+  await page.goto('/chat');
+  const dialog = page.locator('.agent-nav-project[href="/chat?conversation=101"]');
+  await expect(dialog).toBeVisible();
+  const label = dialog.locator('.menu-label');
+  const position = await label.boundingBox();
+  await expect.poll(() => !!state.socket).toBe(true);
+  for (const status of ['LOADING', 'LOADED'] as const) {
+    state.conversations[0].status = status;
+    state.socket!.send(
+      '42/gnosisai,' +
+        JSON.stringify([
+          'transportSocketEvent',
+          {
+            uid: crypto.randomUUID(),
+            name: 'ConversationChangedEvent',
+            data: { id: 101, item: { status } },
+          },
+        ]),
+    );
+    await expect(dialog.locator('.spinner')).toHaveCount(status === 'LOADING' ? 1 : 0, { timeout: 12000 });
+    if (status === 'LOADING') {
+      await expect(dialog.locator('.spinner')).toHaveCSS('width', '8px');
+      await expect(dialog.locator('.spinner')).toHaveCSS('border-top-width', '1px');
+    }
+    expect(await label.boundingBox()).toEqual(position);
+  }
+});
+test('running conversation recovers its result and an empty image form starts no extra work', async ({
   page,
 }) => {
   const state = await mockApi(page);
   state.conversations.push({ ...savedConversation(), status: 'LOADING' });
   await page.goto('/image?conversation=101');
   await expect(page.getByText('Создаём изображение…', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Собрать изображение' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Собрать изображение' }).click();
+  await expect(page.getByText('Напишите, что нарисовать', { exact: true })).toBeVisible();
   state.conversations[0].status = 'LOADED';
   state.messages.set(101, [
     { id: 1, role: 'ASSISTANT', text: 'Recovered result', files: [file], createdDate: file.createdDate },
@@ -948,6 +979,7 @@ test('running conversation survives page load and blocks a second send until ser
   );
   await expect(page.locator('.image-result')).toHaveCount(1, { timeout: 10000 });
   expect(state.sends).toHaveLength(0);
+  expect(state.tasks).toHaveLength(0);
 });
 test('advanced editor: new work creates a new conversation while subsequent prompts reuse the current one', async ({
   page,
@@ -1469,7 +1501,7 @@ test(
   },
 );
 
-test('recent UI fixes: video templates use equal widths and natural heights and duration has only a stepper', async ({
+test('recent UI fixes: video templates use equal widths and natural heights and duration uses a slider', async ({
   page,
 }) => {
   await mockApi(page);
@@ -1492,12 +1524,9 @@ test('recent UI fixes: video templates use equal widths and natural heights and 
       .toEqual([true, true]);
   }
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Ещё', exact: true }).click();
-  const sheet = page.getByRole('dialog');
-  await expect(sheet.getByRole('slider')).toHaveCount(0);
-  const duration = sheet.getByRole('group', { name: 'Длина ролика' });
-  await expect(duration.getByRole('button', { name: 'Короче' })).toBeVisible();
-  await expect(duration.getByRole('button', { name: 'Длиннее' })).toBeVisible();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const sheet = page.getByRole('dialog', { name: 'Настройки' });
+  await expect(sheet.getByRole('slider', { name: 'Длительность видео' })).toBeVisible();
 });
 
 test('advanced editor: reference survives restoration of a different saved video model', async ({ page }) => {
@@ -4495,7 +4524,9 @@ test('content studio restores video technical options on reload', async ({ page 
   await page.goto('/chat');
   await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
 
-  await page.getByRole('button', { name: 'Короче', exact: true }).click();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page.getByRole('slider', { name: 'Длительность видео' }).press('ArrowLeft');
+  await page.keyboard.press('Escape');
   await page.locator('#cw-draft').fill('Простой ролик');
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
   await expect.poll(() => state.sends.length).toBe(1);
@@ -4521,7 +4552,7 @@ test('content studio rejects unsupported attachments before upload', async ({ pa
 });
 
 test(
-  'mobile Studio video settings keep the stepper and menus apart',
+  'mobile Studio video settings keep the slider and menus apart',
   { tag: '@mobile-layout' },
   async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -4531,18 +4562,18 @@ test(
     await page.getByRole('button', { name: 'Видео', exact: true }).click();
     await page.getByRole('button', { name: 'Настройки', exact: true }).click();
     const sheet = page.getByRole('dialog', { name: 'Настройки', exact: true });
-    const stepper = sheet.getByRole('group', { name: 'Длительность видео' });
+    const slider = sheet.getByRole('slider', { name: 'Длительность видео' });
     const scenes = sheet.getByRole('combobox', { name: 'Структура ролика' });
     await expect(scenes).toBeVisible();
 
-    const durationBox = (await stepper.boundingBox())!;
+    const durationBox = (await slider.boundingBox())!;
     const scenesBox = (await scenes.boundingBox())!;
     expect(scenesBox.y - durationBox.y - durationBox.height).toBeGreaterThanOrEqual(8);
     for (const box of [durationBox, scenesBox]) {
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(320);
     }
-    await stepper.getByRole('button', { name: 'Длиннее' }).click();
+    await slider.press('ArrowRight');
     await scenes.selectOption('sequence');
     await expect(scenes).toHaveValue('sequence');
   },
@@ -4559,7 +4590,7 @@ test('desktop Studio sends sound, duration, scene structure and aspect ratio ind
   await options.getByRole('combobox', { name: 'Структура ролика', exact: true }).selectOption('sequence');
   const sound = options.getByRole('combobox', { name: 'Звук', exact: true });
   if (await sound.isVisible()) await sound.selectOption('true');
-  await options.getByRole('button', { name: 'Длиннее' }).click();
+  await options.getByRole('slider', { name: 'Длительность видео' }).press('ArrowRight');
   await page.getByRole('combobox', { name: 'Пропорции кадра' }).selectOption('16:9');
   await page.locator('#cw-draft').fill('Ролик с несколькими сценами');
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
@@ -5149,7 +5180,9 @@ for (const title of ['Studio product turn', 'Product in use']) {
   test(`guided template ${title} validates materials and applies without generation`, async ({ page }) => {
     const state = await mockApi(page);
     await page.goto('/chat');
-    await page.getByRole('button', { name: 'Короче', exact: true }).click();
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+    await page.getByRole('slider', { name: 'Длительность видео' }).press('ArrowLeft');
+    await page.keyboard.press('Escape');
     const card = page.locator('.cw-card').filter({ has: page.locator('strong', { hasText: title }) });
     await card.hover();
     await card.locator('.cw-template-open').click();
@@ -5175,7 +5208,9 @@ for (const title of ['Studio product turn', 'Product in use']) {
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.locator('#cw-draft')).toHaveValue(/6-second/);
     await expect(page.locator('#cw-draft')).toHaveValue(/Красная чашка/);
-    await expect(page.locator('.cw-stepper')).toContainText('6 с');
+    await expect(
+      page.getByRole('slider', { name: 'Длительность видео', includeHidden: true }),
+    ).toHaveAttribute('aria-valuetext', '6 с');
     await expect(page.locator('.cw-files')).toContainText('Test result');
     expect(state.sends).toHaveLength(0);
     expect(state.uploads).toBe(0);
@@ -6450,6 +6485,120 @@ for (const hasCurrent of [false, true]) {
     await expect(page.getByRole('switch', { name: 'Сценарист', exact: true })).toHaveCount(0);
   });
 }
+
+for (const kind of ['image', 'video'] as const) {
+  test(`${kind} keeps compatible quality on model switch and sends the fallback for incompatible quality`, async ({
+    page,
+  }) => {
+    const state = await mockApi(page);
+    const provider = kind === 'image' ? 'OPEN_ROUTER_IMAGE' : 'OPEN_ROUTER_VIDEO';
+    const [source, target] = catalog
+      .filter((item) => item.reference.provider === provider)
+      .slice(0, 2)
+      .map((item) => structuredClone(item));
+    const [common, exclusive, fallback] = kind === 'image' ? ['2K', '4K', '1K'] : ['720p', '1080p', '480p'];
+    for (const [model, values] of [
+      [source, [common, exclusive]],
+      [target, [fallback, common]],
+    ] as const) {
+      model.schema.properties!.options!.properties!.resolution = {
+        type: 'string',
+        enum: [...values],
+        default: values[0],
+      };
+    }
+    await page.route('**/api/aimodels?*', (route) =>
+      catalogProvider(route.request().url()) === provider
+        ? route.fulfill({ json: catalogPage([source, target]) })
+        : route.fallback(),
+    );
+    await page.goto('/' + kind);
+    const settings = page.getByRole('button', { name: 'Настройки', exact: true });
+    const select = page
+      .getByRole('dialog', { name: 'Настройки' })
+      .getByRole('combobox', { name: kind === 'image' ? 'Качество' : 'Разрешение', exact: true });
+    const choose = (item: IModelDescription) => chooseModel(page, provider + ':' + item.reference.model);
+    await choose(source);
+    await settings.click();
+    await select.selectOption(common);
+    await page.keyboard.press('Escape');
+    await choose(target);
+    await settings.click();
+    await expect(select).toHaveValue(common);
+    await page.keyboard.press('Escape');
+    await choose(source);
+    await settings.click();
+    await select.selectOption(exclusive);
+    await page.keyboard.press('Escape');
+    await choose(target);
+    await settings.click();
+    await expect(select).toHaveValue(fallback);
+    await page.keyboard.press('Escape');
+    await submit(page, 'Тихий вечер на берегу', kind);
+    await expect.poll(() => state.tasks.length).toBe(1);
+    expect(state.tasks[0].options).toMatchObject({ model: target.reference.model, resolution: fallback });
+  });
+}
+
+for (const path of ['/image', '/video', '/chat']) {
+  test(`composer shows only available generation estimates on ${path}`, async ({ page }) => {
+    const state = await mockApi(page);
+    let status = 'FIXED';
+    await page.route('**/api/task/estimate', (route) =>
+      route.fulfill({
+        json: status === 'UNAVAILABLE' ? { status } : { status, total: { amount: '2.75', coinId: 'RUB' } },
+      }),
+    );
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(path);
+    const price = page.locator('.generation-estimate');
+    await expect(price).toHaveText('2,75 GF');
+    await expect(price).toBeInViewport();
+    await expect(price.locator('+ button.generation-settings-trigger')).toBeInViewport();
+    status = 'ESTIMATED';
+    await page.reload();
+    await expect(price).toHaveText('≈ 2,75 GF');
+    status = 'UNAVAILABLE';
+    const unavailable = page.waitForResponse('**/api/task/estimate');
+    await page.reload();
+    await unavailable;
+    await expect(price).toHaveCount(0);
+    expect(state.tasks).toHaveLength(0);
+    expect(state.sends).toHaveLength(0);
+  });
+}
+
+test('studio switches from image resolution to the new model quality default', async ({ page }) => {
+  const state = await mockApi(page);
+  const source = catalog.find((item) => item.reference.model === 'sourceful/riverflow-v2.6-pro')!;
+  const target = structuredClone(source);
+  target.reference.model = 'openai/gpt-image-2';
+  target.name = 'GPT Image 2';
+  const properties = target.schema.properties!.options!.properties!;
+  properties.model = { type: 'string', enum: [target.reference.model], default: target.reference.model };
+  delete properties.resolution;
+  properties.quality = { type: 'string', enum: ['auto', 'low', 'medium', 'high'] };
+  const conversation = savedConversation();
+  conversation.options.tools = [
+    { uid: 'IMAGE', settings: { model: source.reference, options: { resolution: '2K' } } },
+  ];
+  state.conversations.push(conversation);
+  await page.route('**/api/aimodels?*', (route) =>
+    catalogProvider(route.request().url()) === source.reference.provider
+      ? route.fulfill({ json: catalogPage([source, target]) })
+      : route.fallback(),
+  );
+  await page.goto('/chat?conversation=101');
+  await page.getByRole('button', { name: `Модель: ${modelTitle(source)}`, exact: true }).click();
+  await page.getByRole('option', { name: modelTitle(target), exact: true }).click();
+  await page.locator('#cw-draft').fill('Нарисуй чашку');
+  await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+  await expect.poll(() => state.sends.length).toBe(1);
+  const tool = state.sends[0].settings.tools[0];
+  expect(tool.settings.model).toEqual(target.reference);
+  expect(tool.settings.options.quality).toBe('auto');
+  expect(tool.settings.options).not.toHaveProperty('resolution');
+});
 
 for (const status of ['HIDDEN', 'DISABLED'] as const) {
   test(`saved ${status} model remains visible after reload without replacement`, async ({ page }) => {
@@ -9209,11 +9358,9 @@ test('video duration dims as a whole while its studio conversation is running', 
   };
   state.conversations.push(conversation);
   await page.goto('/chat?conversation=101');
-  const duration = page.getByRole('group', { name: 'Длительность видео', exact: true });
+  const duration = page.getByRole('slider', { name: 'Длительность видео', exact: true });
   await expect(duration).toBeVisible();
-  await expect(duration).toHaveAttribute('aria-disabled', 'true');
-  await expect(duration.getByRole('button', { name: 'Короче', exact: true })).toBeDisabled();
-  await expect(duration.getByRole('button', { name: 'Длиннее', exact: true })).toBeDisabled();
+  await expect(duration).toBeDisabled();
   await expect(duration).toHaveCSS('opacity', '0.45');
   await expect.poll(() => !!state.socket).toBeTruthy();
   conversation.status = 'LOADED';
@@ -9228,7 +9375,7 @@ test('video duration dims as a whole while its studio conversation is running', 
         },
       ]),
   );
-  await expect(duration).toHaveAttribute('aria-disabled', 'false');
+  await expect(duration).toBeEnabled();
   await expect(duration).toHaveCSS('opacity', '1');
   expect(state.sends).toHaveLength(0);
   expect(state.tasks).toHaveLength(0);
@@ -10330,16 +10477,16 @@ for (const path of ['/video', '/chat']) {
     if (path === '/chat') await page.getByRole('button', { name: 'Видео', exact: true }).first().click();
     const trigger = page.locator('.image-aspect-trigger');
     await trigger.click();
-    const duration = page.getByRole('group', { name: 'Длительность видео' });
-    await expect(duration).toContainText('8 с');
-    await duration.getByRole('button', { name: 'Короче', exact: true }).click();
-    await expect(duration).toContainText('6 с');
+    const duration = page.getByRole('slider', { name: 'Длительность видео' });
+    await expect(duration).toHaveAttribute('aria-valuetext', '8 с');
+    await duration.press('ArrowLeft');
+    await expect(duration).toHaveAttribute('aria-valuetext', '6 с');
     const draft = page.locator(path === '/video' ? '#vd-draft' : '#cw-draft');
     await page.keyboard.press('Escape');
     await applyVideoTemplate(page, path, 'Замена персонажа в танце');
     await trigger.click();
     await expect(draft).toHaveValue(/^Duration: 6-second video\./);
-    await duration.getByRole('button', { name: 'Длиннее', exact: true }).click();
+    await duration.press('ArrowRight');
     await expect(draft).toHaveValue(/^Duration: 8-second video\./);
     expect(state.tasks).toHaveLength(0);
     expect(state.sends).toHaveLength(0);
@@ -11128,6 +11275,26 @@ for (const width of [360, 1440]) {
   });
 }
 
+test('clearing the studio prompt keeps its photo for the replacement prompt', async ({ page }) => {
+  const state = await mockApi(page);
+  await page.goto('/chat');
+  await page.locator('input[type=file]').setInputFiles({
+    name: 'cup.png', mimeType: 'image/png', buffer: Buffer.from('fake'),
+  });
+  const photo = page.getByRole('button', { name: 'Убрать cup.png', exact: true });
+  await expect(photo).toBeVisible();
+  const prompt = page.locator('#cw-draft');
+  await prompt.fill('Первый вариант');
+  await prompt.press('ControlOrMeta+a');
+  await prompt.press('Backspace');
+  await expect(prompt).toHaveValue('');
+  await expect(photo).toBeVisible();
+  await prompt.fill('Новый ракурс');
+  await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+  await expect.poll(() => state.sends.length).toBe(1);
+  expect(state.sends[0].references).toEqual([{ type: 'FILE', id: 12 }]);
+});
+
 for (const width of [390, 1440]) {
   test(`studio keeps instructions out of persisted user text at ${width}px`, async ({ page }) => {
     const state = await mockApi(page);
@@ -11523,6 +11690,38 @@ for (const [uid, label] of [
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(pending).toBeInViewport();
     await pending.screenshot({ path: test.info().outputPath('pending-' + uid + '.png') });
+    await expect.poll(() => state.joinedRooms.includes('conversation101')).toBe(true);
+    const emit = (name: string, data: unknown) =>
+      state.socket!.send(
+        '42/gnosisai,' + JSON.stringify(['transportSocketEvent', { uid: crypto.randomUUID(), name, data }]),
+      );
+    for (const tools of [[{ uid, status: 'FINISHED' }, { uid: 'TTS' }], []]) {
+      state.progress = { data: { tools } };
+      emit('TaskProgressedEvent', { session: 'conversation101', data: { tools } });
+      await expect(page.getByText('Создаём озвучку', { exact: true })).toHaveCount(tools.length ? 1 : 0);
+      await expect(pending).toHaveText(label);
+      await expect(page.getByText('Готовим ответ…', { exact: true })).toHaveCount(0);
+    }
+    const result = uid === 'VIDEO' ? { ...file, type: 'VIDEO', mime: 'video/mp4' } : file;
+    state.conversations[0].status = 'LOADED';
+    const refreshed = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === '/api/conversation/101/message' &&
+        response.request().method() === 'GET',
+    );
+    emit('ConversationChangedEvent', { id: 101, item: { status: 'LOADED' } });
+    await refreshed;
+    await expect(pending).toHaveText(label);
+    state.messages
+      .get(101)!
+      .push({ id: 2, role: 'ASSISTANT', files: [result], createdDate: file.createdDate });
+    emit('ConversationMessageAddedEvent', { id: 101 });
+    await expect(page.getByRole('button', { name: 'Скачать', exact: true })).toBeVisible({ timeout: 12_000 });
+    await expect(pending).toHaveCount(0);
+    const reply = page.locator('.as-bot-main[data-arriving]');
+    await expect(reply).toHaveCSS('animation-name', 'enter');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await expect(reply).toHaveCSS('animation-name', 'none');
     await page.setViewportSize({ width: 320, height: 740 });
     await expect(page.getByText('Открыть в работах', { exact: true })).toHaveCount(0);
   });

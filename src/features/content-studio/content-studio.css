@@ -138,7 +138,13 @@
   flex-direction: column;
   gap: 12px;
   margin: 0 auto 32px;
-  animation: cw-rise 300ms ease;
+}
+.content-studio #creatives .as-turn {
+  animation: none;
+}
+.content-studio #creatives .as-turn[data-arriving],
+.content-studio .as-bot-main[data-arriving] {
+  animation: var(--content-arrival);
 }
 .content-studio .as-user {
   display: flex;

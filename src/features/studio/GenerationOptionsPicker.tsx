@@ -8,11 +8,11 @@ import { VideoDuration } from '../../components/VideoDuration';
 import { ModelField } from '../catalog/ModelField';
 import { referenceMinimum } from '../catalog/schema';
 import {
+  modelQuality,
   choices,
   imageExtraFields,
   modelRatios,
   qualityKeyFor,
-  qualityChoices,
   sizeRatio,
 } from '../content-studio/controls';
 
@@ -47,7 +47,7 @@ export function GenerationOptionsPicker({
   ordered.push(...ratios.filter((ratio) => !ordered.includes(ratio)));
   const selected = options.aspectRatio || sizeRatio(String(options.size || ''));
   const qualityKey = qualityKeyFor(model, kind);
-  const quality = qualityChoices(model, kind);
+  const quality = modelQuality(model, kind, options[qualityKey]);
   const video = kind === 'video';
   const durations = choices(fields.duration, [4, 6, 8, 10, 15]);
   const audio = choices(fields.generateAudio, [false, true]);
@@ -72,7 +72,7 @@ export function GenerationOptionsPicker({
       (field.minimum === undefined || field.minimum !== field.maximum),
   );
   const showRatio = !referenceRatio && ordered.length > 1;
-  const showQuality = quality.length > 1;
+  const showQuality = quality.values.length > 1;
   if (!video && !showRatio && !showQuality && !extra.length) return null;
   return (
     <>
@@ -132,10 +132,10 @@ export function GenerationOptionsPicker({
                   <span>{video ? 'Разрешение' : 'Качество'}</span>
                   <SelectControl
                     disabled={disabled}
-                    value={String(options[qualityKey] || fields[qualityKey]?.default || quality[0])}
+                    value={quality.value ?? ''}
                     onChange={(event) => onChange(qualityKey, event.target.value)}
                   >
-                    {quality.map((value) => (
+                    {quality.values.map((value) => (
                       <option key={value} value={value}>
                         {modelOptionLabel(qualityKey, value)}
                       </option>
@@ -144,17 +144,12 @@ export function GenerationOptionsPicker({
                 </label>
               )}
               {video && durations.length > 1 && (
-                <div className="setting-field">
-                  <span>Длительность</span>
-                  <VideoDuration
-                    values={durations}
-                    value={Number(options.duration || fields.duration.default || 0)}
-                    disabled={disabled}
-                    mobile={false}
-                    label="Длительность видео"
-                    onChange={(value) => onChange('duration', value)}
-                  />
-                </div>
+                <VideoDuration
+                  values={durations}
+                  value={Number(options.duration ?? fields.duration.default)}
+                  disabled={disabled}
+                  onChange={(value) => onChange('duration', value)}
+                />
               )}
               {video && audio.length > 1 && (
                 <label className="setting-field">

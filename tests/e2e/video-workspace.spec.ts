@@ -760,7 +760,9 @@ test('designer video template matches its composer settings through submission',
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Добавить фото 1' })).toBeFocused();
   expect(state.tasks).toHaveLength(0);
-  await page.getByRole('button', { name: 'Короче', exact: true }).click();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page.getByRole('slider', { name: 'Длительность видео' }).press('ArrowLeft');
+  await page.keyboard.press('Escape');
   await expect(prompt).toHaveValue(/Собери экшен 6 с:/);
   await prompt.fill((await prompt.inputValue()) + ' Вечерний свет.');
   await page.getByRole('button', { name: 'Добавить фото 1', exact: true }).click();
@@ -774,4 +776,35 @@ test('designer video template matches its composer settings through submission',
   expect(state.tasks[0].task.references[0].id).toBe(source.id);
   await page.getByRole('button', { name: 'Открыть Чашка.mp4', exact: true }).click();
   await expect(page.getByRole('dialog').locator('video[controls]')).toBeVisible();
+});
+
+test('video duration slider updates the composer estimate without starting a task', async ({ page }) => {
+  const state = await setup(page);
+  await page.route('**/genfactory/api/template?*', (route) => route.fulfill({ json: pagination([]) }));
+  await page.route('**/api/task/estimate', (route) => {
+    const { options } = route.request().postDataJSON();
+    return route.fulfill({
+      json: { status: 'ESTIMATED', total: { amount: String(options.duration), coinId: 'RUB' } },
+    });
+  });
+  await page.goto('/video');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const duration = page.getByRole('slider', { name: 'Длительность видео' });
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(duration).toBeVisible();
+    await duration.press('Home');
+    const shortest = await duration.getAttribute('aria-valuetext');
+    await duration.press('ArrowRight');
+    await expect(duration).not.toHaveAttribute('aria-valuetext', shortest!);
+    await duration.press('ArrowLeft');
+    await expect(duration).toHaveAttribute('aria-valuetext', shortest!);
+    const bounds = await duration.boundingBox();
+    expect(bounds!.x).toBeGreaterThanOrEqual(0);
+    expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
+  }
+  await duration.press('End');
+  const seconds = (await duration.getAttribute('aria-valuetext'))!.split(' ')[0];
+  await expect(page.locator('.generation-estimate')).toHaveText('≈ ' + seconds + ' GF');
+  expect(state.tasks).toHaveLength(0);
 });

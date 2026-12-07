@@ -75,16 +75,36 @@ export function FilePlaceholder({
                   ? 'Документ'
                   : 'Файл';
   return (
-    <div
-      className={`file-placeholder ${audio ? 'file-placeholder-audio' : 'file-placeholder-document'} ${className}`}
-      role="img"
-      aria-label={`${label}: ${file.name}`}
-    >
+    <PreviewPlaceholder
+      icon={Icon}
+      label={label}
+      description={`${label}: ${file.name}`}
+      format={format}
+      className={`${audio ? 'file-placeholder-audio' : 'file-placeholder-document'} ${className}`}
+    />
+  );
+}
+
+export function PreviewPlaceholder({
+  icon: Icon,
+  label,
+  description = label,
+  format,
+  className = '',
+}: {
+  icon: typeof File;
+  label: string;
+  description?: string;
+  format?: string;
+  className?: string;
+}): ReactElement {
+  return (
+    <div className={`file-placeholder ${className}`} role="img" aria-label={description}>
       <div className="file-placeholder-icon">
         <Icon aria-hidden="true" strokeWidth={1.35} />
       </div>
       <span className="file-placeholder-label">{label}</span>
-      <span className="file-placeholder-format">{format}</span>
+      {format && <span className="file-placeholder-format">{format}</span>}
     </div>
   );
 }

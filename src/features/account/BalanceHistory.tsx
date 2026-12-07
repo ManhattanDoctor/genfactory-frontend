@@ -6,7 +6,6 @@ import { LoadingRows } from '../../components/Skeleton';
 import type { ReactElement } from 'react';
 import { TransactionPreview } from './TransactionPreview';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { modelTitle } from '../catalog/presentation';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -19,7 +18,7 @@ import {
   direction,
   transactionAmount,
   transactionTitle,
-  transactionModels,
+  transactionFacts,
 } from './transactions';
 type HistoryTeam = Pick<IGroupGetDtoResponse, 'id' | 'coinId' | 'members'>;
 
@@ -73,7 +72,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
   return (
     <section id="balance-history" className="balance-history account-card account-list-card">
       <div className="transaction-filters account-list-header">
-        <SectionHeading>Все операции</SectionHeading>
+        <SectionHeading>Операции</SectionHeading>
         <div className="transaction-filter-controls">
           <SelectControl
             aria-label="Операции"
@@ -138,8 +137,15 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
           <ol className="transaction-list">
             {query.data.items.map((t) => {
               const link = t.userId === userId && conversationLink(t);
-              const hasDetails = t.type !== 'CORRECTION';
               const parts = breakdown(t);
+              const split = parts && parts.length > 1 ? parts : undefined;
+              const amount = transactionAmount(t.amount, t.coinId);
+              const exactAmount = transactionAmount(t.amount, t.coinId, true);
+              const showExactAmount = exactAmount !== amount || !!split;
+              const facts = transactionFacts(t);
+              const hasDetails = showExactAmount || facts.length > 0;
+              const created = new Date(t.createdDate).toLocaleString('ru-RU');
+              const activated = t.activatedDate && new Date(t.activatedDate).toLocaleString('ru-RU');
               const expense = direction(t, account) === 'expense';
               return (
                 <li key={t.id} className="transaction-row">
@@ -149,8 +155,13 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
                       <div>
                         <h3>{transactionTitle(t)}</h3>
                         <p className="small muted">
-                          <time>{new Date(t.createdDate).toLocaleString('ru-RU')}</time> · №{t.id}
+                          <time>{created}</time> · №{t.id}
                         </p>
+                        {activated && activated !== created && (
+                          <p className="small muted">
+                            Проведена: <time>{activated}</time>
+                          </p>
+                        )}
                         {team && (
                           <p className="small muted">
                             Инициатор:{' '}
@@ -191,7 +202,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
                     <div className={`transaction-amount ${expense ? 'expense' : 'income'}`}>
                       <strong>
                         {expense ? '−' : '+'}
-                        {transactionAmount(t.amount, t.coinId)}
+                        {amount}
                       </strong>
                       <span>
                         {t.activatedDate ? (expense ? 'Списано' : 'Зачислено') : 'Ожидает проведения'}
@@ -205,14 +216,16 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
                       hidden={!expanded.includes(t.id)}
                     >
                       <div className="details-content">
-                        {parts && (
+                        {showExactAmount && (
+                          <div className="cost-line">
+                            <span>Точная сумма {t.activatedDate ? 'операции' : 'к проведению'}</span>
+                            <strong>{exactAmount}</strong>
+                          </div>
+                        )}
+                        {split && (
                           <>
-                            <div className="cost-line">
-                              <span>Точная сумма {t.activatedDate ? 'операции' : 'к проведению'}</span>
-                              <strong>{transactionAmount(t.amount, t.coinId, true)}</strong>
-                            </div>
                             <div className="cost-breakdown">
-                              {parts.map((part, index) => (
+                              {split.map((part, index) => (
                                 <div className="cost-line" key={index}>
                                   <span>{part.label}</span>
                                   <span>{transactionAmount(part.amount, t.coinId, true)}</span>
@@ -222,61 +235,16 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
                             <p className="small muted">Входит в общую сумму.</p>
                           </>
                         )}
-                        <dl className="transaction-facts">
-                          {t.details?.options?.model && (
-                            <div>
-                              <dt>
-                                {t.details.model?.includes('CONVERSATION') ? 'Модель ассистента' : 'Модель'}
-                              </dt>
-                              <dd>
-                                {modelTitle({
-                                  reference: {
-                                    provider: t.details.model || '',
-                                    model: t.details.options.model,
-                                  },
-                                  name: t.details.options.model,
-                                })}
-                              </dd>
-                            </div>
-                          )}
-                          {transactionModels(t).map((item, index) => (
-                            <div key={index}>
-                              <dt>{item.label}</dt>
-                              <dd>{modelTitle({ reference: item.reference, name: item.reference.model })}</dd>
-                            </div>
-                          ))}
-                          {t.details?.consumption?.model && (
-                            <>
-                              <div>
-                                <dt>Входящие токены</dt>
-                                <dd>{t.details.consumption.model.input?.toLocaleString('ru-RU') ?? '-'}</dd>
+                        {facts.length > 0 && (
+                          <dl className="transaction-facts">
+                            {facts.map(({ label, value }, index) => (
+                              <div key={index}>
+                                <dt>{label}</dt>
+                                <dd>{value}</dd>
                               </div>
-                              <div>
-                                <dt>Исходящие токены</dt>
-                                <dd>{t.details.consumption.model.output?.toLocaleString('ru-RU') ?? '-'}</dd>
-                              </div>
-                            </>
-                          )}
-                          {t.details?.source && t.details.source.type !== 'CONVERSATION' && (
-                            <div>
-                              <dt>Источник</dt>
-                              <dd>
-                                {t.details.source.type === 'FILE'
-                                  ? 'Файл'
-                                  : t.details.source.type === 'AGENT_GRAPH_RUN'
-                                    ? 'Запуск агента'
-                                    : t.details.source.type}{' '}
-                                №{t.details.source.id}
-                              </dd>
-                            </div>
-                          )}
-                          {t.activatedDate && (
-                            <div>
-                              <dt>Проведена</dt>
-                              <dd>{new Date(t.activatedDate).toLocaleString('ru-RU')}</dd>
-                            </div>
-                          )}
-                        </dl>
+                            ))}
+                          </dl>
+                        )}
                       </div>
                     </div>
                   )}

@@ -1,20 +1,34 @@
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { PaymentDialog } from './PaymentDialog';
 import { AccountBalanceCard } from './AccountBalanceCard';
 import { SectionHeading } from '../../components/SectionHeading';
-import { showNotification } from '../../components/Notification';
 import { AccountTeams } from './AccountTeams';
 import type { ReactElement } from 'react';
 import './account.css';
 import { BalanceHistory } from './BalanceHistory';
 import { formatBalance } from '../../lib/money';
 import { useState } from 'react';
-import { RefreshCw, LogOut } from 'lucide-react';
+import { RefreshCw, LogOut, Users, ReceiptText } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { Modal, ModalFooter } from '../../components/Modal';
+import { IconTabs } from '../../components/IconTabs';
+
+const accountTabs = [
+  { key: 'balance-history', name: 'Операции', icon: <ReceiptText aria-hidden /> },
+  { key: 'teams', name: 'Команды', icon: <Users aria-hidden /> },
+] as const;
+
 export function Account(): ReactElement {
   const auth = useAuth();
-  const [refreshing, setRefreshing] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const canCreate = auth.hasPermission('group', 'add');
+  const showTeams = !!(
+    auth.user &&
+    auth.session &&
+    (canCreate || auth.groups.data?.length || auth.groups.isError)
+  );
+  const tab = showTeams && location.hash === '#teams' ? 'teams' : 'balance-history';
   const [error, setError] = useState('');
   const [topup, setTopup] = useState(false);
   const [search, setSearch] = useSearchParams();
@@ -73,39 +87,38 @@ export function Account(): ReactElement {
             onTopUp={() => {
               setTopup(true);
             }}
-            refresh={
-              <button
-                type="button"
-                className="icon-button"
-                aria-label="Обновить баланс"
-                title="Обновить баланс"
-                disabled={refreshing}
-                aria-busy={refreshing}
-                onClick={async () => {
-                  setRefreshing(true);
-                  try {
-                    showNotification(
-                      (await auth.refresh()) ? 'Баланс обновлён' : 'Не удалось обновить баланс',
-                    );
-                  } catch {
-                    showNotification('Не удалось обновить баланс');
-                  } finally {
-                    setRefreshing(false);
-                  }
-                }}
-              >
-                <RefreshCw size={16} className={refreshing ? 'spin' : undefined} aria-hidden="true" />
-              </button>
-            }
+            onRefresh={auth.refresh}
           >
             Списания - только за успешные генерации. Пополнить можно кнопкой «+».
           </AccountBalanceCard>
         </div>
       )}
-      {auth.user && auth.session && (
-        <AccountTeams key={auth.session} userId={auth.user.id} session={auth.session} />
+      {showTeams && (
+        <IconTabs
+          variant="studio"
+          label="Разделы аккаунта"
+          tabs={accountTabs}
+          value={tab}
+          panelId="account-section"
+          onChange={(key) => navigate({ search: location.search, hash: key }, { replace: true })}
+        />
       )}
-      <BalanceHistory />
+      <div
+        id="account-section"
+        role={showTeams ? 'tabpanel' : undefined}
+        aria-label={showTeams ? accountTabs.find((item) => item.key === tab)?.name : undefined}
+      >
+        {tab === 'teams' && auth.user && auth.session ? (
+          <AccountTeams
+            key={auth.session}
+            userId={auth.user.id}
+            session={auth.session}
+            canCreate={canCreate}
+          />
+        ) : (
+          <BalanceHistory />
+        )}
+      </div>
       {(topup || returnedId) && auth.user && auth.session && (
         <PaymentDialog
           key={auth.user.id}

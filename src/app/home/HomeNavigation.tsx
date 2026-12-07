@@ -87,7 +87,7 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
           inert={mobile && !open}
         >
           <div className="gf-sidebar-top">
-            {(!mobile || open) && toggle}
+            {toggle}
             <Link
               to="/"
               className="gf-sidebar-brand"
@@ -172,7 +172,7 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
         </aside>
         <div className="gf-main" aria-hidden={mobile && open} inert={mobile && open}>
           <div className="gf-mobile-bar">
-            {mobile && !open && toggle}
+            {mobile && toggle}
             <span className="gf-mobile-title">{title}</span>
             {pathname === '/chat' && <span id="studio-mobile-actions" />}
           </div>
