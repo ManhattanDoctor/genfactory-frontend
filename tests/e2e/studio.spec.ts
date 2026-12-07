@@ -11279,7 +11279,9 @@ test('clearing the studio prompt keeps its photo for the replacement prompt', as
   const state = await mockApi(page);
   await page.goto('/chat');
   await page.locator('input[type=file]').setInputFiles({
-    name: 'cup.png', mimeType: 'image/png', buffer: Buffer.from('fake'),
+    name: 'cup.png',
+    mimeType: 'image/png',
+    buffer: Buffer.from('fake'),
   });
   const photo = page.getByRole('button', { name: 'Убрать cup.png', exact: true });
   await expect(photo).toBeVisible();

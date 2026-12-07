@@ -227,7 +227,9 @@ test('guest image favorites persist with the archived model copy and tags', asyn
   const trigger = page.getByRole('button', { name: 'Модель', exact: true });
   await trigger.click();
   const row = page.getByRole('option', { name: 'K3 Edit', exact: true });
-  await expect(row.locator('.gf-model-summary')).toHaveText('Загрузите фото и укажите, какой предмет или фон заменить.');
+  await expect(row.locator('.gf-model-summary')).toHaveText(
+    'Загрузите фото и укажите, какой предмет или фон заменить.',
+  );
   await expect(row.locator('.compact-tag')).toHaveText('правка одного фото по тексту');
   await page.getByRole('button', { name: 'В избранные: K3 Edit', exact: true }).click();
   await page.reload();

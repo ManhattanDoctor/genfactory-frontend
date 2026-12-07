@@ -756,8 +756,10 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   if (model && followsReferenceRatio(model, videoReferences.length)) delete cleanOptions.aspectRatio;
 
   const fileReferences = [
-    ...(publicReference ? [{ type: FileReferenceType.URL, url: publicReference.path, mime: publicReference.mime }] : []),
-    ...references.map(file => ({ type: FileReferenceType.FILE, id: file.id })),
+    ...(publicReference
+      ? [{ type: FileReferenceType.URL, url: publicReference.path, mime: publicReference.mime }]
+      : []),
+    ...references.map((file) => ({ type: FileReferenceType.FILE, id: file.id })),
   ];
   const activeReferenceMode =
     kind === 'video' && model

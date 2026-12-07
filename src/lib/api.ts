@@ -203,8 +203,16 @@ export const api = {
       if (!Array.isArray(items)) throw new Error('Не удалось прочитать список задач.');
       return items;
     }),
-  taskEstimate: (body: Pick<ITaskRequest, 'model' | 'options'> & Partial<Pick<ITaskRequest, 'task'>>, signal: AbortSignal) =>
-    request<TaskEstimate>('/task/estimate', { method: 'POST', signal, body: JSON.stringify(body), readOnly: true }),
+  taskEstimate: (
+    body: Pick<ITaskRequest, 'model' | 'options'> & Partial<Pick<ITaskRequest, 'task'>>,
+    signal: AbortSignal,
+  ) =>
+    request<TaskEstimate>('/task/estimate', {
+      method: 'POST',
+      signal,
+      body: JSON.stringify(body),
+      readOnly: true,
+    }),
   task: async (body: ITaskRequest, sid: string) => {
     assertAllowedProvider(body.model);
     const tools = await prepareAllowedTools(

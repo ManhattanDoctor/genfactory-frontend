@@ -58,7 +58,12 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useEventCallback } from '../../lib/useEventCallback';
 import { useLocation } from 'react-router-dom';
 import { api, getSession, type IUploadProgress } from '../../lib/api';
-import { FileReferenceType, type IFileReference, type IGnosisFile, type IFileGeneration } from '../../lib/types';
+import {
+  FileReferenceType,
+  type IFileReference,
+  type IGnosisFile,
+  type IFileGeneration,
+} from '../../lib/types';
 import { studioMessagesQuery, useContentConversation } from './useContentConversation';
 import { ContentThread } from './ContentThread';
 import { extraImageOptions, modelQuality, modelRatios, qualityKeyFor, sizeRatio } from './controls';

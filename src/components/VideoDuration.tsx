@@ -16,7 +16,10 @@ export function VideoDuration({
   return (
     <label className="setting-field video-duration">
       <span className="video-duration-heading">
-        Длительность <span className="duration-value" aria-hidden="true">{seconds} с</span>
+        Длительность{' '}
+        <span className="duration-value" aria-hidden="true">
+          {seconds} с
+        </span>
       </span>
       <input
         type="range"

@@ -181,8 +181,7 @@ export interface ITaskRequest {
   fileOutput?: IFileOutputSettings;
 }
 export type TaskEstimate =
-  | { status: 'FIXED' | 'ESTIMATED'; total: { amount: string; coinId: string } }
-  | { status: 'UNAVAILABLE' };
+  { status: 'FIXED' | 'ESTIMATED'; total: { amount: string; coinId: string } } | { status: 'UNAVAILABLE' };
 
 export interface ITaskResponse {
   result: unknown;
