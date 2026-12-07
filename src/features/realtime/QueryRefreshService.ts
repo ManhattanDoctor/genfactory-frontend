@@ -9,7 +9,6 @@ import type {
   ITaskFinished,
 } from '../../lib/types';
 import { showNotification } from '../../components/Notification';
-import { apiErrorMessage } from '../../lib/errorMessages';
 import { refreshFilePreview } from './filePreviewRefresh';
 import { matchesRefresh, refreshTargets, taskConversationId, type RefreshTarget } from './refreshTargets';
 import { observeTabReturn } from './tabRefresh';
@@ -243,17 +242,14 @@ export class QueryRefreshService {
       Number.isSafeInteger(data.id) &&
       data.id > 0
     ) {
-      this.client.setQueryData(
-        ['conversation-error', this.userId, data.id],
-        apiErrorMessage(data.error, data.error?.status || 500),
-      );
+      this.client.setQueryData(['conversation-error', this.userId, data.id], data.error ?? null);
     }
     if (
       (name === 'ConversationChangedEvent' && ['LOADING', 'LOADED'].includes(data.item?.status || '')) ||
       name === 'ConversationClearedEvent' ||
       name === 'ConversationRemovedEvent'
     ) {
-      this.client.setQueryData(['conversation-error', this.userId, data.id], '');
+      this.client.setQueryData(['conversation-error', this.userId, data.id], null);
     }
     const progressId = name === 'TaskProgressedEvent' ? taskConversationId(data.session) : undefined;
     if (progressId) {

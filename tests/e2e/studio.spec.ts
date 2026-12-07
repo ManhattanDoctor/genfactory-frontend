@@ -1230,6 +1230,48 @@ for (const route of ['/chat', '/image', '/video']) {
   });
 }
 
+for (const payer of ['USER', 'GROUP'] as const) {
+  test(`studio shows the funding error for ${payer} and opens only the personal payment dialog`, async ({
+    page,
+  }) => {
+    const state = await mockApi(page);
+    const conversation: IConversation = { ...savedConversation(), status: 'LOADING' };
+    state.conversations.push(conversation);
+    state.messages.set(conversation.id, [
+      { id: 1, role: 'USER', text: 'Создай изображение', createdDate: file.createdDate },
+    ]);
+    await page.goto('/chat?conversation=101');
+    await expect.poll(() => state.joinedRooms.includes('conversation101'), { timeout: 15000 }).toBe(true);
+    conversation.status = 'ERROR';
+    conversation.error = { code: 'INSUFFICIENT_FUNDS', message: 'INSUFFICIENT_FUNDS', details: payer };
+    state.socket!.send(
+      '42/gnosisai,' +
+        JSON.stringify([
+          'transportSocketEvent',
+          {
+            uid: crypto.randomUUID(),
+            name: 'ConversationErroredEvent',
+            data: { id: conversation.id, error: conversation.error },
+          },
+        ]),
+    );
+    const dialog = page.getByRole('dialog', { name: 'Пополнить баланс' });
+    if (payer === 'USER') {
+      await expect(dialog).toBeVisible();
+      await dialog.getByRole('button', { name: 'Закрыть' }).first().click();
+    }
+    await expect(page.getByRole('alert')).toContainText(
+      payer === 'USER' ? 'личном счёте' : 'средств команды',
+    );
+    await page.reload();
+    await expect(page.getByRole('alert')).toContainText(
+      payer === 'USER' ? 'личном счёте' : 'средств команды',
+    );
+    await expect(dialog).toHaveCount(0);
+    expect(state.sends).toHaveLength(0);
+  });
+}
+
 test('content studio explains moderation from the socket and clears it on the next run', async ({ page }) => {
   const state = await mockApi(page);
   const conversation = { ...savedConversation(), status: 'LOADING' as IConversation['status'] };

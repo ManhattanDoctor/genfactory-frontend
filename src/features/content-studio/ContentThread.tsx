@@ -1,3 +1,5 @@
+import { needsPersonalTopUp } from '../../lib/errorMessages';
+import { openPersonalTopUp } from '../../lib/topUp';
 import { GROUP_FALLBACK_NOTICE } from '../../lib/files';
 import { GenerationPendingCard } from '../../components/GenerationPendingCard';
 import { useOlderMessages } from './useOlderMessages';
@@ -417,6 +419,14 @@ export function ContentThread({
       {conversation.status === 'ERROR' && (
         <p className="cw-turn inline-error content-error" role="alert">
           {error || 'Работа завершилась с ошибкой. Проверьте сообщения перед новым запуском.'}
+          {needsPersonalTopUp(conversation.error) && (
+            <>
+              {' '}
+              <button type="button" className="button" onClick={openPersonalTopUp}>
+                Пополнить
+              </button>
+            </>
+          )}
         </p>
       )}
       <div ref={end} data-thread-end />

@@ -5,7 +5,9 @@ import { templateIdFromPath, templateListPath } from './templateRoute';
 import type { ReactElement } from 'react';
 import { OpenConversation } from './OpenConversation';
 import { AppUpdateNotice } from '../components/AppUpdateNotice';
-import { lazy, Suspense, useEffect } from 'react';
+import { PaymentDialog } from '../features/account/PaymentDialog';
+import { topUpEvent } from '../lib/topUp';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { HomeShell } from './home/HomeNavigation';
 import './sections.css';
@@ -64,6 +66,12 @@ function AccessError({ children }: { children: string }): ReactElement {
 
 export function App(): ReactElement {
   const auth = useAuth();
+  const [paymentSession, setPaymentSession] = useState<string | null>(null);
+  useEffect(() => {
+    const open = () => setPaymentSession(auth.session);
+    window.addEventListener(topUpEvent, open);
+    return () => window.removeEventListener(topUpEvent, open);
+  }, [auth.session]);
   const location = useLocation();
   useEffect(() => {
     const section = location.hash && document.getElementById(location.hash.slice(1));
@@ -178,6 +186,14 @@ export function App(): ReactElement {
         </Suspense>
         <Notification />
       </HomeShell>
+      {auth.user && auth.session && paymentSession === auth.session && (
+        <PaymentDialog
+          userId={auth.user.id}
+          session={auth.session}
+          returnedId={null}
+          onClose={() => setPaymentSession(null)}
+        />
+      )}
       <AppUpdateNotice />
     </>
   );

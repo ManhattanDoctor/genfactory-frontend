@@ -543,13 +543,16 @@ test('image translates an insufficient funds response and keeps the draft withou
     sends++;
     await route.fulfill({
       status: 402,
-      json: { code: 'INSUFFICIENT_FUNDS', message: 'InsufficientFundsError' },
+      json: { code: 'INSUFFICIENT_FUNDS', message: 'INSUFFICIENT_FUNDS', details: 'USER' },
     });
   });
   await page.goto('/image');
   await page.locator('#img-draft').fill('Сохранить мой промпт');
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Недостаточно средств на балансе');
+  const dialog = page.getByRole('dialog', { name: 'Пополнить баланс' });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Закрыть' }).first().click();
+  await expect(page.getByRole('alert')).toContainText('Недостаточно средств на личном счёте');
   await expect(page.getByRole('alert')).not.toContainText('InsufficientFundsError');
   await expect(page.locator('#img-draft')).toHaveValue('Сохранить мой промпт');
   expect(sends).toBe(1);

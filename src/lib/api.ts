@@ -1,3 +1,4 @@
+import { openPersonalTopUp } from './topUp';
 import { getGnosisApiUrl } from './runtimeConfig';
 import { AI_MODEL_TIMEOUT } from '../../vendor/gnosis-common/ai/requestTimeout.json';
 import { sessionService, SESSION_KEY } from './SessionService';
@@ -11,7 +12,7 @@ import {
   effectiveTools,
   prepareAllowedTools,
 } from './modelPolicy';
-import { apiErrorMessage, serviceError } from './errorMessages';
+import { apiErrorMessage, needsPersonalTopUp, serviceError } from './errorMessages';
 import { isHeicUpload, prepareImageUpload } from './image-upload';
 import type {
   IGnosisFile,
@@ -87,6 +88,14 @@ export async function request<T>(
       const data = (await res.json().catch(() => null)) || {};
       if (res.status === 401 && sid === getSession())
         window.dispatchEvent(new Event('genfactory:unauthorized'));
+      if (
+        writing &&
+        sid &&
+        sid === getSession() &&
+        needsPersonalTopUp(data) &&
+        (path === '/task' || /^\/conversation\/\d+\/message$/.test(path))
+      )
+        openPersonalTopUp();
       const message = apiErrorMessage(data, res.status);
       const unknownOutcome =
         (res.status === 408 || res.status >= 500) &&

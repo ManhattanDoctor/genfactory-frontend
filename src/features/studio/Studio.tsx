@@ -1,3 +1,4 @@
+import { openPersonalTopUp } from '../../lib/topUp';
 import { SectionHeading } from '../../components/SectionHeading';
 import { PayerType } from '../../../.gnosis-client/group/Payer';
 import { mediaEstimateRequest } from '../../components/GenerationEstimate';
@@ -735,6 +736,8 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (payerId && message === userBalanceError) return 'Недостаточно средств на счёте команды.';
     return message;
   };
+  const personalBalanceEmpty =
+    !payerId && !legacy && auth.balances.RUB !== undefined && Number(auth.balances.RUB) <= 0;
   const imageBlockedReason =
     payerId && !wallet
       ? 'Выбранный счёт команды недоступен. Выберите другой счёт.'
@@ -742,7 +745,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         ? 'Недостаточно средств на счёте команды.'
         : wallet?.member?.limit?.value != null && Number(wallet.member.limit.value) === 0
           ? 'Ваш лимит расходов команды исчерпан.'
-          : !payerId && !legacy && auth.balances.RUB !== undefined && Number(auth.balances.RUB) <= 0
+          : personalBalanceEmpty
             ? insufficientFundsMessage
             : '';
   useEffect(() => {
@@ -784,6 +787,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (referenceError || !model || busy || uploading || submitting.current) return;
     if (imageBlockedReason) {
       setError(imageBlockedReason);
+      if (personalBalanceEmpty) openPersonalTopUp();
       return;
     }
     if (legacy && idParam && !conversation) {
@@ -1209,7 +1213,9 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         }
         busy={busy || uploading}
         missingPhotos={missingPhotos}
-        unavailable={!!auth.user && (!!imageBlockedReason || !!videoIssue || !model)}
+        unavailable={
+          !!auth.user && ((!!imageBlockedReason && !personalBalanceEmpty) || !!videoIssue || !model)
+        }
         retryCatalog={catalogError ? () => void catalog.refetch() : undefined}
         promptInput={promptInput}
         error={

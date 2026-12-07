@@ -1,4 +1,15 @@
 export const userBalanceError = 'Недостаточно средств на балансе. Пополните баланс перед новым запуском.';
+export function needsPersonalTopUp(error: unknown): boolean {
+  return (
+    !!error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    error.code === 'INSUFFICIENT_FUNDS' &&
+    'details' in error &&
+    error.details === 'USER'
+  );
+}
+
 export const serviceError = 'Не удалось выполнить запрос. Сервис временно недоступен.';
 export const videoModerationError =
   'Видео отклонено модерацией провайдера. Точная причина отказа не указана.';
@@ -145,7 +156,11 @@ export function apiErrorMessage(data: unknown, status: number): string {
   if (value.code === 'AI_MODEL_HIDDEN') return 'Модель недоступна для нового выбора. Выберите другую модель.';
   if (value.code === 'GROUP_MEMBER_LIMIT_EXCEED') return 'Ваш лимит расходов команды исчерпан.';
   if (value.code === 'GROUP_FORBIDDEN') return 'Недостаточно прав для этой команды.';
+  if (needsPersonalTopUp(value)) return 'Недостаточно средств на личном счёте.';
+  if (value.code === 'INSUFFICIENT_FUNDS' && value.details === 'GROUP')
+    return 'Недостаточно доступных средств команды. Проверьте баланс команды и лимит участника.';
   if (value.code === 'INSUFFICIENT_FUNDS') return userBalanceError;
+  if (value.code === 'AI_TASK_COST_EXCEED') return 'Превышен лимит стоимости одной задачи.';
   if (value.code === 'FILE_AMOUNT_EXCEED')
     return 'Достигнут лимит количества файлов в библиотеке. Удалите ненужные файлы или обратитесь к администратору.';
   if (value.code === 'AI_TASK_ABORTED' || value.code === 'TASK_CANCELLED') return 'Запрос отменён.';
