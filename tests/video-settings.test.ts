@@ -56,7 +56,7 @@ it('uses the shared video quality defaults and honors the catalog override', () 
   expect(videoDefaults(seedance).resolution).toBe('480p');
   seedance.schema.properties!.options.properties!.resolution.default = '720p';
   expect(videoDefaults(seedance).resolution).toBe('720p');
-  expect(
-    videoDefaults(model({ resolution: { type: 'string', enum: ['480p', '720p'] } })).resolution,
-  ).toBe('720p');
+  expect(videoDefaults(model({ resolution: { type: 'string', enum: ['480p', '720p'] } })).resolution).toBe(
+    '720p',
+  );
 });
