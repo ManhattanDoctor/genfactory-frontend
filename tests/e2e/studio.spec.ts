@@ -232,6 +232,7 @@ async function mockApi(page: Page, signedIn = true) {
     else if (path === '/api/openId/resources' && method === 'GET') body = [];
     else if (path === '/api/config')
       body = { keycloak: { url: 'https://sso.example.test', realm: 'gnosis', clientId: 'gnosis' } };
+    else if (path === '/api/task/estimate' && method === 'POST') body = { status: 'UNAVAILABLE' };
     else if (path === '/api/task' && method === 'POST') {
       const input = route.request().postDataJSON();
       state.tasks.push(input);
