@@ -50,7 +50,7 @@ describe('Video canvas settings', () => {
   });
 });
 
-it('selects supported Seedance 480p explicitly while preserving catalog defaults and other models', () => {
+it('uses the shared video quality defaults and honors the catalog override', () => {
   const seedance = model({ resolution: { type: 'string', enum: ['480p', '720p'] } });
   seedance.reference.model = 'bytedance/seedance-2.5';
   expect(videoDefaults(seedance).resolution).toBe('480p');
@@ -58,5 +58,5 @@ it('selects supported Seedance 480p explicitly while preserving catalog defaults
   expect(videoDefaults(seedance).resolution).toBe('720p');
   expect(
     videoDefaults(model({ resolution: { type: 'string', enum: ['480p', '720p'] } })).resolution,
-  ).toBeUndefined();
+  ).toBe('720p');
 });
