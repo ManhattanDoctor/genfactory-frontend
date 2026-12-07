@@ -22,7 +22,7 @@ export function PaymentDialog({
   returnedId: string | null;
   onClose: () => void;
 }) {
-  const { canTopUp } = useAuth();
+  const { isCanTopUp } = useAuth();
   const storageKey = 'genfactory.payment.' + userId;
   const [amount, setAmount] = useState('500');
   const [orderId, setOrderId] = useState(returnedId);
@@ -154,7 +154,7 @@ export function PaymentDialog({
             <button
               className="button primary"
               aria-busy={create.isPending}
-              disabled={!valid || create.isPending || !canTopUp}
+              disabled={!valid || create.isPending || !isCanTopUp}
               onClick={() => create.mutate()}
             >
               Оплатить
