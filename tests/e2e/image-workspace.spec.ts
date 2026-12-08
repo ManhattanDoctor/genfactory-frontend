@@ -152,8 +152,8 @@ test('image model controls send actual settings, show result and recover it on r
     .click();
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
-  await panel.getByRole('radio', { name: '3:2', exact: true }).check();
-  await panel.getByRole('radio', { name: '2K', exact: true }).check();
+  await panel.getByRole('radio', { name: '3:2', exact: true }).locator('..').click();
+  await panel.getByRole('radio', { name: '2K', exact: true }).locator('..').click();
   await page.keyboard.press('Escape');
   await page.locator('#img-draft').fill('Закат над лесом');
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
@@ -250,7 +250,7 @@ for (const route of ['/image', '/video', '/chat']) {
     await trigger.click();
     const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
     const ratio = panel.getByRole('group', { name: 'Пропорции кадра' }).getByRole('radio').last();
-    await ratio.check();
+    await ratio.locator('..').click();
     await expect(ratio).toBeChecked();
     await expect(panel).toHaveCSS('animation-name', 'none');
     await expect(panel).toBeInViewport();

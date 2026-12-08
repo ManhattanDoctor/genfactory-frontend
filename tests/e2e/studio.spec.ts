@@ -4178,7 +4178,7 @@ test(
     await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
 
     await page.getByRole('button', { name: 'Настройки', exact: true }).click();
-    await page.getByRole('radio', { name: '1:1', exact: true }).check();
+    await page.getByRole('radio', { name: '1:1', exact: true }).locator('..').click();
     await page.locator('#cw-draft').fill('Чашка на белом фоне');
     await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
     await expect.poll(() => state.sends.length).toBe(1);
@@ -4519,7 +4519,7 @@ test('content studio template is a recipe and selected format stays in structure
   await page.getByRole('button', { name: 'Добавить файл', exact: true }).click();
   await selectLibraryFile(page, 'Test result');
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
-  await page.getByRole('radio', { name: '2:3', exact: true }).check();
+  await page.getByRole('radio', { name: '2:3', exact: true }).locator('..').click();
   await expect(page.locator('#cw-draft')).toHaveValue(/Красная чашка/);
   expect(state.sends).toHaveLength(0);
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
@@ -4568,10 +4568,7 @@ test('content studio restores video technical options on reload', async ({ page 
   await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
 
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
-  await page
-    .getByRole('group', { name: 'Длительность', exact: true })
-    .getByRole('radio', { name: '6 с', exact: true })
-    .check();
+  await page.getByRole('button', { name: 'Уменьшить длительность' }).click();
   await page.keyboard.press('Escape');
   await page.locator('#cw-draft').fill('Простой ролик');
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
@@ -4619,9 +4616,9 @@ test(
       expect(box.x).toBeGreaterThanOrEqual(0);
       expect(box.x + box.width).toBeLessThanOrEqual(320);
     }
-    await duration.getByRole('radio', { name: '10 с', exact: true }).check();
+    await duration.getByRole('button', { name: 'Увеличить длительность' }).click();
     const sequence = scenes.getByRole('radio', { name: 'Набор сцен', exact: true });
-    await sequence.check();
+    await sequence.locator('..').click();
     await expect(sequence).toBeChecked();
   },
 );
@@ -4634,11 +4631,11 @@ test('desktop Studio sends sound, duration, scene structure and aspect ratio ind
   await page.getByRole('button', { name: 'Видео', exact: true }).click();
   await page.locator('.image-aspect-trigger').click();
   const options = page.getByRole('dialog', { name: 'Настройки', exact: true });
-  await options.getByRole('radio', { name: 'Набор сцен', exact: true }).check();
+  await options.getByRole('radio', { name: 'Набор сцен', exact: true }).locator('..').click();
   const sound = options.getByRole('radio', { name: 'Со звуком', exact: true });
-  if (await sound.isVisible()) await sound.check();
-  await options.getByRole('radio', { name: '10 с', exact: true }).check();
-  await page.getByRole('radio', { name: '16:9', exact: true }).check();
+  if (await sound.isVisible()) await sound.locator('..').click();
+  await options.getByRole('button', { name: 'Увеличить длительность' }).click();
+  await page.getByRole('radio', { name: '16:9', exact: true }).locator('..').click();
   await page.locator('#cw-draft').fill('Ролик с несколькими сценами');
   await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
   await expect.poll(() => state.sends.length).toBe(1);
@@ -5228,10 +5225,7 @@ for (const title of ['Studio product turn', 'Product in use']) {
     const state = await mockApi(page);
     await page.goto('/chat');
     await page.getByRole('button', { name: 'Настройки', exact: true }).click();
-    await page
-      .getByRole('group', { name: 'Длительность', exact: true })
-      .getByRole('radio', { name: '6 с', exact: true })
-      .check();
+    await page.getByRole('button', { name: 'Уменьшить длительность' }).click();
     await page.keyboard.press('Escape');
     const card = page.locator('.cw-card').filter({ has: page.locator('strong', { hasText: title }) });
     await card.hover();
@@ -5259,7 +5253,7 @@ for (const title of ['Studio product turn', 'Product in use']) {
     await expect(page.locator('#cw-draft')).toHaveValue(/6-second/);
     await expect(page.locator('#cw-draft')).toHaveValue(/Красная чашка/);
     await page.getByRole('button', { name: 'Настройки', exact: true }).click();
-    await expect(page.getByRole('radio', { name: '6 с', exact: true })).toBeChecked();
+    await expect(page.getByRole('status', { name: 'Длительность видео' })).toHaveText('6 с');
     await page.keyboard.press('Escape');
     await expect(page.locator('.cw-files')).toContainText('Test result');
     expect(state.sends).toHaveLength(0);
@@ -6570,7 +6564,7 @@ for (const kind of ['image', 'video'] as const) {
     const choose = (item: IModelDescription) => chooseModel(page, provider + ':' + item.reference.model);
     await choose(source);
     await settings.click();
-    await resolution.getByRole('radio', { name: common, exact: true }).check();
+    await resolution.getByRole('radio', { name: common, exact: true }).locator('..').click();
     await page.keyboard.press('Escape');
     await choose(target);
     await settings.click();
@@ -6578,7 +6572,7 @@ for (const kind of ['image', 'video'] as const) {
     await page.keyboard.press('Escape');
     await choose(source);
     await settings.click();
-    await resolution.getByRole('radio', { name: exclusive, exact: true }).check();
+    await resolution.getByRole('radio', { name: exclusive, exact: true }).locator('..').click();
     await page.keyboard.press('Escape');
     await choose(target);
     await settings.click();
@@ -7221,7 +7215,7 @@ for (const width of [1440, 390])
     });
     expect(gaps).toEqual([8, 8]);
     await page.screenshot({ path: testInfo.outputPath(`studio-question-${width}.png`) });
-    await card.getByRole('radio', { name: 'На товаре', exact: true }).check();
+    await card.getByRole('radio', { name: 'На товаре', exact: true }).locator('..').click();
     expect(state.sends).toHaveLength(0);
     await card.getByRole('button', { name: 'Выбрать этот вариант' }).evaluate((button) => {
       (button as HTMLButtonElement).click();
@@ -7273,7 +7267,7 @@ test('studio agent factual question allows a custom answer but no automatic deci
   const card = page.getByRole('group', { name: question.question });
   await expect(card).toBeVisible();
   await expect(card.getByRole('radio', { name: 'Выбери сам' })).toHaveCount(0);
-  await card.getByRole('radio', { name: 'Свой вариант' }).check();
+  await card.getByRole('radio', { name: 'Свой вариант' }).locator('..').click();
   const input = card.getByRole('textbox', { name: 'Свой ответ' });
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 900 });
@@ -10527,17 +10521,16 @@ for (const path of ['/video', '/chat']) {
     if (path === '/chat') await page.getByRole('button', { name: 'Видео', exact: true }).first().click();
     const trigger = page.locator('.image-aspect-trigger');
     await trigger.click();
-    const sixSeconds = page.getByRole('radio', { name: '6 с', exact: true });
-    const eightSeconds = page.getByRole('radio', { name: '8 с', exact: true });
-    await expect(eightSeconds).toBeChecked();
-    await sixSeconds.check();
-    await expect(sixSeconds).toBeChecked();
+    const duration = page.getByRole('status', { name: 'Длительность видео' });
+    await expect(duration).toHaveText('8 с');
+    await page.getByRole('button', { name: 'Уменьшить длительность' }).click();
+    await expect(duration).toHaveText('6 с');
     const draft = page.locator(path === '/video' ? '#vd-draft' : '#cw-draft');
     await page.keyboard.press('Escape');
     await applyVideoTemplate(page, path, 'Замена персонажа в танце');
     await trigger.click();
     await expect(draft).toHaveValue(/^Duration: 6-second video\./);
-    await eightSeconds.check();
+    await page.getByRole('button', { name: 'Увеличить длительность' }).click();
     await expect(draft).toHaveValue(/^Duration: 8-second video\./);
     expect(state.tasks).toHaveLength(0);
     expect(state.sends).toHaveLength(0);
@@ -10561,12 +10554,17 @@ test('unsupported template duration preserves the form and does not upload a ref
   );
   await page.goto('/video');
   await page.locator('#vd-draft').fill('Сохранить мой текст');
-  await page.getByRole('button', { name: 'Длительность', exact: true }).click();
-  await page.getByRole('option', { name: '1 с', exact: true }).click();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await page
+    .getByRole('group', { name: 'Длительность', exact: true })
+    .getByText('1 с', { exact: true })
+    .click();
+  await page.keyboard.press('Escape');
   await applyVideoTemplate(page, '/video', 'Замена персонажа в танце');
   await expect(page.getByRole('alert')).toContainText('не поддерживается моделью');
   await expect(page.locator('#vd-draft')).toHaveValue('Сохранить мой текст');
-  await expect(page.getByRole('button', { name: 'Длительность', exact: true })).toHaveText('1 с');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(page.getByRole('radio', { name: '1 с', exact: true })).toBeChecked();
   expect(state.uploads).toBe(0);
   expect(state.tasks).toHaveLength(0);
 });
