@@ -845,8 +845,11 @@
 
 .cw-queue {
   min-width: 0;
+  margin-block-start: 10px;
   border-top: 1px solid var(--ds-line);
-  padding-block: 8px;
+  padding-block: 10px 4px;
+  color: var(--ds-text-muted);
+  font-size: var(--ds-text-label);
 }
 .cw-queue-list {
   display: grid;
@@ -862,21 +865,26 @@
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   gap: 10px;
-  padding: 4px 8px 4px 12px;
+  padding: 2px 6px 2px 10px;
   border: 1px solid var(--ds-line);
   border-radius: var(--ds-radius-md);
   background: var(--ds-surface);
+}
+.cw-queue-row .icon-button {
+  width: 28px;
+  min-width: 28px;
+  height: 28px;
+  min-height: 28px;
+  color: inherit;
 }
 .cw-queue-position {
   color: var(--ds-text-muted);
   font-variant-numeric: tabular-nums;
 }
 .cw-queue-title {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   overflow: hidden;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .gf-section-main .content-studio #creatives .cw-thread .cw-turn {

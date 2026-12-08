@@ -35,7 +35,7 @@ const pagination = (items: unknown[]) => ({
   pageSize: 20,
   pageIndex: 0,
 });
-async function setup(page: Page, guest = false) {
+async function setup(page: Page, guest = false, models = catalog) {
   if (!guest) await mockSession(page, 'image-test');
   await page.routeWebSocket('**/socket.io/**', () => {});
   const state = {
@@ -60,7 +60,7 @@ async function setup(page: Page, guest = false) {
       body =
         catalogProvider(url) === 'OPEN_ROUTER_CONVERSATION'
           ? [agent]
-          : catalog.filter((m) => m.reference.provider === catalogProvider(url));
+          : models.filter((m) => m.reference.provider === catalogProvider(url));
     else if (p === '/api/task' && request.method() === 'POST') {
       const input = request.postDataJSON();
       state.tasks.push(input);
@@ -152,8 +152,8 @@ test('image model controls send actual settings, show result and recover it on r
     .click();
   await page.getByRole('button', { name: 'Настройки', exact: true }).click();
   const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
-  await panel.getByRole('combobox', { name: 'Пропорции кадра' }).selectOption('3:2');
-  await panel.getByRole('combobox', { name: 'Качество', exact: true }).selectOption('2K');
+  await panel.getByRole('radio', { name: '3:2', exact: true }).check();
+  await panel.getByRole('radio', { name: '2K', exact: true }).check();
   await page.keyboard.press('Escape');
   await page.locator('#img-draft').fill('Закат над лесом');
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
@@ -249,14 +249,177 @@ for (const route of ['/image', '/video', '/chat']) {
       .and(page.locator('[aria-haspopup="dialog"]'));
     await trigger.click();
     const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
-    const ratio = panel.getByRole('combobox', { name: 'Пропорции кадра' });
-    const value = await ratio.locator('option').last().getAttribute('value');
-    await ratio.selectOption(value!);
-    await expect(ratio).toHaveValue(value!);
+    const ratio = panel.getByRole('group', { name: 'Пропорции кадра' }).getByRole('radio').last();
+    await ratio.check();
+    await expect(ratio).toBeChecked();
     await expect(panel).toHaveCSS('animation-name', 'none');
     await expect(panel).toBeInViewport();
     await page.keyboard.press('Escape');
     await expect(panel).toBeHidden();
+  });
+}
+
+test('image proportions show the frame shape and keep Auto selectable on mobile', async ({ page }) => {
+  const model = catalog.find((item) => item.reference.model === 'sourceful/riverflow-v2.6-pro')!;
+  const state = await setup(page, false, [model]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/image');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+
+  const ratios = page.getByRole('group', { name: 'Пропорции кадра' });
+  const landscape = await ratios.getByText('3:2', { exact: true }).boundingBox();
+  const portrait = await ratios.getByText('2:3', { exact: true }).boundingBox();
+  expect(landscape!.width).toBeGreaterThan(landscape!.height);
+  expect(portrait!.height).toBeGreaterThan(portrait!.width);
+
+  const auto = ratios.getByText('Auto', { exact: true });
+  await expect(auto.locator('svg')).toBeVisible();
+  await auto.click();
+  await expect(ratios.getByRole('radio', { name: 'Auto', exact: true })).toBeChecked();
+
+  const background = page.getByRole('group', { name: 'Фон', exact: true });
+  const opaque = background.locator('[data-background="opaque"]');
+  await expect(opaque).toHaveCSS('background-image', /repeating-linear-gradient\(135deg/);
+  expect(
+    await opaque.evaluate((swatch) => {
+      const { backgroundImage, borderTopColor } = getComputedStyle(swatch);
+      return backgroundImage.includes(borderTopColor);
+    }),
+  ).toBe(true);
+  await background.getByText('Прозрачный', { exact: true }).click();
+  await expect(background.getByRole('radio', { name: 'Прозрачный', exact: true })).toBeChecked();
+  const format = page.getByRole('group', { name: 'Формат файла', exact: true });
+  await format.getByText('PNG', { exact: true }).click();
+  const resolution = page.getByRole('group', { name: 'Разрешение', exact: true });
+  await expect(resolution.getByRole('radio', { name: '4K', exact: true })).toHaveAccessibleDescription(
+    'Для крупного формата',
+  );
+
+  await page.keyboard.press('Escape');
+  await page.locator('#img-draft').fill('Портрет');
+  await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
+  await expect
+    .poll(() => state.tasks[0]?.options)
+    .toMatchObject({
+      aspectRatio: 'auto',
+      background: 'transparent',
+      format: 'png',
+    });
+});
+
+test('image file settings keep background, format and compression compatible', async ({ page }) => {
+  const model = structuredClone(
+    catalog.find((item) => item.reference.model === 'sourceful/riverflow-v2.6-pro')!,
+  );
+  model.schema.properties!.options.properties!.compression = { type: 'integer', minimum: 0, maximum: 100 };
+  const state = await setup(page, false, [model]);
+  await page.goto('/image');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+
+  const file = page.getByRole('group', { name: 'Файл', exact: true });
+  const format = file.getByRole('group', { name: 'Формат файла', exact: true });
+  const background = file.getByRole('group', { name: 'Фон', exact: true });
+  const compression = file.getByRole('spinbutton', { name: 'Сжатие', exact: true });
+  await expect(compression).toHaveCount(0);
+  await format.getByText('JPEG', { exact: true }).click();
+  await compression.fill('80');
+
+  await background.getByText('Прозрачный', { exact: true }).click();
+  const jpeg = format.getByRole('radio', { name: 'JPEG', exact: true });
+  await expect(jpeg).toBeDisabled();
+  await expect(jpeg).toHaveAccessibleDescription('Недоступен с этим фоном');
+  await expect(format.getByRole('radio', { name: 'PNG', exact: true })).toBeChecked();
+  await expect(compression).toHaveCount(0);
+  await format.getByText('WebP', { exact: true }).click();
+  await expect(compression).toHaveValue('');
+  await compression.fill('65');
+  await format.getByText('PNG', { exact: true }).click();
+  await expect(compression).toHaveCount(0);
+
+  await page.keyboard.press('Escape');
+  await page.locator('#img-draft').fill('Логотип на прозрачном фоне');
+  await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
+  await expect
+    .poll(() => state.tasks[0]?.options)
+    .toMatchObject({ background: 'transparent', format: 'png' });
+  expect(state.tasks[0].options).not.toHaveProperty('compression');
+});
+
+test('Nano Banana Pro resolution tiles use the model tiers and send the selected resolution', async ({
+  page,
+}) => {
+  const models: IModelDescription[] = JSON.parse(
+    readFileSync(new URL('../fixtures/banana-catalog.json', import.meta.url), 'utf8'),
+  );
+  const model = models.find((m) => m.reference.model === 'google/gemini-3-pro-image')!;
+  const state = await setup(page, false, [model]);
+  await page.goto('/image');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const tiles = page.getByRole('group', { name: 'Разрешение', exact: true });
+  await expect(tiles.getByRole('radio')).toHaveCount(3);
+  await expect
+    .poll(() =>
+      tiles.locator('img').evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).naturalWidth)),
+    )
+    .toEqual([64, 128, 256]);
+
+  for (const [width, height] of [
+    [1440, 72],
+    [390, 62],
+  ]) {
+    await page.setViewportSize({ width, height: 900 });
+    const previewSizes = await tiles.locator('.gen-option-preview').evaluateAll((previews) =>
+      previews.map((preview) => {
+        const image = preview.querySelector('img')!.getBoundingClientRect();
+        const frame = preview.getBoundingClientRect();
+        const caption = preview.parentElement!.querySelector('small')!.getBoundingClientRect();
+        return {
+          imageHeight: image.height,
+          fitsFrame: image.x === frame.x && image.y === frame.y && image.width === frame.width,
+          captionBelow:
+            caption.top >= image.bottom &&
+            caption.bottom <= preview.parentElement!.getBoundingClientRect().bottom,
+        };
+      }),
+    );
+    expect(previewSizes).toEqual(Array(3).fill({ imageHeight: height, fitsFrame: true, captionBelow: true }));
+  }
+
+  await tiles.getByText('2K', { exact: true }).click();
+  await expect(tiles.getByRole('radio', { name: '2K', exact: true })).toBeChecked();
+  await page.keyboard.press('Escape');
+  await page.locator('#img-draft').fill('Портрет');
+  await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
+  await expect.poll(() => state.tasks[0]?.options.resolution).toBe('2K');
+});
+
+for (const width of [1280, 390]) {
+  test(`favoriting a model keeps the adjacent row in place at ${width}px`, async ({ page }) => {
+    const base = catalog.find((model) => model.reference.provider === 'OPEN_ROUTER_IMAGE')!;
+    const extra = Array.from({ length: 24 }, (_, index) => ({
+      ...base,
+      name: 'Model ' + index,
+      reference: { ...base.reference, model: 'test/model-' + index },
+    }));
+    await setup(page, false, [...catalog, ...extra]);
+    await page.setViewportSize({ width, height: 640 });
+    await page.goto('/image');
+    const trigger = page.getByRole('button', { name: 'Модель', exact: true });
+    const selection = await trigger.innerText();
+    await trigger.click();
+    const rows = page.locator('.gf-model-row');
+    const row = rows.nth(6);
+    await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+    const neighbor = rows.nth(5).getByRole('option');
+    const name = await neighbor.getAttribute('aria-label');
+    const fixed = page.getByRole('option', { name: name!, exact: true });
+    const top = (await fixed.boundingBox())!.y;
+    const favorite = row.getByRole('button', { name: /^В избранные:/ });
+    const model = await row.getByRole('option').getAttribute('aria-label');
+    await favorite.click();
+    await expect(rows.first().getByRole('option')).toHaveAccessibleName(model!);
+    await expect.poll(async () => Math.abs((await fixed.boundingBox())!.y - top)).toBeLessThan(2);
+    await expect(trigger).toHaveText(selection);
   });
 }
 

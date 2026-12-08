@@ -1,0 +1,188 @@
+{
+  "black-forest-labs/flux.2-flex": [
+    "/media/model-examples/black-forest-labs/flux.2-flex/1.webp",
+    "/media/model-examples/black-forest-labs/flux.2-flex/2.webp",
+    "/media/model-examples/black-forest-labs/flux.2-flex/3.webp",
+    "/media/model-examples/black-forest-labs/flux.2-flex/4.webp"
+  ],
+  "black-forest-labs/flux.2-klein-4b": [
+    "/media/model-examples/black-forest-labs/flux.2-klein-4b/1.webp",
+    "/media/model-examples/black-forest-labs/flux.2-klein-4b/2.webp",
+    "/media/model-examples/black-forest-labs/flux.2-klein-4b/3.webp",
+    "/media/model-examples/black-forest-labs/flux.2-klein-4b/4.webp"
+  ],
+  "google/gemini-2.5-flash-image": [
+    "/media/model-examples/google/gemini-2.5-flash-image/1.webp",
+    "/media/model-examples/google/gemini-2.5-flash-image/2.webp",
+    "/media/model-examples/google/gemini-2.5-flash-image/3.webp",
+    "/media/model-examples/google/gemini-2.5-flash-image/4.webp"
+  ],
+  "krea/krea-2-large": [
+    "/media/model-examples/krea/krea-2-large/1.webp",
+    "/media/model-examples/krea/krea-2-large/2.webp",
+    "/media/model-examples/krea/krea-2-large/3.webp",
+    "/media/model-examples/krea/krea-2-large/4.webp"
+  ],
+  "krea/krea-2-medium": [
+    "/media/model-examples/krea/krea-2-medium/1.webp",
+    "/media/model-examples/krea/krea-2-medium/2.webp",
+    "/media/model-examples/krea/krea-2-medium/3.webp",
+    "/media/model-examples/krea/krea-2-medium/4.webp"
+  ],
+  "krea/krea-2-medium-turbo": [
+    "/media/model-examples/krea/krea-2-medium-turbo/1.webp",
+    "/media/model-examples/krea/krea-2-medium-turbo/2.webp",
+    "/media/model-examples/krea/krea-2-medium-turbo/3.webp",
+    "/media/model-examples/krea/krea-2-medium-turbo/4.webp"
+  ],
+  "microsoft/mai-image-2.5": [
+    "/media/model-examples/microsoft/mai-image-2.5/1.webp",
+    "/media/model-examples/microsoft/mai-image-2.5/2.webp",
+    "/media/model-examples/microsoft/mai-image-2.5/3.webp",
+    "/media/model-examples/microsoft/mai-image-2.5/4.webp"
+  ],
+  "microsoft/mai-image-2.5-pro": [
+    "/media/model-examples/microsoft/mai-image-2.5-pro/1.webp",
+    "/media/model-examples/microsoft/mai-image-2.5-pro/2.webp",
+    "/media/model-examples/microsoft/mai-image-2.5-pro/3.webp",
+    "/media/model-examples/microsoft/mai-image-2.5-pro/4.webp"
+  ],
+  "microsoft/mai-image-2.6": [
+    "/media/model-examples/microsoft/mai-image-2.6/1.webp",
+    "/media/model-examples/microsoft/mai-image-2.6/2.webp",
+    "/media/model-examples/microsoft/mai-image-2.6/3.webp",
+    "/media/model-examples/microsoft/mai-image-2.6/4.webp"
+  ],
+  "microsoft/mai-image-2.6-flash": [
+    "/media/model-examples/microsoft/mai-image-2.6-flash/1.webp",
+    "/media/model-examples/microsoft/mai-image-2.6-flash/2.webp",
+    "/media/model-examples/microsoft/mai-image-2.6-flash/3.webp",
+    "/media/model-examples/microsoft/mai-image-2.6-flash/4.webp"
+  ],
+  "openai/gpt-5-image-mini": [
+    "/media/model-examples/openai/gpt-5-image-mini/1.webp",
+    "/media/model-examples/openai/gpt-5-image-mini/2.webp",
+    "/media/model-examples/openai/gpt-5-image-mini/3.webp",
+    "/media/model-examples/openai/gpt-5-image-mini/4.webp"
+  ],
+  "openai/gpt-5.4-image-2": [
+    "/media/model-examples/openai/gpt-5.4-image-2/1.webp",
+    "/media/model-examples/openai/gpt-5.4-image-2/2.webp",
+    "/media/model-examples/openai/gpt-5.4-image-2/3.webp",
+    "/media/model-examples/openai/gpt-5.4-image-2/4.webp"
+  ],
+  "openai/gpt-image-1-mini": [
+    "/media/model-examples/openai/gpt-image-1-mini/1.webp",
+    "/media/model-examples/openai/gpt-image-1-mini/2.webp",
+    "/media/model-examples/openai/gpt-image-1-mini/3.webp",
+    "/media/model-examples/openai/gpt-image-1-mini/4.webp"
+  ],
+  "openai/gpt-image-2": [
+    "/media/model-examples/openai/gpt-image-2/1.webp",
+    "/media/model-examples/openai/gpt-image-2/2.webp",
+    "/media/model-examples/openai/gpt-image-2/3.webp",
+    "/media/model-examples/openai/gpt-image-2/4.webp"
+  ],
+  "openai/gpt-image-2.5-flare": [
+    "/media/model-examples/openai/gpt-image-2.5-flare/1.webp",
+    "/media/model-examples/openai/gpt-image-2.5-flare/2.webp",
+    "/media/model-examples/openai/gpt-image-2.5-flare/3.webp",
+    "/media/model-examples/openai/gpt-image-2.5-flare/4.webp"
+  ],
+  "openai/gpt-image-2.5-sunburst": [
+    "/media/model-examples/openai/gpt-image-2.5-sunburst/1.webp",
+    "/media/model-examples/openai/gpt-image-2.5-sunburst/2.webp",
+    "/media/model-examples/openai/gpt-image-2.5-sunburst/3.webp",
+    "/media/model-examples/openai/gpt-image-2.5-sunburst/4.webp"
+  ],
+  "recraft/recraft-v3": [
+    "/media/model-examples/recraft/recraft-v3/1.webp",
+    "/media/model-examples/recraft/recraft-v3/2.webp",
+    "/media/model-examples/recraft/recraft-v3/3.webp",
+    "/media/model-examples/recraft/recraft-v3/4.webp"
+  ],
+  "recraft/recraft-v4": [
+    "/media/model-examples/recraft/recraft-v4/1.webp",
+    "/media/model-examples/recraft/recraft-v4/2.webp",
+    "/media/model-examples/recraft/recraft-v4/3.webp",
+    "/media/model-examples/recraft/recraft-v4/4.webp"
+  ],
+  "recraft/recraft-v4-pro": [
+    "/media/model-examples/recraft/recraft-v4-pro/1.webp",
+    "/media/model-examples/recraft/recraft-v4-pro/2.webp",
+    "/media/model-examples/recraft/recraft-v4-pro/3.webp",
+    "/media/model-examples/recraft/recraft-v4-pro/4.webp"
+  ],
+  "recraft/recraft-v4-pro-vector": [
+    "/media/model-examples/recraft/recraft-v4-pro-vector/1.webp",
+    "/media/model-examples/recraft/recraft-v4-pro-vector/2.webp",
+    "/media/model-examples/recraft/recraft-v4-pro-vector/3.webp",
+    "/media/model-examples/recraft/recraft-v4-pro-vector/4.webp"
+  ],
+  "recraft/recraft-v4-vector": [
+    "/media/model-examples/recraft/recraft-v4-vector/1.webp",
+    "/media/model-examples/recraft/recraft-v4-vector/2.webp",
+    "/media/model-examples/recraft/recraft-v4-vector/3.webp",
+    "/media/model-examples/recraft/recraft-v4-vector/4.webp"
+  ],
+  "recraft/recraft-v4.1": [
+    "/media/model-examples/recraft/recraft-v4.1/1.webp",
+    "/media/model-examples/recraft/recraft-v4.1/2.webp",
+    "/media/model-examples/recraft/recraft-v4.1/3.webp",
+    "/media/model-examples/recraft/recraft-v4.1/4.webp"
+  ],
+  "recraft/recraft-v4.1-flash": [
+    "/media/model-examples/recraft/recraft-v4.1-flash/1.webp",
+    "/media/model-examples/recraft/recraft-v4.1-flash/2.webp",
+    "/media/model-examples/recraft/recraft-v4.1-flash/3.webp",
+    "/media/model-examples/recraft/recraft-v4.1-flash/4.webp"
+  ],
+  "recraft/recraft-v4.1-pro": [
+    "/media/model-examples/recraft/recraft-v4.1-pro/1.webp",
+    "/media/model-examples/recraft/recraft-v4.1-pro/2.webp",
+    "/media/model-examples/recraft/recraft-v4.1-pro/3.webp",
+    "/media/model-examples/recraft/recraft-v4.1-pro/4.webp"
+  ],
+  "recraft/recraft-v4.1-pro-vector": [
+    "/media/model-examples/recraft/recraft-v4.1-pro-vector/1.webp",
+    "/media/model-examples/recraft/recraft-v4.1-pro-vector/2.webp",
+    "/media/model-examples/recraft/recraft-v4.1-pro-vector/3.webp",
+    "/media/model-examples/recraft/recraft-v4.1-pro-vector/4.webp"
+  ],
+  "recraft/recraft-v4.1-vector": [
+    "/media/model-examples/recraft/recraft-v4.1-vector/1.webp",
+    "/media/model-examples/recraft/recraft-v4.1-vector/2.webp",
+    "/media/model-examples/recraft/recraft-v4.1-vector/3.webp",
+    "/media/model-examples/recraft/recraft-v4.1-vector/4.webp"
+  ],
+  "sourceful/riverflow-v2-fast": [
+    "/media/model-examples/sourceful/riverflow-v2-fast/1.webp",
+    "/media/model-examples/sourceful/riverflow-v2-fast/2.webp",
+    "/media/model-examples/sourceful/riverflow-v2-fast/3.webp",
+    "/media/model-examples/sourceful/riverflow-v2-fast/4.webp"
+  ],
+  "sourceful/riverflow-v2-pro": [
+    "/media/model-examples/sourceful/riverflow-v2-pro/1.webp",
+    "/media/model-examples/sourceful/riverflow-v2-pro/2.webp",
+    "/media/model-examples/sourceful/riverflow-v2-pro/3.webp",
+    "/media/model-examples/sourceful/riverflow-v2-pro/4.webp"
+  ],
+  "sourceful/riverflow-v2.5-fast": [
+    "/media/model-examples/sourceful/riverflow-v2.5-fast/1.webp",
+    "/media/model-examples/sourceful/riverflow-v2.5-fast/2.webp",
+    "/media/model-examples/sourceful/riverflow-v2.5-fast/3.webp",
+    "/media/model-examples/sourceful/riverflow-v2.5-fast/4.webp"
+  ],
+  "sourceful/riverflow-v2.5-pro": [
+    "/media/model-examples/sourceful/riverflow-v2.5-pro/1.webp",
+    "/media/model-examples/sourceful/riverflow-v2.5-pro/2.webp",
+    "/media/model-examples/sourceful/riverflow-v2.5-pro/3.webp",
+    "/media/model-examples/sourceful/riverflow-v2.5-pro/4.webp"
+  ],
+  "x-ai/grok-imagine-image-2.0": [
+    "/media/model-examples/x-ai/grok-imagine-image-2.0/1.webp",
+    "/media/model-examples/x-ai/grok-imagine-image-2.0/2.webp",
+    "/media/model-examples/x-ai/grok-imagine-image-2.0/3.webp",
+    "/media/model-examples/x-ai/grok-imagine-image-2.0/4.webp"
+  ]
+}

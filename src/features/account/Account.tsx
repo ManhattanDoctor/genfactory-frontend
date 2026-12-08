@@ -71,7 +71,11 @@ export function Account(): ReactElement {
                 <LogOut size={16} aria-hidden="true" />
               </button>
             </div>
-            <p className="gf-hint">GF - единицы студии. Стоимость кадра и ролика видна до отправки.</p>
+            <p className="gf-hint">
+              Привет! В этом разделе отображается основная информация по вашему профилю.
+              <br />
+              Почта команды поддержки: <a href="mailto:support@genfactory.ru">support@genfactory.ru</a>
+            </p>
           </section>
           <AccountBalanceCard
             title="Баланс"
@@ -89,7 +93,8 @@ export function Account(): ReactElement {
             }}
             onRefresh={auth.refresh}
           >
-            Списания - только за успешные генерации. Пополнить можно кнопкой «+».
+            Ваш баланс. Списания происходят только за использование инструментов для реализации генераций. Для
+            пополнения нажмите кнопку «+».
           </AccountBalanceCard>
         </div>
       )}

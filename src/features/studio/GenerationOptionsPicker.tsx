@@ -1,12 +1,13 @@
-import { modelOptionLabel, ratioLabels } from '../catalog/modelOptionLabel';
+import { GenerationOptionTiles, type TileValue } from './GenerationOptionTiles';
+import { ratioLabels } from '../catalog/modelOptionLabel';
 import { useId, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import type { IModelDescription, MediaKind } from '../../lib/types';
-import { SelectControl } from '../../components/SelectControl';
+import type { IModelDescription, ISchema, MediaKind } from '../../lib/types';
 import { VideoDuration } from '../../components/VideoDuration';
 import { ModelField } from '../catalog/ModelField';
-import { referenceMinimum } from '../catalog/schema';
+import { fieldNames, referenceMinimum } from '../catalog/schema';
+import { imageFileOptions } from '../catalog/imageFileOptions';
 import {
   modelQuality,
   choices,
@@ -15,6 +16,8 @@ import {
   qualityKeyFor,
   sizeRatio,
 } from '../content-studio/controls';
+
+const imageFileFields = ['background', 'format', 'compression'];
 
 export function GenerationOptionsPicker({
   model,
@@ -41,7 +44,8 @@ export function GenerationOptionsPicker({
   const [open, setOpen] = useState(false);
   const [panelRoot, setPanelRoot] = useState<HTMLElement | null>(null);
   if (!model) return null;
-  const fields = model.schema.properties?.options?.properties || {};
+  const schema = model.schema.properties?.options;
+  const fields = schema?.properties || {};
   const ratios = modelRatios(model, options.size);
   const ordered = ['auto', ...Object.keys(ratioLabels)].filter((ratio) => ratios.includes(ratio));
   ordered.push(...ratios.filter((ratio) => !ordered.includes(ratio)));
@@ -49,7 +53,9 @@ export function GenerationOptionsPicker({
   const qualityKey = qualityKeyFor(model, kind);
   const quality = modelQuality(model, kind, options[qualityKey]);
   const video = kind === 'video';
-  const durations = choices(fields.duration, [4, 6, 8, 10, 15]);
+  const durations = [...new Set(choices(fields.duration, [4, 6, 8, 10, 15]))].sort((a, b) => a - b);
+  const duration = Number(options.duration ?? fields.duration?.default);
+  const selectedDuration = durations.includes(duration) ? duration : durations[0];
   const audio = choices(fields.generateAudio, [false, true]);
   const frames = fields.frameImages?.maxItems || 0;
   const description =
@@ -71,6 +77,8 @@ export function GenerationOptionsPicker({
       (!field.enum || field.enum.length > 1) &&
       (field.minimum === undefined || field.minimum !== field.maximum),
   );
+  const fileFields = imageFileFields.flatMap((name) => extra.filter(([key]) => key === name));
+  const file = fileFields.length ? imageFileOptions(schema, options) : undefined;
   const showRatio = !referenceRatio && ordered.length > 1;
   const showQuality = quality.values.length > 1;
   if (!video && !showRatio && !showQuality && !extra.length) return null;
@@ -107,98 +115,154 @@ export function GenerationOptionsPicker({
             <div className="panel-scroll">
               {description && <p className="video-model-limits picker-description">{description}</p>}
               {showRatio && (
-                <label className="setting-field">
-                  <span>Пропорции кадра</span>
-                  <SelectControl
-                    disabled={disabled}
-                    value={String(selected)}
-                    onChange={(event) => onChange('aspectRatio', event.target.value)}
-                  >
-                    {!selected && (
-                      <option value="" disabled>
-                        По умолчанию
-                      </option>
-                    )}
-                    {ordered.map((ratio) => (
-                      <option key={ratio} value={ratio}>
-                        {modelOptionLabel('aspectRatio', ratio)}
-                      </option>
-                    ))}
-                  </SelectControl>
-                </label>
+                <GenerationOptionTiles
+                  title="Пропорции кадра"
+                  field="aspectRatio"
+                  values={ordered}
+                  value={selected}
+                  disabled={disabled}
+                  onChange={(value) => onChange('aspectRatio', value)}
+                />
               )}
               {showQuality && (
-                <label className="setting-field">
-                  <span>{video ? 'Разрешение' : 'Качество'}</span>
-                  <SelectControl
-                    disabled={disabled}
-                    value={quality.value ?? ''}
-                    onChange={(event) => onChange(qualityKey, event.target.value)}
-                  >
-                    {quality.values.map((value) => (
-                      <option key={value} value={value}>
-                        {modelOptionLabel(qualityKey, value)}
-                      </option>
-                    ))}
-                  </SelectControl>
-                </label>
-              )}
-              {video && durations.length > 1 && (
-                <VideoDuration
-                  values={durations}
-                  value={Number(options.duration ?? fields.duration.default)}
+                <GenerationOptionTiles
+                  title={qualityKey === 'quality' ? 'Качество' : 'Разрешение'}
+                  compact={video}
+                  imageResolution={!video && (qualityKey === 'resolution' || qualityKey === 'imageSize')}
+                  field={qualityKey}
+                  values={quality.values}
+                  value={quality.value}
                   disabled={disabled}
-                  onChange={(value) => onChange('duration', value)}
+                  onChange={(value) => onChange(qualityKey, value)}
                 />
               )}
-              {video && audio.length > 1 && (
-                <label className="setting-field">
-                  <span>Звук</span>
-                  <SelectControl
+              {video &&
+                durations.length > 1 &&
+                (durations.length <= 4 ? (
+                  <GenerationOptionTiles
+                    title="Длительность"
+                    field="duration"
+                    values={durations.map(String)}
+                    value={String(selectedDuration)}
                     disabled={disabled}
-                    value={String(options.generateAudio ?? fields.generateAudio.default ?? audio[0])}
-                    onChange={(event) => onChange('generateAudio', event.target.value === 'true')}
-                  >
-                    {audio.map((value) => (
-                      <option key={String(value)} value={String(value)}>
-                        {modelOptionLabel('generateAudio', value)}
-                      </option>
-                    ))}
-                  </SelectControl>
-                </label>
+                    compact
+                    onChange={(value) => onChange('duration', Number(value))}
+                  />
+                ) : (
+                  <VideoDuration
+                    values={durations}
+                    value={selectedDuration}
+                    disabled={disabled}
+                    onChange={(value) => onChange('duration', value)}
+                  />
+                ))}
+              {video && audio.length > 1 && (
+                <GenerationOptionTiles
+                  title="Звук"
+                  field="generateAudio"
+                  values={audio.map(String)}
+                  value={String(options.generateAudio ?? fields.generateAudio.default ?? audio[0])}
+                  disabled={disabled}
+                  onChange={(value) => onChange('generateAudio', value === 'true')}
+                />
               )}
               {video && (
-                <label className="setting-field">
-                  <span>Структура ролика</span>
-                  <SelectControl
-                    disabled={disabled}
-                    value={shape}
-                    onChange={(event) => onShape(event.target.value)}
-                  >
-                    {shape === 'template' && (
-                      <option value="template" disabled>
-                        По шаблону
-                      </option>
-                    )}
-                    <option value="single">Один кадр</option>
-                    <option value="sequence">Набор сцен</option>
-                  </SelectControl>
-                </label>
-              )}
-              {extra.map(([key, schema]) => (
-                <ModelField
-                  key={key}
-                  name={key}
-                  schema={schema}
-                  value={options[key] ?? schema.default}
-                  onChange={(value) => onChange(key, value)}
+                <GenerationOptionTiles
+                  title="Структура ролика"
+                  field="videoShape"
+                  values={shape === 'template' ? ['template', 'single', 'sequence'] : ['single', 'sequence']}
+                  value={shape}
                   disabled={disabled}
+                  disabledOption="template"
+                  onChange={onShape}
                 />
-              ))}
+              )}
+              {file && (
+                <fieldset className="gen-option-tiles gen-file-options" aria-label="Файл">
+                  {fileFields.map(([key, field]) =>
+                    key === 'compression' && !file.canCompress ? null : (
+                      <GenerationModelField
+                        key={key}
+                        name={key}
+                        schema={field}
+                        value={key === 'format' ? file.format : (options[key] ?? field.default)}
+                        onChange={(value) => onChange(key, value)}
+                        disabled={disabled}
+                        unavailable={
+                          key === 'format'
+                            ? (value) =>
+                                typeof value === 'string' && !file.allowedFormats.includes(value)
+                                  ? 'Недоступен с этим фоном'
+                                  : undefined
+                            : key === 'background'
+                              ? (value) =>
+                                  file.formats.length &&
+                                  !imageFileOptions(schema, { ...options, background: value }).allowedFormats
+                                    .length
+                                    ? 'Форматы модели не поддерживают этот фон'
+                                    : undefined
+                              : undefined
+                        }
+                      />
+                    ),
+                  )}
+                </fieldset>
+              )}
+              {extra
+                .filter(([key]) => !imageFileFields.includes(key))
+                .map(([key, schema]) => (
+                  <GenerationModelField
+                    key={key}
+                    name={key}
+                    schema={schema}
+                    value={options[key] ?? schema.default}
+                    onChange={(value) => onChange(key, value)}
+                    disabled={disabled}
+                  />
+                ))}
             </div>
           </div>,
           panelRoot,
         )}
     </>
   );
+}
+
+function GenerationModelField({
+  name,
+  schema,
+  value,
+  onChange,
+  disabled,
+  unavailable,
+}: {
+  name: string;
+  schema: ISchema;
+  value: unknown;
+  onChange: (value: unknown) => void;
+  disabled: boolean;
+  unavailable?: (value: TileValue) => string | undefined;
+}) {
+  const boolean = schema.type === 'boolean';
+  const values = boolean
+    ? choices(schema, [false, true])
+    : schema.enum?.filter(
+        (item): item is Exclude<TileValue, undefined> =>
+          typeof item === 'string' || typeof item === 'number' || typeof item === 'boolean',
+      );
+  if (values && (boolean || values.length === schema.enum?.length)) {
+    return (
+      <GenerationOptionTiles
+        title={fieldNames[name] ?? name}
+        field={name}
+        values={boolean ? values : [undefined, ...values]}
+        value={boolean ? (value ?? false) : value}
+        disabled={disabled}
+        imageResolution={name === 'resolution' || name === 'imageSize'}
+        unavailable={unavailable}
+        onChange={onChange}
+      />
+    );
+  }
+  return <ModelField name={name} schema={schema} value={value} onChange={onChange} disabled={disabled} />;
 }

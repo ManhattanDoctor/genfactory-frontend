@@ -11,7 +11,7 @@ import { StudioQueuePanel } from './StudioQueuePanel';
 import { AppliedTemplate } from '../../components/AppliedTemplate';
 import { MediaModelPicker } from '../catalog/MediaModelPicker';
 import { fitTemplateDuration, resolveTemplateDuration } from './templateDuration';
-import { savedTemplateId, loadTemplate } from './templateCatalog';
+import { savedTemplateId, loadTemplate, templateTagKey, templateTags } from './templateCatalog';
 import { useTemplateSelection } from './useTemplateSelection';
 import {
   loadReference,
@@ -67,6 +67,7 @@ import {
 import { studioMessagesQuery, useContentConversation } from './useContentConversation';
 import { ContentThread } from './ContentThread';
 import { extraImageOptions, modelQuality, modelRatios, qualityKeyFor, sizeRatio } from './controls';
+import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import { referenceLimit, supportsReferences, isSchemaValue } from '../catalog/schema';
 import { templateFrame, type ITemplate, type ITemplateCard, type ITemplateVideoReference } from './materials';
 import {
@@ -373,21 +374,13 @@ export function ContentStudio(): ReactElement {
       ),
     [templates, mode, frameSlot, catalog.data],
   );
-  const tags = useMemo(
-    () =>
-      Array.from(
-        new Map(
-          current.flatMap((t) => (t.tags ?? []).map((tag) => [tag.toLowerCase(), tag] as const)),
-        ).values(),
-      ),
-    [current],
-  );
+  const tags = useMemo(() => templateTags(current), [current]);
   const visible = useMemo(() => {
     const favoriteIds = new Set(favorites);
     return current
       .filter(
         (t) =>
-          (!tag || t.tags?.some((value) => value.toLowerCase() === tag.toLowerCase())) &&
+          (!tag || t.tags?.some((value) => templateTagKey(value) === templateTagKey(tag))) &&
           (!favoritesOnly || favoriteIds.has(t.id)),
       )
       .sort((a, b) => Number(favoriteIds.has(b.id)) - Number(favoriteIds.has(a.id)));
@@ -1347,7 +1340,10 @@ export function ContentStudio(): ReactElement {
         } else
           setModelOptions((current) => ({
             ...current,
-            [modelKey(model)]: { ...current[modelKey(model)], [key]: value },
+            [modelKey(model)]: normalizeImageFileOptions(model.schema.properties?.options, {
+              ...current[modelKey(model)],
+              [key]: value,
+            }),
           }));
       }}
     />

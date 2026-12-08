@@ -44,6 +44,10 @@ import {
 } from './GenfactoryClient';
 import { Masonry } from '../../components/Masonry';
 import { FeedPreview } from '../content-studio/FeedPreview';
+import { TemplateFavoriteButton, TemplateGalleryFilters } from '../content-studio/TemplateGalleryFilters';
+import { savedTemplateId, templateTagKey, templateTags } from '../content-studio/templateCatalog';
+import { usePublishedTemplates } from '../content-studio/publishedTemplates';
+import { toggleItem, usePreferences } from '../workspace/preferences';
 import '../../components/file-browser.css';
 import './admin.css';
 
@@ -117,16 +121,85 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
   const [filter, setFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState<TemplateStatus | ''>('');
   const [query, setQuery] = useState('');
+  const [tag, setTag] = useState('');
+  const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const prefs = usePreferences();
+  const favoriteIds = useMemo(
+    () =>
+      [...new Set(prefs.value.favoriteTemplates.map(savedTemplateId))].filter((key) =>
+        /^[1-9]\d*$/.test(key),
+      ),
+    [prefs.value.favoriteTemplates],
+  );
+  const published = usePublishedTemplates('studio', !id);
+  const tags = useMemo(() => templateTags(published.data ?? []), [published.data]);
+  function toggleFavorite(key: string) {
+    prefs.update((current) => ({
+      ...current,
+      favoriteTemplates: toggleItem([...new Set(current.favoriteTemplates.map(savedTemplateId))], key),
+    }));
+  }
   useEffect(() => {
     const timer = setTimeout(() => setQuery(search.trim()), 200);
     return () => clearTimeout(timer);
   }, [search]);
   const listKey = ['admin-templates', session];
   const detailKey = (key: string) => ['admin-template', session, key];
+  async function loadTemplate(key: string, version?: number) {
+    const queryKey = detailKey(key);
+    const cached = cache.getQueryData<TemplateDetails>(queryKey);
+    try {
+      return await cache.fetchQuery({
+        queryKey,
+        queryFn: () => client.templateGet(key),
+        staleTime: cached && cached.lockVersion === version ? Infinity : 0,
+      });
+    } catch (error) {
+      if ((error as { code?: number })?.code === 404) return undefined;
+      throw error;
+    }
+  }
+  const normalizedTag = templateTagKey(tag);
+  const normalizedSearch = templateTagKey(query);
   const list = useInfiniteQuery({
-    queryKey: [...listKey, statusFilter, filter, query],
+    queryKey: [...listKey, statusFilter, filter, query, normalizedTag, favoritesOnly ? favoriteIds : null],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => client.templateList(pageParam, statusFilter || undefined, query, filter),
+    queryFn: async ({ pageParam }) => {
+      if (favoritesOnly) {
+        const pageSize = 20;
+        const ids = [...favoriteIds].reverse().slice(pageParam * pageSize, (pageParam + 1) * pageSize);
+        const details = await Promise.all(ids.map((key) => loadTemplate(key)));
+        const items = details.filter((item): item is TemplateDetails => {
+          if (!item || (statusFilter ? item.status !== statusFilter : item.status === 'DELETED'))
+            return false;
+          if (filter && item.kind !== filter) return false;
+          return (
+            !normalizedSearch ||
+            item.id.includes(normalizedSearch) ||
+            templateTagKey(item.title).includes(normalizedSearch) ||
+            !!item.content.settings.tags?.some((value) => templateTagKey(value).includes(normalizedSearch))
+          );
+        });
+        return {
+          items,
+          pageIndex: pageParam,
+          pageSize,
+          total: favoriteIds.length,
+          pages: Math.ceil(favoriteIds.length / pageSize),
+        };
+      }
+      const page = await client.templateList(pageParam, statusFilter || undefined, query || tag, filter);
+      if (!normalizedTag) return page;
+      const details = await Promise.all(
+        page.items.map(({ id, lockVersion }) => loadTemplate(id, lockVersion)),
+      );
+      return {
+        ...page,
+        items: page.items.filter((_, index) =>
+          details[index]?.content.settings.tags?.some((value) => templateTagKey(value) === normalizedTag),
+        ),
+      };
+    },
     getNextPageParam: (page) => (page.pageIndex + 1 < page.pages ? page.pageIndex + 1 : undefined),
     enabled: !id,
   });
@@ -232,6 +305,22 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
               />
             </div>
           </div>
+          <TemplateGalleryFilters
+            tag={tag}
+            setTag={setTag}
+            tags={tags}
+            favoritesOnly={favoritesOnly}
+            setFavoritesOnly={setFavoritesOnly}
+          />
+          {prefs.error && <p role="alert">{prefs.error}</p>}
+          {published.isError && (
+            <p role="status">
+              Не удалось загрузить теги.{' '}
+              <button type="button" className="text-button" onClick={() => void published.refetch()}>
+                Повторить
+              </button>
+            </p>
+          )}
         </header>
       )}
       {creating && (
@@ -345,13 +434,21 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
                       item={item}
                       client={client}
                       session={session}
+                      favorite={favoriteIds.includes(item.id)}
+                      onFavorite={() => toggleFavorite(item.id)}
                       onOpen={() => select(item.id)}
                     />
                   ))}
                 </Masonry>
               </div>
               {!visible.length && !list.hasNextPage && (
-                <p>{query || filter ? 'Шаблоны не найдены.' : 'Шаблонов пока нет.'}</p>
+                <p>
+                  {query || filter || tag || statusFilter
+                    ? 'Шаблоны не найдены.'
+                    : favoritesOnly
+                      ? 'В избранном пока ничего нет.'
+                      : 'Шаблонов пока нет.'}
+                </p>
               )}
               {list.hasNextPage && (
                 <div ref={nextPage} className="template-load-marker">
@@ -378,11 +475,15 @@ function AdminTemplateTile({
   item,
   client,
   session,
+  favorite,
+  onFavorite,
   onOpen,
 }: {
   item: TemplateItem;
   client: GenfactoryClient;
   session: string;
+  favorite: boolean;
+  onFavorite: () => void;
   onOpen: () => void;
 }) {
   const detail = useQuery({
@@ -414,6 +515,7 @@ function AdminTemplateTile({
           </span>
         }
       />
+      <TemplateFavoriteButton title={title} favorite={favorite} onToggle={onFavorite} />
       <button type="button" className="template-tile-caption" onClick={onOpen}>
         <strong>{title}</strong>
         <small>{kinds[item.kind]}</small>
@@ -959,7 +1061,7 @@ function Editor({
         <div className="template-editor-fields">
           <aside className="template-panel template-preview" inert={item.status === 'DELETED'}>
             {src && (
-              <CardPreview isVideo={item.kind === 'video'}>
+              <CardPreview>
                 {item.kind === 'video' ? (
                   <video src={src} poster={media.poster} controls />
                 ) : (

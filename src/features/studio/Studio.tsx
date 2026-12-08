@@ -36,6 +36,7 @@ import {
 import { defaultMediaModels, modelTitle } from '../catalog/presentation';
 import { useRetainedModel } from '../catalog/useRetainedModel';
 import { followsReferenceRatio } from '../catalog/schema';
+import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import { bananaDefaults, bananaTitle } from './bananaSettings';
 import { MediaWorkspace } from './MediaWorkspace';
 import { modelQuality, qualityKeyFor } from '../content-studio/controls';
@@ -296,9 +297,13 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const options = useMemo(() => {
     const key = qualityKeyFor(model, kind);
     const { value } = modelQuality(model, kind, storedOptions[key]);
-    return value !== undefined && value !== storedOptions[key]
-      ? { ...storedOptions, [key]: value }
-      : storedOptions;
+    const selected =
+      value !== undefined && value !== storedOptions[key]
+        ? { ...storedOptions, [key]: value }
+        : storedOptions;
+    return kind === 'image'
+      ? normalizeImageFileOptions(model?.schema.properties?.options, selected)
+      : selected;
   }, [model, kind, storedOptions]);
   uploadScope.current = `${auth.session}:${kind}:${currentKey}:${location.key}:${uploadEpoch.current}`;
   useEffect(() => {
@@ -1256,7 +1261,9 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         }}
         onOptions={(value) => {
           draft.changed();
-          setOptions(value);
+          setOptions(
+            kind === 'image' ? normalizeImageFileOptions(model?.schema.properties?.options, value) : value,
+          );
         }}
         onPrepareTemplate={async (item) => {
           const sid = getSession();

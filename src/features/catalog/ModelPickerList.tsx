@@ -2,7 +2,7 @@ import { CloseButton } from '../../components/Modal';
 import { PickerOptionLabel } from './PickerOptionLabel';
 import { LazyImage } from '../../components/LazyImage';
 import { MODEL_SEARCH_MIN_COUNT } from './presentation';
-import { Fragment, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { Box, Check, Heart, Info } from 'lucide-react';
 import './model-picker-list.css';
 
@@ -28,6 +28,33 @@ const marks: [RegExp, string][] = [
 
 type Item = { id: string; title: string; summary?: string; tags?: string[] };
 
+function favoriteScrollAnchor(button: HTMLButtonElement) {
+  const row = button.closest<HTMLElement>('.gf-model-row');
+  if (!row?.parentElement) return;
+  let scroll: HTMLElement | null = row.parentElement;
+  while (
+    scroll &&
+    !(scroll.scrollHeight > scroll.clientHeight && /^(auto|scroll)$/.test(getComputedStyle(scroll).overflowY))
+  ) {
+    scroll = scroll.parentElement;
+  }
+  if (!scroll) return;
+  const viewport = scroll.getBoundingClientRect();
+  const top = row.getBoundingClientRect().top;
+  let nearest: HTMLElement | undefined;
+  let distance = Infinity;
+  for (const other of row.parentElement.querySelectorAll<HTMLElement>('.gf-model-row')) {
+    if (other === row) continue;
+    const rect = other.getBoundingClientRect();
+    const delta = Math.abs(rect.top - top);
+    if (rect.bottom > viewport.top && rect.top < viewport.bottom && delta < distance) {
+      nearest = other;
+      distance = delta;
+    }
+  }
+  if (nearest) return { scroll, row: nearest, offset: nearest.getBoundingClientRect().top - viewport.top };
+}
+
 export function ModelPickerList({
   items,
   selected,
@@ -37,6 +64,7 @@ export function ModelPickerList({
   onInfo,
   onClose,
   showSearch = true,
+  groupFavorites = true,
 }: {
   items: Item[];
   selected?: string;
@@ -46,7 +74,17 @@ export function ModelPickerList({
   onInfo?: (id: string) => void;
   onClose?: () => void;
   showSearch?: boolean;
+  groupFavorites?: boolean;
 }) {
+  const anchor = useRef<ReturnType<typeof favoriteScrollAnchor>>(undefined);
+  useLayoutEffect(() => {
+    const saved = anchor.current;
+    anchor.current = undefined;
+    if (saved?.row.isConnected) {
+      saved.scroll.scrollTop +=
+        saved.row.getBoundingClientRect().top - saved.scroll.getBoundingClientRect().top - saved.offset;
+    }
+  });
   const [search, setSearch] = useState('');
   const searchable = showSearch && items.length >= MODEL_SEARCH_MIN_COUNT;
   const query = searchable ? search.trim().toLowerCase() : '';
@@ -78,7 +116,7 @@ export function ModelPickerList({
           const favorite = favorites?.includes(id);
           return (
             <Fragment key={id}>
-              {onClose && firstFavorite && (id === firstFavorite || id === firstOther) && (
+              {onClose && groupFavorites && firstFavorite && (id === firstFavorite || id === firstOther) && (
                 <div className="model-group-label">{id === firstFavorite ? 'Избранное' : 'Все модели'}</div>
               )}
               <div className="gf-model-row">
@@ -124,7 +162,10 @@ export function ModelPickerList({
                       type="button"
                       aria-pressed={favorite}
                       aria-label={(favorite ? 'Убрать из избранных: ' : 'В избранные: ') + title}
-                      onClick={() => onFavorite(id)}
+                      onClick={(event) => {
+                        anchor.current = favoriteScrollAnchor(event.currentTarget);
+                        onFavorite(id);
+                      }}
                     >
                       <Heart size={onClose ? 18 : 16} fill={favorite ? 'currentColor' : 'none'} />
                     </button>

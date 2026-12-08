@@ -23,10 +23,12 @@ const labels: Record<string, Record<string, string>> = {
   inputFidelity: { low: 'Низкая', high: 'Высокая' },
   moderation: { low: 'Менее строгая' },
   generateAudio: { true: 'Со звуком', false: 'Без звука' },
+  videoShape: { single: 'Один кадр', sequence: 'Набор сцен', template: 'По шаблону' },
 };
 
 export function modelOptionLabel(field: string, value: unknown): string {
   const text = String(value);
+  if (field === 'duration') return text + ' с';
   if (text === 'auto') return 'Автоматически';
   if (field === 'aspectRatio' && /^\d+(?:\.\d+)?:\d+(?:\.\d+)?$/.test(text)) {
     const [width, height] = text.split(':').map(Number);
@@ -37,5 +39,5 @@ export function modelOptionLabel(field: string, value: unknown): string {
   }
   if (field === 'size' && /^\d+x\d+$/.test(text)) return text.replace('x', ' × ') + ' пикс.';
   if ((field === 'resolution' || field === 'imageSize') && /^\d+$/.test(text)) return text + ' пикс.';
-  return labels[field]?.[text] ?? text;
+  return labels[field]?.[text] ?? (typeof value === 'boolean' ? (value ? 'Да' : 'Нет') : text);
 }

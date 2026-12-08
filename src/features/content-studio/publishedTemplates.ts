@@ -10,9 +10,10 @@ async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
   return response.json();
 }
 
-export function usePublishedTemplates(section: 'studio' | 'video' | 'image') {
+export function usePublishedTemplates(section: 'studio' | 'video' | 'image', enabled = true) {
   return useQuery({
     queryKey: ['published-templates', section],
+    enabled,
     queryFn: async ({ signal }) => {
       const page = (index: number) =>
         read<IPagination<ITemplateCard>>(

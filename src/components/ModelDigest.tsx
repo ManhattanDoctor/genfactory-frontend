@@ -5,9 +5,15 @@ import { useId, type ReactNode } from 'react';
 import { Dialog } from './Modal';
 import sizes from './digestImageSizes.json';
 const gallerySizes: Record<string, number[]> = sizes;
+
+function estimateGalleryImageHeight(src: string, width: number) {
+  const [imageWidth, imageHeight] = gallerySizes[src] ?? [4, 3];
+  return (width * imageHeight) / imageWidth;
+}
+
 interface Digest {
   title: string;
-  verdict: string;
+  verdict?: string;
   gallery: string[];
   take: string[];
   avoid: string[];
@@ -36,23 +42,27 @@ export function ModelDigest({
         </div>
         <div className="gf-detail-body">
           <div className="gf-detail-gallery">
-            <div className="gf-detail-gallery-columns">
-              <Masonry ordered>
-                {detail.gallery.map((src) => (
-                  <LazyImage
-                    key={src}
-                    src={src}
-                    width={gallerySizes[src]?.[0]}
-                    height={gallerySizes[src]?.[1]}
-                    alt=""
-                    loading="lazy"
-                  />
-                ))}
-              </Masonry>
-            </div>
+            {detail.gallery.length ? (
+              <div className="gf-detail-gallery-columns">
+                <Masonry ordered estimateHeight={estimateGalleryImageHeight}>
+                  {detail.gallery.map((src) => (
+                    <LazyImage
+                      key={src}
+                      src={src}
+                      width={gallerySizes[src]?.[0]}
+                      height={gallerySizes[src]?.[1]}
+                      alt=""
+                      loading="lazy"
+                    />
+                  ))}
+                </Masonry>
+              </div>
+            ) : (
+              <p className="gf-detail-verdict">Примеры пока не добавлены.</p>
+            )}
           </div>
           <div className="gf-detail-copy">
-            <p className="gf-detail-verdict">{detail.verdict}</p>
+            {detail.verdict && <p className="gf-detail-verdict">{detail.verdict}</p>}
             {[
               { items: detail.take, title: 'Когда брать', cls: 'gf-is-good' },
               { items: detail.avoid, title: 'Когда не брать', cls: 'gf-is-bad' },

@@ -563,7 +563,7 @@
 .gf-section-main .content-studio .rail-hint + .cw-gallery-body {
   padding-top: 0;
 }
-.gf-section-main .content-studio .cw-genres {
+.gf-section-main :is(.content-studio, .template-admin) .cw-genres {
   display: flex;
   flex-wrap: nowrap;
   gap: 6px;
@@ -1487,7 +1487,7 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
     align-self: center;
   }
 }
-.gf-section-main .content-studio .cw-genre {
+.gf-section-main :is(.content-studio, .template-admin) .cw-genre {
   flex: 0 0 auto;
   min-height: 32px;
   padding: 0 10px;
@@ -1501,11 +1501,11 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   font-family: inherit;
   white-space: nowrap;
 }
-.gf-section-main .content-studio .cw-genre:hover {
+.gf-section-main :is(.content-studio, .template-admin) .cw-genre:hover {
   color: var(--gf-text);
   background: rgba(244, 244, 240, 0.05);
 }
-.gf-section-main .content-studio .cw-genre.is-on {
+.gf-section-main :is(.content-studio, .template-admin) .cw-genre.is-on {
   background: rgba(244, 244, 240, 0.1);
   color: var(--gf-text);
   border-color: rgba(244, 244, 240, 0.22);
@@ -1540,7 +1540,7 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.gf-section-main .content-studio .cw-fav {
+.gf-section-main :is(.content-studio, .template-admin) .cw-fav {
   position: absolute;
   top: 4px;
   right: 4px;
@@ -1556,7 +1556,7 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   cursor: pointer;
   padding: 0;
 }
-.gf-section-main .content-studio .cw-fav svg {
+.gf-section-main :is(.content-studio, .template-admin) .cw-fav svg {
   width: 16px;
   height: 16px;
   stroke: currentColor;
@@ -1565,7 +1565,13 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   stroke-linecap: round;
   stroke-linejoin: round;
 }
-.gf-section-main .content-studio .cw-fav:hover {
+.gf-section-main :is(.content-studio, .template-admin) .cw-fav.is-on {
+  color: var(--gf-text);
+}
+.gf-section-main :is(.content-studio, .template-admin) .cw-fav.is-on svg {
+  fill: currentColor;
+}
+.gf-section-main :is(.content-studio, .template-admin) .cw-fav:hover {
   background: rgba(0, 0, 0, 0.62);
   color: var(--gf-text);
 }
@@ -1682,40 +1688,6 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   color: var(--gf-text);
   line-height: 1.3;
 }
-.image-aspect-popup .video-duration-heading {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 12px;
-}
-.image-aspect-popup .duration-value {
-  color: var(--gf-text);
-  font-variant-numeric: tabular-nums;
-}
-.image-aspect-popup .video-duration input[type='range'] {
-  appearance: auto;
-  width: 100%;
-  min-width: 0;
-  height: 32px;
-  min-height: 32px;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  accent-color: var(--gf-accent);
-  cursor: pointer;
-}
-.image-aspect-popup .video-duration input:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-@media (pointer: coarse) {
-  .image-aspect-popup .video-duration input[type='range'] {
-    height: 44px;
-  }
-}
-
 .gf-section-main .content-studio {
   --ds-font: var(--gf-font);
 }
@@ -1904,6 +1876,9 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   .gf-section-main form > .generation-settings-panel {
     --panel-inset: 8px;
     max-height: min(52vh, 420px, var(--composer-panel-room, 100dvh));
+  }
+  .gf-section-main .image-aspect-popup {
+    inset-inline: max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-right));
   }
   .gf-section-main dialog.modal.design-image-settings {
     position: fixed;

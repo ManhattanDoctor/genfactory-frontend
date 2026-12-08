@@ -1,0 +1,202 @@
+.gen-option-tiles {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.gen-option-tiles legend {
+  padding: 0;
+  margin: 0 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.gen-file-options {
+  display: grid;
+  gap: 10px;
+}
+.gen-option-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(116px, 100%), 1fr));
+  gap: 6px;
+}
+.gen-option-grid[data-field='aspectRatio'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
+}
+.gen-option-grid[data-compact] {
+  grid-template-columns: repeat(auto-fit, minmax(min(60px, 100%), 1fr));
+}
+.gen-option-grid[data-field='duration'],
+.gen-duration-stepper {
+  width: min(100%, max(196px, 50%));
+}
+.gen-option-grid[data-field='duration'] {
+  grid-template-columns: repeat(auto-fit, minmax(min(44px, 100%), 1fr));
+}
+.gen-option-grid[data-field='resolution'][data-compact] {
+  grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
+}
+.gen-option-grid:is([data-field='generateAudio'], [data-field='videoShape']) {
+  grid-template-columns: repeat(auto-fit, minmax(min(104px, 100%), 1fr));
+}
+.gen-option-grid label {
+  position: relative;
+  min-width: 0;
+  cursor: pointer;
+}
+.gen-option-grid label:has(input:disabled) {
+  cursor: default;
+}
+.gen-option-grid input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+.gen-option-card {
+  position: relative;
+  height: 100%;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 8px;
+  background: var(--raised);
+  text-align: center;
+  font-size: 13px;
+  overflow: hidden;
+}
+.gen-frame-option {
+  display: grid;
+  place-items: center;
+  min-height: 70px;
+  padding: 3px;
+  border-radius: 8px;
+}
+.gen-frame-shape {
+  box-sizing: border-box;
+  width: 52px;
+  min-width: min(36px, 100%);
+  max-width: 100%;
+  aspect-ratio: 1;
+  min-height: 26px;
+  max-height: 64px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 7px;
+  background: var(--raised);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+.gen-option-card svg {
+  flex-shrink: 0;
+}
+.gen-option-grid label:not(:has(input:disabled)):hover :is(.gen-frame-shape, .gen-option-card) {
+  border-color: currentColor;
+}
+.gen-option-grid input:checked + .gen-frame-option .gen-frame-shape,
+.gen-option-grid input:checked + .gen-option-card {
+  border-color: var(--gf-accent);
+  background: color-mix(in srgb, var(--gf-accent) 9%, var(--raised));
+  color: var(--gf-accent);
+}
+.gen-option-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.gen-option-card small {
+  display: block;
+  margin-top: 2px;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.25;
+}
+.gen-option-card:has(.gen-option-preview) {
+  flex-direction: column;
+  justify-content: start;
+  padding: 0 0 8px;
+  align-items: stretch;
+}
+.gen-option-preview {
+  position: relative;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  height: 72px;
+  overflow: hidden;
+  color: var(--muted);
+  background: color-mix(in srgb, currentColor 8%, transparent);
+}
+.gen-option-preview img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.gen-option-card:has(.gen-option-preview) .gen-option-text {
+  padding-inline: 8px;
+}
+.gen-option-swatch {
+  --swatch-stroke: color-mix(in srgb, currentColor 40%, transparent);
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  border: 1px solid var(--swatch-stroke);
+  border-radius: 4px;
+}
+.gen-option-swatch[data-background='opaque'] {
+  background: repeating-linear-gradient(135deg, transparent 0 3px, var(--swatch-stroke) 3px 4px) padding-box;
+}
+.gen-option-swatch[data-background='transparent'] {
+  background: repeating-conic-gradient(currentColor 0% 25%, transparent 0% 50%) 0 0 / 8px 8px;
+}
+.gen-option-grid input:disabled:not(:checked) + span {
+  opacity: 0.55;
+}
+.gen-duration-stepper {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, currentColor 32%, transparent);
+  border-radius: 8px;
+  background: var(--raised);
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.gen-duration-stepper .icon-button {
+  width: 44px;
+  height: 44px;
+}
+.gen-duration-stepper output {
+  color: var(--gf-accent);
+  font-weight: 600;
+}
+.gen-option-grid input:focus-visible + span {
+  outline: 2px solid var(--gf-accent);
+  outline-offset: 1px;
+}
+@media (max-width: 520px) {
+  .gen-option-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .gen-option-grid[data-field='aspectRatio'] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+  .gen-option-grid[data-field='format'] .gen-option-card {
+    flex-direction: column;
+    padding-inline: 4px;
+  }
+  .gen-option-preview {
+    height: 62px;
+  }
+}

@@ -2,6 +2,7 @@ import '../../lib/transport-polyfills';
 import { ObjectUtil } from '@ts-core/common';
 import { videoInputOptions, videoReferenceMode, type VideoReferenceMode } from '../catalog/videoInputs';
 import { ratioSizes } from './controls';
+import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import {
   FileReferenceType,
   type IGnosisFile,
@@ -46,7 +47,7 @@ export function resolveMediaOptions(
     )
   )
     delete options.aspectRatio;
-  return options;
+  return kind === 'image' ? normalizeImageFileOptions(schema, options) : options;
 }
 
 /** Validate the actual payload before creating a paid conversation message. */

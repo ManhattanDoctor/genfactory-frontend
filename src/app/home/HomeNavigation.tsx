@@ -55,6 +55,7 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
       onClick={() => setOpen(false)}
       aria-label={label}
       aria-current={to === activePath ? 'page' : undefined}
+      aria-describedby={to === '/account' && auth.user ? 'gf-account-balance' : undefined}
       className={'gf-nav-item' + (to === activePath ? ' gf-is-active' : '')}
     >
       <span className="gf-nav-icon">{icons[icon]}</span>
@@ -92,14 +93,14 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
               to="/"
               className="gf-sidebar-brand"
               aria-label="GenFactory — главная"
-              aria-current={pathname === '/' ? 'page' : undefined}
               onClick={() => setOpen(false)}
             >
-              {!mobile && collapsed ? <span className="gf-nav-icon">{icons.home}</span> : 'GenFactory'}
+              GenFactory
             </Link>
           </div>
           <nav className="gf-nav" aria-label="Основное меню">
             <div className="gf-nav-section">
+              {nav('home', '/', 'Главная')}
               {modes.map((m) =>
                 m.to === '/chat' && auth.user ? (
                   <ConversationNavigation
@@ -160,7 +161,10 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
               'account',
               '/account',
               'Мой аккаунт',
-              <span className="gf-account-meta">
+              <span
+                className={auth.user ? 'gf-account-meta gf-account-balance' : 'gf-account-meta'}
+                id={auth.user ? 'gf-account-balance' : undefined}
+              >
                 {auth.user
                   ? auth.error
                     ? '—'

@@ -141,15 +141,8 @@
 
   @media (min-width: 781px) {
     .gf-sidebar-top {
-      position: relative;
-      align-items: flex-start;
       flex: 0 0 auto;
       height: 52px;
-      transition: height 0.28s var(--gf-ease);
-    }
-
-    .gf-app.gf-is-sidebar-collapsed .gf-sidebar-top {
-      height: 94px;
     }
 
     .gf-nav-section-title {
@@ -167,16 +160,8 @@
       visibility: hidden;
     }
 
-    .gf-sidebar-brand {
-      position: absolute;
-      left: calc(var(--gf-nav-inset) + 3px);
-      top: 0;
-      transform: translateX(43px);
-      transition: transform 0.28s var(--gf-ease);
-    }
-
     .gf-app.gf-is-sidebar-collapsed .gf-sidebar-brand {
-      transform: translate(-2px, 42px);
+      display: none;
     }
   }
 
@@ -312,6 +297,23 @@
     font-size: 12px;
     color: var(--gf-text-2);
     font-variant-numeric: tabular-nums;
+  }
+
+  .gf-app:not(.gf-is-sidebar-collapsed) .gf-nav-item:has(.gf-account-balance) {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr);
+    gap: 2px 12px;
+    padding-block: 6px;
+  }
+
+  .gf-nav-item:has(.gf-account-balance) .gf-nav-icon {
+    grid-row: span 2;
+  }
+
+  .gf-account-balance {
+    grid-column: 2;
+    margin-left: 0;
+    white-space: nowrap;
   }
 
   /* ---- Main ---- */
@@ -791,11 +793,9 @@
   @keyframes detail-in {
     from {
       opacity: 0;
-      transform: translateY(8px);
     }
     to {
       opacity: 1;
-      transform: none;
     }
   }
 
@@ -820,13 +820,14 @@
     flex: 1;
     min-height: 0;
     display: grid;
-    grid-template-columns: 1.35fr 1fr;
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
     gap: 0;
   }
 
   .gf-detail-gallery {
     min-height: 0;
     overflow-y: auto;
+    scrollbar-gutter: stable;
     padding: 16px;
     border-right: 1px solid var(--gf-border);
     background: var(--gf-bg-soft);
@@ -843,6 +844,7 @@
 
   .gf-detail-copy {
     overflow: auto;
+    scrollbar-gutter: stable;
     padding: 24px 28px 40px;
   }
 
@@ -908,6 +910,10 @@
     .gf-detail-body {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    .gf-detail-body:has(.gf-detail-gallery-columns) {
+      grid-template-rows: 42dvh minmax(0, 1fr);
     }
 
     .gf-detail-gallery {

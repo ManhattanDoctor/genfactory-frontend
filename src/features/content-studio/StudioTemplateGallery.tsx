@@ -1,6 +1,6 @@
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { memo, useMemo, type ReactElement } from 'react';
-import { Heart } from 'lucide-react';
+import { TemplateFavoriteButton, TemplateGalleryFilters } from './TemplateGalleryFilters';
 import type { ITemplateCard } from './materials';
 import { Masonry } from '../../components/Masonry';
 import { TemplateMedia } from './TemplateMedia';
@@ -42,43 +42,13 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
   );
   return (
     <div className="cw-templates-pane">
-      <div className="cw-genres" role="group" aria-label="Теги">
-        <button
-          type="button"
-          className={`cw-genre ${!tag && !favoritesOnly ? 'is-on' : ''}`}
-          onClick={() => {
-            setTag('');
-            setFavoritesOnly(false);
-          }}
-        >
-          Все
-        </button>
-        <button
-          type="button"
-          className={`cw-genre ${favoritesOnly ? 'is-on' : ''}`}
-          aria-label="Избранные шаблоны"
-          aria-pressed={favoritesOnly}
-          onClick={() => {
-            setTag('');
-            setFavoritesOnly(true);
-          }}
-        >
-          Избранное
-        </button>
-        {tags.map((g) => (
-          <button
-            key={g}
-            type="button"
-            className={`cw-genre ${tag === g ? 'is-on' : ''}`}
-            onClick={() => {
-              setFavoritesOnly(false);
-              setTag(g);
-            }}
-          >
-            {g}
-          </button>
-        ))}
-      </div>
+      <TemplateGalleryFilters
+        tag={tag}
+        setTag={setTag}
+        favoritesOnly={favoritesOnly}
+        setFavoritesOnly={setFavoritesOnly}
+        tags={tags}
+      />
       <div className="cw-scroll" id="cw-gallery">
         {!!visible.length && (
           <Masonry ordered estimateHeight={(key, width) => width * (ratios.get(key) ?? 1) + 30}>
@@ -103,18 +73,11 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
                       void pick(item);
                     }}
                   />
-                  <button
-                    type="button"
-                    className={`cw-fav ${favorites.includes(item.id) ? 'is-on' : ''}`}
-                    aria-label={`В избранное: ${item.title}`}
-                    aria-pressed={favorites.includes(item.id)}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      toggleFavorite(item.id);
-                    }}
-                  >
-                    <Heart size={18} fill={favorites.includes(item.id) ? 'currentColor' : 'none'} />
-                  </button>
+                  <TemplateFavoriteButton
+                    title={item.title}
+                    favorite={favorites.includes(item.id)}
+                    onToggle={() => toggleFavorite(item.id)}
+                  />
                 </div>
                 <button disabled={busy} className="studio-template-caption" onClick={() => void pick(item)}>
                   {item.title}

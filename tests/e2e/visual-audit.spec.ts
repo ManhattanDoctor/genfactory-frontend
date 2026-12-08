@@ -70,6 +70,7 @@ async function setup(page: Page) {
 }
 test('home removes search/history and folded navigation keeps centered icons', async ({ page }) => {
   await setup(page);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/');
   await expect(page.locator('.home-task,.home-stories')).toHaveCount(0);
   await expect(page.locator('.gf-modes')).toHaveCSS('border-top-width', '0px');
@@ -80,8 +81,27 @@ test('home removes search/history and folded navigation keeps centered icons', a
       .getByRole('navigation', { name: 'Основное меню' })
       .getByRole('link', { name: 'Generate Prompt', exact: true }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: 'Свернуть меню', exact: true }).click();
-  await page.waitForTimeout(650);
+  const home = page
+    .getByRole('navigation', { name: 'Основное меню' })
+    .getByRole('link', { name: 'Главная', exact: true });
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  const geometryDuringCollapse = await home.evaluate(async (link) => {
+    const sidebar = link.closest('.gf-sidebar')!;
+    const toggle = sidebar.querySelector<HTMLButtonElement>('.gf-sidebar-toggle')!;
+    const tops = [link.getBoundingClientRect().top];
+    const widths = [sidebar.getBoundingClientRect().width];
+    toggle.click();
+    const start = performance.now();
+    while (performance.now() - start < 340) {
+      await new Promise(requestAnimationFrame);
+      tops.push(link.getBoundingClientRect().top);
+      widths.push(sidebar.getBoundingClientRect().width);
+    }
+    return { topRange: Math.max(...tops) - Math.min(...tops), widths };
+  });
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  expect(geometryDuringCollapse.topRange).toBe(0);
+  expect(new Set(geometryDuringCollapse.widths).size).toBeGreaterThan(2);
   const geometry = await page.locator('.gf-nav a[href="/library"]').evaluate((el) => {
     const icon = el.querySelector('svg')!.getBoundingClientRect(),
       row = el.getBoundingClientRect();
@@ -89,6 +109,17 @@ test('home removes search/history and folded navigation keeps centered icons', a
   });
   expect(geometry.width).toBe(20);
   expect(geometry.dx).toBeLessThan(2);
+
+  await page.setViewportSize({ width: 390, height: 840 });
+  await page.getByRole('button', { name: 'Открыть меню', exact: true }).click();
+  await expect(home).toBeVisible();
+  await expect(home).toHaveAttribute('aria-current', 'page');
+  await page.getByRole('link', { name: 'Изображения', exact: true }).first().click();
+  await expect(page).toHaveURL(/\/image$/);
+  await page.getByRole('button', { name: 'Открыть меню', exact: true }).click();
+  await home.click();
+  await expect(page).toHaveURL('/');
+  await expect(page.getByRole('button', { name: 'Открыть меню', exact: true })).toBeVisible();
 });
 test('sidebar dividers follow the row insets and the scrollbar reaches the edge', async ({ page }) => {
   await setup(page);

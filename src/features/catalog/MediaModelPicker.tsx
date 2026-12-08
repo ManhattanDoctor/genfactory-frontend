@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { ModelDigest } from '../../components/ModelDigest';
 import home from '../../app/home/content.json';
+import imageDigestGalleries from './imageDigestGalleries.json';
 import videoDigests from './videoDigests.json';
 import { Modal } from '../../components/Modal';
 import type { IModelDescription } from '../../lib/types';
@@ -17,6 +18,7 @@ const videoModelTags: Record<string, string> = {
   'google/veo-3.1': 'Кино',
   'alibaba/wan-3.0': 'Видеореференс',
 };
+const imageGalleries: Readonly<Record<string, string[]>> = imageDigestGalleries;
 
 function findDigest(model: IModelDescription, kind: string) {
   return kind === 'image'
@@ -55,6 +57,20 @@ function guide(model: IModelDescription, kind: string) {
       : frames
         ? `Опишите движение. Можно добавить ${frames === 1 ? 'стартовый кадр' : 'начальный и конечный кадры'}.`
         : 'Опишите сцену, действие и движение камеры.',
+  };
+}
+
+function modelDigest(model: IModelDescription, kind: string) {
+  const digest = findDigest(model, kind);
+  if (digest) return digest;
+
+  const copy = guide(model, kind);
+  return {
+    title: modelTitle(model),
+    gallery: imageGalleries[model.reference.model] ?? [],
+    take: [copy.use],
+    avoid: [copy.avoid],
+    start: copy.start,
   };
 }
 
@@ -105,8 +121,8 @@ export function MediaModelPicker({
     document.addEventListener('pointerdown', outside);
     return () => document.removeEventListener('pointerdown', outside);
   }, [open, mobile, info]);
-  const detail = info && guide(info, kind);
-  const digest = info && findDigest(info, kind);
+  const detail = info && modelDigest(info, kind);
+  const groupFavorites = kind !== 'video';
   const content = open && (
     <>
       <ModelPickerList
@@ -125,10 +141,11 @@ export function MediaModelPicker({
               };
             })
             .sort((a, b) => a.title.localeCompare(b.title, 'ru', { numeric: true })),
-          favorites ?? [],
+          groupFavorites ? (favorites ?? []) : [],
           (item) => item.id,
         )}
         onClose={composer ? close : undefined}
+        groupFavorites={groupFavorites}
         selected={selected}
         favorites={favorites}
         onFavorite={onFavorite}
@@ -139,8 +156,8 @@ export function MediaModelPicker({
         }}
       />
       {error && <p role="alert">{error}</p>}
-      {info && digest && (
-        <ModelDigest detail={digest} onClose={() => setInfo(undefined)}>
+      {info && detail && (
+        <ModelDigest detail={detail} onClose={() => setInfo(undefined)}>
           <button
             type="button"
             className="button primary full"
@@ -152,25 +169,6 @@ export function MediaModelPicker({
             Выбрать
           </button>
         </ModelDigest>
-      )}
-      {info && detail && !digest && (
-        <Modal title={`О модели ${modelTitle(info)}`} onClose={() => setInfo(undefined)}>
-          <p>
-            <strong>Когда брать</strong>
-            <br />
-            {detail.use}
-          </p>
-          <p>
-            <strong>Когда не брать</strong>
-            <br />
-            {detail.avoid}
-          </p>
-          <p>
-            <strong>Как стартовать</strong>
-            <br />
-            {detail.start}
-          </p>
-        </Modal>
       )}
     </>
   );
