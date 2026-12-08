@@ -43,10 +43,14 @@ export function GenerationEstimate({ request }: { request: GenerationEstimateReq
     return null;
   const total = result.total;
   if (!total?.coinId || typeof total.amount !== 'string' || !/^\d+(\.\d+)?$/.test(total.amount)) return null;
+  const [units, fraction = ''] = total.amount.split('.');
+  const whole = BigInt(units);
+  const rounded = whole + (fraction.charAt(0) >= '5' ? 1n : 0n);
+  const prefix = result.status === 'ESTIMATED' ? '≈ ' : '';
+  const price = whole === 0n && /[1-9]/.test(fraction) ? '< 1' : `${prefix}${rounded}`;
   return (
     <span className="generation-estimate" title="Предварительная стоимость генерации">
-      {result.status === 'ESTIMATED' && '≈ '}
-      {total.amount.replace('.', ',')} {currencyLabel(total.coinId)}
+      {price} {currencyLabel(total.coinId)}
     </span>
   );
 }

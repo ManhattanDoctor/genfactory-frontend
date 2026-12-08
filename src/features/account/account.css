@@ -126,7 +126,7 @@
     padding: 16px 12px 32px;
   }
   .account-page .account-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
   .account-page .account-card {
     padding: 16px;
@@ -553,6 +553,7 @@
 }
 .account-page.page-content {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: start;
   gap: 14px;
 }

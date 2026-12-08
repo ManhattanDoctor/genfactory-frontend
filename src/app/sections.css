@@ -1758,10 +1758,19 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
     min-width: 40px;
     height: 40px;
   }
+  .gf-section-main .design-media-composer .img-tools,
+  .gf-section-main .content-studio #creative-workspace .cw-tools {
+    flex-wrap: nowrap;
+  }
+  .gf-section-main .model-settings-control > :is(.cw-model-pick, .image-model-menu) {
+    flex-shrink: 1;
+  }
   .gf-section-main .design-media-composer .img-tools .img-settings {
+    min-width: 0;
+    overflow: visible;
     gap: 4px;
   }
-  .gf-section-main .design-media-composer .img-settings > .image-model-menu {
+  .gf-section-main .design-media-composer .img-settings > .model-settings-control {
     flex: 0 1 auto;
   }
   .gf-section-main .design-media-composer .gf-model-trigger-name {
@@ -2863,6 +2872,9 @@ html:has(dialog:is(.studio-mobile-sheet, .design-image-settings, .studio-gallery
 }
 
 @media (max-width: 780px), (pointer: coarse) {
+  .gf-section-main :is(#cw-compose, .img-dock) .model-settings-control :is(.cw-model, .cw-chip) {
+    max-width: 100%;
+  }
   .gf-section-main
     :is(#cw-compose, .img-dock)
     .model-settings-control

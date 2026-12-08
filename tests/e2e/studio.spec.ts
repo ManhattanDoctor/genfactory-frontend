@@ -6588,20 +6588,24 @@ for (const path of ['/image', '/video', '/chat']) {
   test(`composer shows only available generation estimates on ${path}`, async ({ page }) => {
     const state = await mockApi(page);
     let status = 'FIXED';
+    let amount = '2.75';
     await page.route('**/api/task/estimate', (route) =>
       route.fulfill({
-        json: status === 'UNAVAILABLE' ? { status } : { status, total: { amount: '2.75', coinId: 'RUB' } },
+        json: status === 'UNAVAILABLE' ? { status } : { status, total: { amount, coinId: 'RUB' } },
       }),
     );
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto(path);
+    await Promise.all([page.waitForResponse('**/api/task/estimate'), page.goto(path)]);
     const price = page.locator('.generation-estimate');
-    await expect(price).toHaveText('2,75 GF');
+    await expect(price).toHaveText('3 GF');
     await expect(price).toBeInViewport();
     await expect(price.locator('+ button.generation-settings-trigger')).toBeInViewport();
     status = 'ESTIMATED';
-    await page.reload();
-    await expect(price).toHaveText('≈ 2,75 GF');
+    await Promise.all([page.waitForResponse('**/api/task/estimate'), page.reload()]);
+    await expect(price).toHaveText('≈ 3 GF');
+    amount = '0.25';
+    await Promise.all([page.waitForResponse('**/api/task/estimate'), page.reload()]);
+    await expect(price).toHaveText('< 1 GF');
     status = 'UNAVAILABLE';
     const unavailable = page.waitForResponse('**/api/task/estimate');
     await page.reload();
