@@ -558,6 +558,7 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
+  scrollbar-gutter: stable;
   padding: var(--gallery-inset);
 }
 .gf-section-main .content-studio .rail-hint + .cw-gallery-body {

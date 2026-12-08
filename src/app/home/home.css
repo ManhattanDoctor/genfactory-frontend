@@ -686,7 +686,7 @@
   }
 
   :is(.gf-mode-card, .gf-digest-mosaic):has(img[data-image-loading]) {
-    border-width: 0;
+    border-color: transparent;
   }
 
   .gf-digest-mosaic img:first-child {
