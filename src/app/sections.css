@@ -980,7 +980,6 @@
   flex-wrap: wrap;
   margin-bottom: 8px;
   padding: 0 0 8px;
-  border-bottom: var(--modal-divider);
 }
 
 .gf-section-main .account-page .transaction-empty {
