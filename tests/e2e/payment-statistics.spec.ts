@@ -69,9 +69,10 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await page.getByRole('button', { name: 'Пользователь № 98' }).click();
   await expect.poll(() => filters.at(-1)?.get('userId')).toBe('98');
   await picker.selectOption('week');
-  await expect(page.locator('.statistics-total')).toHaveText(/Потрачено всего: 15,90 GF\s*Списаний всего: 1/);
-  await expect(page.locator('.statistics-point')).toHaveCSS('text-align', 'left');
-  await expect(page.locator('.statistics-point')).toHaveText(/Потрачено: 15,90 GF\s*Списаний: 1/);
+  const facts = page.locator('.statistics-facts');
+  await expect(facts.first().locator('dd')).toHaveText(['15,90 GF', '1']);
+  await expect(facts.last().locator('dd')).toHaveText(['15,90 GF', '1']);
+  await expect(facts.last().locator('dt').first()).toContainText('Декабря');
   await expect.poll(() => filters.at(-1)?.get('period')).toBe('week');
   expect(filters.at(-1)?.get('userId')).toBe('98');
   await page.getByRole('button', { name: 'Все участники' }).click();

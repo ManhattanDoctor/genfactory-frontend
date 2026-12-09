@@ -52,17 +52,31 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
           </div>
         </>
       )}
-      <p className="small statistics-total">
-        Потрачено всего: {transactionAmount(item.amount, item.coinId)}
-        <br />
-        Списаний всего: {item.transactionCount}
-      </p>
+      <dl className="transaction-facts statistics-facts">
+        <div>
+          <dt>Потрачено всего</dt>
+          <dd>
+            <strong>{transactionAmount(item.amount, item.coinId)}</strong>
+          </dd>
+        </div>
+        <div>
+          <dt>Списаний всего</dt>
+          <dd>
+            <strong>{item.transactionCount}</strong>
+          </dd>
+        </div>
+      </dl>
       {point && (
-        <p className="small statistics-point" aria-live="polite">
-          Потрачено: {transactionAmount(point.amount, item.coinId)}
-          <br />
-          Списаний: {point.transactionCount}
-        </p>
+        <dl className="transaction-facts statistics-facts" aria-live="polite">
+          <div>
+            <dt>Потрачено · {formatDate(new Date(point.date), options)}</dt>
+            <dd>{transactionAmount(point.amount, item.coinId)}</dd>
+          </div>
+          <div>
+            <dt>Списаний</dt>
+            <dd>{point.transactionCount}</dd>
+          </div>
+        </dl>
       )}
     </div>
   );
