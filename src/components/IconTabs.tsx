@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 interface Tab<K extends string> {
   key: K;
   name: string;
-  icon: ReactNode;
+  icon?: ReactNode;
   accessibleName?: string;
   indicator?: ReactNode;
 }
@@ -23,15 +23,21 @@ export function IconTabs<K extends string>({
   descriptions?: Partial<Record<K, string>>;
   onChange: (value: K) => void;
   panelId?: string;
-  variant?: 'feed' | 'studio';
+  variant?: 'feed' | 'studio' | 'text';
 }) {
   return (
-    <div className={variant === 'studio' ? 'cw-gallery-tabs' : 'feed-tabs'} role="tablist" aria-label={label}>
+    <div
+      className={
+        variant === 'studio' ? 'cw-gallery-tabs' : variant === 'text' ? 'feed-tabs text-tabs' : 'feed-tabs'
+      }
+      role="tablist"
+      aria-label={label}
+    >
       {tabs.map(({ key, name, icon, accessibleName, indicator }, index) => (
         <button
           key={key}
           type="button"
-          className={variant === 'feed' ? 'feed-tab' + (key === value ? ' is-active' : '') : undefined}
+          className={variant !== 'studio' ? 'feed-tab' + (key === value ? ' is-active' : '') : undefined}
           role="tab"
           aria-label={accessibleName ?? name}
           title={descriptions?.[key] || name}
@@ -53,7 +59,7 @@ export function IconTabs<K extends string>({
             onChange(tabs[next].key);
           }}
         >
-          {icon}
+          {variant === 'text' ? name : icon}
           {variant === 'studio' && <span className="studio-tab-label">{name}</span>}
           {indicator}
         </button>

@@ -686,6 +686,8 @@
 .statistics-panel .feed-tabs {
   flex-shrink: 0;
 }
-.statistics-panel .feed-tab {
-  white-space: nowrap;
+.statistics-provider {
+  display: block;
+  color: var(--muted);
+  font-size: 0.75rem;
 }

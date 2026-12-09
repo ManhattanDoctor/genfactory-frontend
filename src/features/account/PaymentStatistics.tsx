@@ -107,9 +107,10 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
         <SectionHeading>Аналитика</SectionHeading>
         <div className="transaction-filter-controls">
           <IconTabs
+            variant="text"
             label="Период аналитики"
             value={period}
-            tabs={periods.map(([key, name]) => ({ key, name, icon: name }))}
+            tabs={periods.map(([key, name]) => ({ key, name }))}
             onChange={(value) => {
               setPeriod(value);
               setOffset(0);
@@ -180,6 +181,9 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
                         {model.reference
                           ? modelTitle({ reference: model.reference, name: model.reference.model })
                           : 'Без разбивки'}
+                        {model.reference && (
+                          <small className="statistics-provider">{model.reference.provider}</small>
+                        )}
                       </span>
                       <b>{transactionAmount(model.amount, item.coinId)}</b>
                     </li>
