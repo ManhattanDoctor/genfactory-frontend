@@ -1,3 +1,4 @@
+import { networkErrorMessage, throwNetworkError } from './networkError';
 import { openPersonalTopUp } from './topUp';
 import { getGnosisApiUrl } from './runtimeConfig';
 import { AI_MODEL_TIMEOUT } from '../../vendor/gnosis-common/ai/requestTimeout.json';
@@ -114,8 +115,12 @@ export async function request<T>(
     return text ? (JSON.parse(text) as T) : (undefined as T);
   } catch (error) {
     if (dispatched && outcomeHint && !(error instanceof ApiError))
-      throw new RequestOutcomeError(`Не удалось получить ответ от сервера. ${outcomeHint}`, 0, error);
-    throw error;
+      throw new RequestOutcomeError(
+        `${networkErrorMessage(error) ?? 'Не удалось получить ответ от сервера.'} ${outcomeHint}`,
+        0,
+        error,
+      );
+    return throwNetworkError(error);
   } finally {
     if (writing) {
       pendingWrites--;

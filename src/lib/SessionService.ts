@@ -1,3 +1,4 @@
+import { throwNetworkError } from './networkError';
 import { getGnosisApiUrl } from './runtimeConfig';
 import './transport-polyfills';
 import {
@@ -81,7 +82,7 @@ export class SessionService extends OpenIdTokenRefreshableTransport {
     } catch (error) {
       if (error instanceof SessionExpiredError && this.getSession() === session)
         window.dispatchEvent(new Event('genfactory:unauthorized'));
-      throw error;
+      throwNetworkError(error);
     }
   }
 

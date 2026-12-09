@@ -1,3 +1,5 @@
+import { throwNetworkError } from './networkError';
+
 let pending: Promise<string> | undefined;
 
 async function loadGnosisApiUrl(): Promise<string> {
@@ -23,6 +25,6 @@ async function loadGnosisApiUrl(): Promise<string> {
 export function getGnosisApiUrl(): Promise<string> {
   return (pending ??= loadGnosisApiUrl().catch((error) => {
     pending = undefined;
-    throw error;
+    throwNetworkError(error);
   }));
 }

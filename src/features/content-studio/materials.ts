@@ -1,3 +1,4 @@
+import { throwNetworkError } from '../../lib/networkError';
 import type { IModelDescription, IFileReference } from '../../lib/types';
 import { videoFrames } from '../workspace/videoFrames';
 
@@ -38,9 +39,9 @@ export interface ITemplateVideoReference {
 export async function templateVideoFile(template: ITemplate, signal?: AbortSignal): Promise<File> {
   if (template.kind !== 'video' || !template.referenceVideoSrc)
     throw new Error('У шаблона нет видеореференса.');
-  const response = await fetch(template.referenceVideoSrc, { signal });
+  const response = await fetch(template.referenceVideoSrc, { signal }).catch(throwNetworkError);
   if (!response.ok) throw new Error('Не удалось загрузить видео шаблона. Повторите выбор.');
-  const blob = await response.blob();
+  const blob = await response.blob().catch(throwNetworkError);
   if (!blob.type.startsWith('video/')) throw new Error('Видео шаблона недоступно.');
   return new File([blob], `${template.title} - референс.mp4`, { type: blob.type });
 }
@@ -49,9 +50,9 @@ export async function templateVideoFile(template: ITemplate, signal?: AbortSigna
 export async function templateFrame(template: ITemplateCard, slot: 'start' | 'end'): Promise<File> {
   if (!['image', 'video'].includes(template.kind))
     throw new Error('Для кадра выберите изображение или видео.');
-  const response = await fetch(template.src);
+  const response = await fetch(template.src).catch(throwNetworkError);
   if (!response.ok) throw new Error('Не удалось загрузить материал шаблона. Повторите выбор.');
-  const blob = await response.blob();
+  const blob = await response.blob().catch(throwNetworkError);
   if (template.kind === 'video' && !blob.type.startsWith('video/'))
     throw new Error('Видео шаблона недоступно.');
   if (template.kind === 'image' && !/^image\/(jpeg|png|webp)$/.test(blob.type))

@@ -1,14 +1,31 @@
 import { Link, NavLink } from 'react-router-dom';
 import { topUpAmounts } from '../lib/money';
+import privacyPolicy from './legal/privacy-policy.html?raw';
+import personalDataConsent from './legal/personal-data-consent.html?raw';
+import advertisingConsent from './legal/advertising-consent.html?raw';
 import './customer-info.css';
 
 const seller = 'ООО «Новые Технологии Интеллекта»';
 const pages = {
   '/pricing': 'Услуги и цены',
   '/terms': 'Пользовательское соглашение',
+  '/privacy_policy': 'Политика обработки персональных данных',
+  '/personal_data_consent': 'Согласие на обработку персональных данных',
+  '/advertising_consent': 'Согласие на получение рекламных сообщений',
 } as const;
 
-const footerPages = { ...pages, '/company': 'О компании' };
+const documents = {
+  '/privacy_policy': privacyPolicy,
+  '/personal_data_consent': personalDataConsent,
+  '/advertising_consent': advertisingConsent,
+} as const;
+
+const footerPages = {
+  '/pricing': pages['/pricing'],
+  '/terms': pages['/terms'],
+  '/privacy_policy': pages['/privacy_policy'],
+  '/company': 'О компании',
+};
 
 export function CustomerLinks() {
   return (
@@ -162,7 +179,7 @@ export function SellerDetails() {
         <div>
           <dt>Email</dt>
           <dd>
-            <a href="mailto:artem@ntiai.ru">artem@ntiai.ru</a>
+            <a href="mailto:support@ntiai.ru">support@ntiai.ru</a>
           </dd>
         </div>
         <div className="seller-address">
@@ -181,7 +198,22 @@ export function CustomerInfo({ path }: { path: keyof typeof pages }) {
   return (
     <article className="page-content customer-info">
       <h1>{pages[path]}</h1>
-      {path === '/pricing' ? <Pricing /> : <Terms />}
+      {path === '/pricing' ? (
+        <Pricing />
+      ) : path === '/terms' ? (
+        <Terms />
+      ) : (
+        <section
+          className="customer-terms customer-legal"
+          dangerouslySetInnerHTML={{ __html: documents[path] }}
+        />
+      )}
+      {path === '/privacy_policy' && (
+        <nav className="customer-links" aria-label="Согласия">
+          <Link to="/personal_data_consent">{pages['/personal_data_consent']}</Link>
+          <Link to="/advertising_consent">{pages['/advertising_consent']}</Link>
+        </nav>
+      )}
       <footer className="customer-footer">
         <CustomerLinks />
       </footer>

@@ -132,6 +132,7 @@ export function App(): ReactElement {
     ],
     '/account': ['Мой аккаунт', <Account />],
     ...customerSections,
+    '/terms_of_use': ['Пользовательское соглашение', <Navigate replace to="/terms" />],
     '/delivery': ['Как получить результат', <Navigate replace to="/pricing#delivery" />],
     '/contacts': ['Контакты и реквизиты', <Navigate replace to="/company#contacts" />],
     '/company': ['О компании', <Company />],

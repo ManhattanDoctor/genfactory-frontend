@@ -131,3 +131,17 @@ main.gf-section-main > .page-content.customer-info {
     min-height: 44px;
   }
 }
+
+.customer-legal {
+  overflow-x: auto;
+}
+.customer-legal table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.customer-legal :is(th, td) {
+  text-align: left;
+  vertical-align: top;
+  padding: 8px;
+  border-bottom: var(--modal-divider);
+}

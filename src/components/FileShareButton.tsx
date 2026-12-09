@@ -1,3 +1,4 @@
+import { throwNetworkError } from '../lib/networkError';
 import { showNotification } from './Notification';
 import { LoadingButtonLabel } from './LoadingIndicator';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
@@ -56,9 +57,12 @@ export function FileShareButton({
         let blob: Blob;
         if (typeof file.id === 'number' && !file.isExternal) blob = await api.downloadFile(file.id, sid);
         else {
-          const response = await fetch(url, { credentials: 'omit', signal: AbortSignal.timeout(60_000) });
+          const response = await fetch(url, {
+            credentials: 'omit',
+            signal: AbortSignal.timeout(60_000),
+          }).catch(throwNetworkError);
           if (!response.ok) throw new Error('Не удалось загрузить файл.');
-          blob = await response.blob();
+          blob = await response.blob().catch(throwNetworkError);
         }
         if (!active()) return;
         const type = file.mime || blob.type;

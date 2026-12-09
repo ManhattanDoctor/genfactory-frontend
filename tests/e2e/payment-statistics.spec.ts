@@ -47,6 +47,9 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
         },
       ];
     }
+    if (path.endsWith('/statistics') && url.searchParams.get('period') === 'day') {
+      data = [{ coinId: 'RUB', amount: '0', transactionCount: 0, intervals: [], models: [] }];
+    }
     return route.fulfill({ json: data });
   });
   await page.goto('/account#statistics');
@@ -57,6 +60,8 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect(picker.locator('option:checked')).toContainText('Ноябрь');
   await picker.selectOption('day');
   await expect(picker.locator('option:checked')).toHaveText('09.11.2026');
+  await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
+  await expect(page.locator('.statistics-facts')).toHaveCount(0);
   await picker.selectOption('quarter');
   await expect(picker.locator('option:checked')).toHaveText('4 квартал 2026');
   await expect.poll(() => filters.at(-1)?.get('from')).toBe('2026-09-30T21:00:00.000Z');
@@ -66,17 +71,23 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await page.getByRole('tab', { name: 'Аналитика' }).click();
   await expect(page.getByText('Без разбивки')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-  await page.getByRole('button', { name: 'Пользователь № 98' }).click();
+  await expect(page.getByRole('list', { name: 'Расходы участников' })).toHaveCount(0);
+  const participant = page.getByRole('combobox', { name: 'Участник команды' });
+  await participant.selectOption({ label: 'Пользователь № 98' });
   await expect.poll(() => filters.at(-1)?.get('userId')).toBe('98');
   await picker.selectOption('week');
   const facts = page.locator('.statistics-facts');
   await expect(facts.locator('dd')).toHaveText(['15,90 GF', '1', '15,90 GF', '1']);
   await expect(facts.locator('dt').nth(2)).toHaveText('Потрачено · 7');
   await expect(picker.locator('option:checked')).toHaveText('07.12 – 13.12.2026');
-  const columns = await facts.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  const columns = await facts.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(page.viewportSize()!.width <= 780 ? 2 : 4);
   await expect.poll(() => filters.at(-1)?.get('period')).toBe('week');
   expect(filters.at(-1)?.get('userId')).toBe('98');
-  await page.getByRole('button', { name: 'Все участники' }).click();
+  await picker.selectOption('day');
+  await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
+  await expect(page.locator('.statistics-facts')).toHaveCount(0);
+  await expect(participant).toHaveValue('98');
+  await participant.selectOption({ label: 'Все участники' });
   await expect.poll(() => filters.at(-1)?.has('userId')).toBe(false);
 });

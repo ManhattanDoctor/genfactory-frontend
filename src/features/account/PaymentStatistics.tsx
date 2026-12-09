@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
 import type { PaymentTransactionStatistics } from '../../../.gnosis-client/api/payment';
 import { TimePeriod } from '../../../.gnosis-client/coin/TimePeriod';
-import { LoadingRows } from '../../components/Skeleton';
+import { SelectControl } from '../../components/SelectControl';
+import { Skeleton } from '../../components/Skeleton';
 import { StatisticsPeriodPicker } from './StatisticsPeriodPicker';
 import { SectionHeading } from '../../components/SectionHeading';
 import { request } from '../../lib/api';
@@ -11,6 +12,26 @@ import { modelTitle } from '../catalog/presentation';
 import { memberName } from './memberName';
 import { formatDate, statisticsPeriod } from './statisticsPeriod';
 import { transactionAmount } from './transactions';
+
+function SpendingChartSkeleton() {
+  return (
+    <div role="status" aria-label="Загружаем аналитику…">
+      <Skeleton className="statistics-bars statistics-chart-placeholder" />
+      <div className="statistics-axis" aria-hidden="true">
+        <Skeleton />
+        <Skeleton />
+      </div>
+      <div className="transaction-facts statistics-facts" aria-hidden="true">
+        {Array.from({ length: 4 }, (_, index) => (
+          <div key={index}>
+            <Skeleton />
+            <Skeleton />
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
 
 function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; period: TimePeriod }) {
   const options: Intl.DateTimeFormatOptions =
@@ -27,7 +48,7 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
   const point = item.intervals[index];
   return (
     <div className="statistics-chart">
-      {item.transactionCount > 0 && item.intervals.length > 0 && (
+      {item.intervals.length > 0 && (
         <>
           <div className="statistics-bars" role="group" aria-label="Расход по времени">
             {item.intervals.map((row, i) => {
@@ -88,15 +109,16 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
   const groupId = team?.id;
   const name = (id: number) =>
     memberName(team?.members?.find((member) => member.userId === id) ?? { userId: id });
+  const queryClient = useQueryClient();
+  const reportKey = [
+    ...(groupId === undefined ? ['transactions', userId] : ['group-transactions', userId, groupId]),
+    'statistics',
+    from.toISOString(),
+    to.toISOString(),
+    period,
+  ];
   const query = useQuery({
-    queryKey: [
-      ...(groupId === undefined ? ['transactions', userId] : ['group-transactions', userId, groupId]),
-      'statistics',
-      from.toISOString(),
-      to.toISOString(),
-      period,
-      initiator,
-    ],
+    queryKey: [...reportKey, initiator],
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), period });
       if (groupId !== undefined && initiator !== undefined) params.set('userId', String(initiator));
@@ -104,29 +126,44 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
       return request<PaymentTransactionStatistics[]>(`${path}/statistics?${params}`, { signal });
     },
   });
+  const teamReport =
+    initiator === undefined
+      ? query.data
+      : queryClient.getQueryData<PaymentTransactionStatistics[]>([...reportKey, undefined]);
+  const memberIds = new Set(team?.members?.map((member) => member.userId));
+  teamReport?.forEach((item) => item.users?.forEach((member) => memberIds.add(member.userId)));
+  if (initiator !== undefined) memberIds.add(initiator);
   return (
     <section className="account-card account-list-card balance-history statistics-panel">
       <header className="transaction-filters account-list-header">
         <SectionHeading>Аналитика</SectionHeading>
-        <StatisticsPeriodPicker
-          period={period}
-          date={date}
-          from={from}
-          to={to}
-          onPeriodChange={setPeriod}
-          onDateChange={setDate}
-        />
-      </header>
-      {initiator !== undefined && (
-        <div className="statistics-selection">
-          <span>{name(initiator)}</span>
-          <button type="button" className="details-action" onClick={() => setInitiator(undefined)}>
-            Все участники
-          </button>
+        <div className="statistics-filters">
+          {team && (
+            <SelectControl
+              aria-label="Участник команды"
+              value={initiator ?? ''}
+              onChange={(event) => setInitiator(event.target.value ? Number(event.target.value) : undefined)}
+            >
+              <option value="">Все участники</option>
+              {Array.from(memberIds, (id) => (
+                <option key={id} value={id}>
+                  {name(id)}
+                </option>
+              ))}
+            </SelectControl>
+          )}
+          <StatisticsPeriodPicker
+            period={period}
+            date={date}
+            from={from}
+            to={to}
+            onPeriodChange={setPeriod}
+            onDateChange={setDate}
+          />
         </div>
-      )}
+      </header>
       {query.isPending ? (
-        <LoadingRows label="Загружаем аналитику…" />
+        <SpendingChartSkeleton />
       ) : query.isError ? (
         <div role="alert" className="inline-error">
           Не удалось загрузить аналитику.{' '}
@@ -137,17 +174,17 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
       ) : (
         query.data.map((item) => (
           <article key={item.coinId} className="statistics-currency">
-            <SpendingChart
-              key={from.toISOString() + ':' + period + ':' + initiator}
-              item={item}
-              period={period}
-            />
             {item.transactionCount === 0 ? (
               <div className="transaction-empty">
                 <p>За этот период списаний нет.</p>
               </div>
             ) : (
               <>
+                <SpendingChart
+                  key={from.toISOString() + ':' + period + ':' + initiator}
+                  item={item}
+                  period={period}
+                />
                 <ul className="statistics-list" aria-label="Расход по моделям">
                   {item.models.map((model) => (
                     <li key={JSON.stringify(model.reference) ?? 'unknown'}>
@@ -160,30 +197,6 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
                     </li>
                   ))}
                 </ul>
-                {item.users && (
-                  <>
-                    <SectionHeading>По участникам</SectionHeading>
-                    <ul className="statistics-list">
-                      {item.users.map((user) => (
-                        <li key={user.userId}>
-                          <button
-                            type="button"
-                            className="details-action"
-                            onClick={() => setInitiator(user.userId)}
-                          >
-                            {name(user.userId)}
-                          </button>
-                          <span>
-                            <b>{transactionAmount(user.amount, item.coinId)}</b> ·{' '}
-                            <b title="Количество списаний" aria-label={`Списаний: ${user.transactionCount}`}>
-                              {user.transactionCount}
-                            </b>
-                          </span>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
               </>
             )}
           </article>
