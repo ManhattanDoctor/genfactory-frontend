@@ -40,7 +40,13 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
           intervals: [
             { date: url.searchParams.get('from'), amount: '1590.45000000000004', transactionCount: 1 },
           ],
-          models: [{ amount: '1590.45000000000004' }],
+          models: [
+            {
+              amount: '1000',
+              reference: { model: 'vendor/long-model-name-with-an-extended-version-number-2026' },
+            },
+            { amount: '590.45000000000004' },
+          ],
           ...(path.startsWith('/api/group/')
             ? { users: [{ userId: 98, amount: '1590.45000000000004', transactionCount: 1 }] }
             : {}),
@@ -54,6 +60,17 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   });
   await page.goto('/account#statistics');
   await expect(page.getByText('Без разбивки')).toBeVisible();
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 320, height: 700 });
+  const amount = page.getByRole('list', { name: 'Расход по моделям' }).locator('b').first();
+  expect(
+    await amount.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      return range.getClientRects().length;
+    }),
+  ).toBe(1);
+  await page.setViewportSize(viewport);
   await expect(page.getByRole('heading', { name: 'По участникам' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Предыдущий период' }).click();
   const picker = page.getByRole('combobox', { name: 'Период аналитики' });

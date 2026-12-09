@@ -14,8 +14,9 @@ interface IAuth {
   groups: UseQueryResult<ISessionGroup[], Error>;
   canEditTemplates: boolean;
   canGrantCredits: boolean;
-  creditAccessLoading: boolean;
-  creditAccessError: Error | null;
+  canViewStatistics: boolean;
+  permissionAccessLoading: boolean;
+  permissionAccessError: Error | null;
   templateAccessLoading: boolean;
   templateAccessError: Error | null;
   session: string | null;
@@ -193,13 +194,14 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       value={{
         session,
         groups,
+        canViewStatistics: permissions.has(session, 'payment-transaction', 'list'),
         canGrantCredits:
           permissions.has(session, 'coin-balance', 'edit') &&
           permissions.has(session, 'coin-balance', 'read') &&
           permissions.has(session, 'user', 'read') &&
           permissions.has(session, 'user', 'search'),
-        creditAccessLoading: !!session && gnosisAccess.isPending,
-        creditAccessError: gnosisAccess.error,
+        permissionAccessLoading: !!session && gnosisAccess.isPending,
+        permissionAccessError: gnosisAccess.error,
         canEditTemplates: templateAccess.data?.canEditTemplates === true,
         isCanTopUp: templateAccess.data?.isCanTopUp === true,
         templateAccessLoading: !!session && templateAccess.isPending,

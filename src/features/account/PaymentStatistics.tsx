@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
 import type { PaymentTransactionStatistics } from '../../../.gnosis-client/api/payment';
@@ -101,7 +101,24 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
   );
 }
 
-export function PaymentStatistics({ userId, team }: { userId: number; team?: IGroupGetDtoResponse }) {
+interface ManagementReport {
+  session: string;
+  userId?: number;
+  groupId?: number;
+  prompt?: string;
+}
+
+export function PaymentStatistics({
+  userId,
+  team,
+  management,
+  filters,
+}: {
+  userId: number;
+  team?: IGroupGetDtoResponse;
+  management?: ManagementReport;
+  filters?: ReactNode;
+}) {
   const [period, setPeriod] = useState(TimePeriod.MONTH);
   const [date, setDate] = useState(() => new Date());
   const [initiator, setInitiator] = useState<number>();
@@ -111,7 +128,11 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
     memberName(team?.members?.find((member) => member.userId === id) ?? { userId: id });
   const queryClient = useQueryClient();
   const reportKey = [
-    ...(groupId === undefined ? ['transactions', userId] : ['group-transactions', userId, groupId]),
+    ...(management
+      ? ['management-statistics', management.session, management.userId, management.groupId]
+      : groupId === undefined
+        ? ['transactions', userId]
+        : ['group-transactions', userId, groupId]),
     'statistics',
     from.toISOString(),
     to.toISOString(),
@@ -119,8 +140,18 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
   ];
   const query = useQuery({
     queryKey: [...reportKey, initiator],
+    enabled: !management?.prompt,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), period });
+      if (management) {
+        if (management.userId !== undefined) params.set('userId', String(management.userId));
+        if (management.groupId !== undefined) params.set('groupId', String(management.groupId));
+        return request<PaymentTransactionStatistics[]>(
+          `/management/paymentTransaction/statistics?${params}`,
+          { signal },
+          management.session,
+        );
+      }
       if (groupId !== undefined && initiator !== undefined) params.set('userId', String(initiator));
       const path = groupId === undefined ? '/paymentTransaction' : `/group/${groupId}/paymentTransaction`;
       return request<PaymentTransactionStatistics[]>(`${path}/statistics?${params}`, { signal });
@@ -138,6 +169,7 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
       <header className="transaction-filters account-list-header">
         <SectionHeading>Аналитика</SectionHeading>
         <div className="statistics-filters">
+          {filters}
           {team && (
             <SelectControl
               aria-label="Участник команды"
@@ -162,7 +194,9 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
           />
         </div>
       </header>
-      {query.isPending ? (
+      {management?.prompt ? (
+        <p className="transaction-empty">{management.prompt}</p>
+      ) : query.isPending ? (
         <SpendingChartSkeleton />
       ) : query.isError ? (
         <div role="alert" className="inline-error">
@@ -181,7 +215,7 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
             ) : (
               <>
                 <SpendingChart
-                  key={from.toISOString() + ':' + period + ':' + initiator}
+                  key={JSON.stringify([from, period, initiator, management?.userId, management?.groupId])}
                   item={item}
                   period={period}
                 />

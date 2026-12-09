@@ -54,6 +54,7 @@ export function transactionTitle(t: IPaymentTransaction) {
     GROUP_TOOL_PURCHASE: 'Работа инструмента',
     GROUP_AGENT_PURCHASE: 'Работа агента',
     GROUP_TOP_UP_PERSONAL: 'Перевод на баланс группы',
+    GROUP_WITHDRAWAL: 'Вывод с баланса команды',
     TOOL_PURCHASE: 'Работа инструмента',
     AGENT_PURCHASE: 'Работа агента',
   };

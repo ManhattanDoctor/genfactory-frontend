@@ -29,6 +29,7 @@ const operationIcons = {
   PURCHASE: Wallet,
   GROUP_TOP_UP: Wallet,
   GROUP_TOP_UP_PERSONAL: ArrowRightLeft,
+  GROUP_WITHDRAWAL: ArrowRightLeft,
   CORRECTION: SlidersHorizontal,
   REGISTRATION_BONUS: Gift,
   REFUND: RotateCcw,

@@ -1,5 +1,6 @@
-import { PanelsTopLeft, Wallet } from 'lucide-react';
+import { ChartColumn, PanelsTopLeft, Wallet } from 'lucide-react';
 export const icons = {
+  statistics: <ChartColumn aria-hidden="true" />,
   templates: <PanelsTopLeft aria-hidden="true" />,
   wallet: <Wallet aria-hidden="true" />,
   home: (

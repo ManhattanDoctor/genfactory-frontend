@@ -42,10 +42,12 @@ import { useAuth } from '../features/auth/AuthProvider';
 const AuthCallback = lazy(() =>
   import('../features/auth/AuthCallback').then((m) => ({ default: m.AuthCallback })),
 );
+const AdminStatistics = lazy(() => import('../features/admin/AdminStatistics'));
 const AdminTemplates = lazy(() => import('../features/admin/AdminTemplates'));
 const AdminCredits = lazy(() => import('../features/admin/AdminCredits'));
 const privatePaths = new Set([
   '/admin/credits',
+  '/admin/statistics',
   '/admin/templates',
   '/artifacts',
   '/library',
@@ -89,9 +91,23 @@ export function App(): ReactElement {
     '/chat': ['Студия контента', <ContentStudio key={auth.user?.id} />],
     '/artifacts': ['История', <Artifacts />],
     '/library': ['Библиотека', <Library />],
+    '/admin/statistics': [
+      'Аналитика',
+      auth.permissionAccessLoading ? (
+        <div className="empty-state">
+          <LoadingIndicator label="Проверяем права доступа" />
+        </div>
+      ) : auth.canViewStatistics && auth.session && auth.user ? (
+        <AdminStatistics key={auth.session} session={auth.session} userId={auth.user.id} />
+      ) : (
+        <AccessError>
+          {auth.permissionAccessError ? 'Не удалось проверить права доступа.' : 'Нет доступа к аналитике.'}
+        </AccessError>
+      ),
+    ],
     '/admin/credits': [
       'Выдача кредитов',
-      auth.creditAccessLoading ? (
+      auth.permissionAccessLoading ? (
         <div className="empty-state">
           <LoadingIndicator label="Проверяем права доступа" />
         </div>
@@ -99,7 +115,9 @@ export function App(): ReactElement {
         <AdminCredits key={auth.session} session={auth.session} />
       ) : (
         <AccessError>
-          {auth.creditAccessError ? 'Не удалось проверить права доступа.' : 'Нет доступа к выдаче кредитов.'}
+          {auth.permissionAccessError
+            ? 'Не удалось проверить права доступа.'
+            : 'Нет доступа к выдаче кредитов.'}
         </AccessError>
       ),
     ],

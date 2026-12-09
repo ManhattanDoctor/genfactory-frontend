@@ -1,3 +1,4 @@
+import type { GroupBudgetSource } from '../../../.gnosis-client/api/group/IGroupBudgetAddDto';
 import { PaymentStatistics } from './PaymentStatistics';
 import { ChartColumn } from 'lucide-react';
 import { IconTabs } from '../../components/IconTabs';
@@ -19,12 +20,14 @@ import {
   Pencil,
   UserPlus,
   UserMinus,
+  Trash2,
   Mail,
   ReceiptText,
   X,
 } from 'lucide-react';
 import type { IGroupGetDtoResponse as Team } from '../../../.gnosis-client/api/group';
 import type { GroupMember } from '../../../.gnosis-client/group/GroupMember';
+import { getQueryRefreshService } from '../realtime/queryRefresh';
 import { useRealtime } from '../realtime/RealtimeProvider';
 import { useAuth } from '../auth/AuthProvider';
 import { ApiError, request } from '../../lib/api';
@@ -37,6 +40,8 @@ import { showNotification } from '../../components/Notification';
 import { currencyLabel, formatBalance, groupLimitPeriods, minorUnits, teamSummary } from '../../lib/money';
 
 import type { GroupInvitation } from '../../../.gnosis-client/group/GroupInvitation';
+
+type BudgetSource = `${GroupBudgetSource}`;
 
 type Editor =
   | { kind: 'create' }
@@ -120,15 +125,32 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
     queryFn: ({ signal }) => request<Team>(`/group/${id}`, { signal }, session),
     retry: false,
   });
-  const [funding, setFunding] = useState(false);
+  const [source, setSource] = useState<BudgetSource>();
   const [editor, setEditor] = useState<Exclude<Editor, { kind: 'create' }>>();
   const team = detail.isSuccess ? detail.data : undefined;
-  const canTransfer = team && (team.ownerId === userId || team.member?.role === 'ADMIN');
-  const manage = team && (canTransfer || hasPermission('group', 'edit'));
+  const isOwner = team?.ownerId === userId;
+  const canManageBudget = team && (isOwner || team.member?.role === 'ADMIN');
+  const manage = team && (canManageBudget || hasPermission('group', 'edit'));
   const location = useLocation();
   const navigate = useNavigate();
+  const cache = useQueryClient();
+  const canDelete = team && (team.ownerId === userId || hasPermission('group', 'remove'));
+  const [deleteId, setDeleteId] = useState<number>();
+  const deletion = useMutation({
+    retry: false,
+    mutationFn: (teamId: number) => request<void>(`/group/${teamId}`, { method: 'DELETE' }, session),
+    onSuccess: (_, teamId) => {
+      getQueryRefreshService(cache, userId, session).receive({
+        name: 'GroupRemovedEvent',
+        data: { id: teamId },
+      });
+      setDeleteId(undefined);
+      navigate('/account#teams', { replace: true });
+      showNotification('Команда удалена');
+    },
+  });
   const selectedTab = teamTabs.find((item) => location.hash === '#' + item.key)?.key ?? 'operations';
-  const tab = canTransfer ? selectedTab : 'members';
+  const tab = canManageBudget ? selectedTab : 'members';
   const canSearch = hasPermission('user', 'search');
   const member =
     editor && 'memberId' in editor ? team?.members?.find((item) => item.id === editor.memberId) : undefined;
@@ -136,7 +158,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
     editor &&
     manage &&
     editor.teamId === id &&
-    ((editor.kind !== 'invite' && !('invitation' in editor)) || canTransfer) &&
+    ((editor.kind !== 'invite' && !('invitation' in editor)) || canManageBudget) &&
     (editor.kind !== 'add' || canSearch) &&
     (!('memberId' in editor) || (member && member.userId !== team.ownerId));
   return (
@@ -178,6 +200,20 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
                     <Pencil size={16} aria-hidden="true" />
                   </button>
                 )}
+                {canDelete && (
+                  <button
+                    type="button"
+                    className="icon-button"
+                    aria-label="Удалить команду"
+                    title="Удалить команду"
+                    onClick={() => {
+                      deletion.reset();
+                      setDeleteId(id);
+                    }}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </section>
             <AccountBalanceCard
@@ -186,12 +222,13 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
               refreshLabel="Обновить баланс команды"
               onRefresh={async () => (await detail.refetch()).isSuccess}
               topUpLabel="Пополнить баланс команды"
-              onTopUp={canTransfer ? () => setFunding(true) : undefined}
+              onTopUp={isOwner ? () => setSource('PERSONAL') : undefined}
+              onWithdraw={isOwner ? () => setSource('GROUP') : undefined}
             />
           </>
         )}
       </div>
-      {team && canTransfer && (
+      {team && canManageBudget && (
         <IconTabs
           variant="studio"
           label="Разделы команды"
@@ -204,8 +241,8 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
       {team && (
         <div
           id="team-section"
-          role={canTransfer ? 'tabpanel' : undefined}
-          aria-label={canTransfer ? teamTabs.find((item) => item.key === tab)?.name : undefined}
+          role={canManageBudget ? 'tabpanel' : undefined}
+          aria-label={canManageBudget ? teamTabs.find((item) => item.key === tab)?.name : undefined}
         >
           {tab === 'members' && (
             <section className="account-card account-list-card">
@@ -264,19 +301,57 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
           {tab === 'invitations' && (
             <TeamInvitations team={team} session={session} userId={userId} onEdit={setEditor} />
           )}
-          {tab === 'statistics' && canTransfer && (
+          {tab === 'statistics' && canManageBudget && (
             <PaymentStatistics key={team.id} team={team} userId={userId} />
           )}
           {tab === 'operations' && <BalanceHistory team={team} />}
         </div>
       )}
-      {funding && canTransfer && team && (
+      {canDelete && deleteId === id && (
+        <Modal
+          title="Удалить команду?"
+          className="account-form-dialog"
+          closeDisabled={deletion.isPending}
+          onClose={() => setDeleteId(undefined)}
+        >
+          <div className="file-form">
+            <p>
+              Участники потеряют доступ к команде «{team.name}». Восстановить команду после удаления нельзя.
+            </p>
+            {deletion.isError && (
+              <p className="error" role="alert">
+                {deletion.error.message}
+              </p>
+            )}
+            <ModalFooter>
+              <button
+                type="button"
+                className="button"
+                disabled={deletion.isPending}
+                onClick={() => setDeleteId(undefined)}
+              >
+                Отмена
+              </button>
+              <button
+                type="button"
+                className="button primary"
+                disabled={deletion.isPending}
+                onClick={() => deletion.mutate(id)}
+              >
+                Удалить
+              </button>
+            </ModalFooter>
+          </div>
+        </Modal>
+      )}
+      {source && isOwner && team && (
         <TeamTransfer
           key={team.id}
+          source={source}
           team={team}
           userId={userId}
           session={session}
-          onClose={() => setFunding(false)}
+          onClose={() => setSource(undefined)}
         />
       )}
       {editable && editor && (
@@ -382,11 +457,13 @@ function memberLimitLabel({ limit }: Pick<GroupMember, 'limit'>, team: Team) {
 }
 
 function TeamTransfer({
+  source,
   team,
   userId,
   session,
   onClose,
 }: {
+  source: BudgetSource;
   team: Team;
   userId: number;
   session: string;
@@ -397,9 +474,13 @@ function TeamTransfer({
   const cache = useQueryClient();
   const [amount, setAmount] = useState('');
   const minor = minorUnits(amount);
+  const withdrawal = source === 'GROUP';
   const balance = balances[team.coinId] ?? '0';
-  const available = BigInt(balance.split('.')[0] || '0');
-  const key = `genfactory.group-transfer.${userId}.${team.id}.${team.coinId}.${minor}`;
+  const [whole, fraction = ''] = (team.budget ?? '0').split('.');
+  const available = withdrawal
+    ? BigInt(whole.startsWith('-') ? '0' : whole + fraction.padEnd(2, '0').slice(0, 2))
+    : BigInt(balance.split('.')[0] || '0');
+  const key = `genfactory.group-transfer.${userId}.${team.id}.${team.coinId}.${minor}${withdrawal ? '.withdraw' : ''}`;
   const exceeds = minor !== undefined && BigInt(minor) > available && !sessionStorage.getItem(key);
   const unit = currencyLabel(team.coinId);
   const transfer = useMutation({
@@ -415,7 +496,7 @@ function TeamTransfer({
             method: 'POST',
             body: JSON.stringify({
               groupId: team.id,
-              source: 'PERSONAL',
+              source,
               amount: amount.trim().replace(',', '.'),
               traceId,
             }),
@@ -446,14 +527,16 @@ function TeamTransfer({
         void cache.invalidateQueries({ queryKey: ['transactions', userId] });
         void cache.invalidateQueries({ queryKey: ['group-transactions', userId, team.id] });
       }
-      showNotification(`На счёт команды переведено ${formatBalance(minor, team.coinId)} ${unit}`);
+      showNotification(
+        `На ${withdrawal ? 'личный счёт' : 'счёт команды'} переведено ${formatBalance(minor, team.coinId)} ${unit}`,
+      );
       onClose();
     },
   });
   const valid = !!minor && !exceeds && !transfer.isPending;
   return (
     <Modal
-      title="Пополнить баланс команды"
+      title={withdrawal ? 'Вывести с баланса команды' : 'Пополнить баланс команды'}
       className="account-form-dialog"
       closeDisabled={transfer.isPending}
       onClose={onClose}
@@ -466,7 +549,10 @@ function TeamTransfer({
         }}
       >
         <p className="form-description">
-          С вашего счёта на счёт команды «{team.name}». Доступно {formatBalance(balance, team.coinId)} {unit}.
+          {withdrawal
+            ? `Со счёта команды «${team.name}» на ваш личный счёт.`
+            : `С вашего счёта на счёт команды «${team.name}».`}{' '}
+          Доступно {formatBalance(available.toString(), team.coinId)} {unit}.
         </p>
         <label className="setting-field">
           <span>Сумма, {unit}</span>
@@ -485,7 +571,7 @@ function TeamTransfer({
         </label>
         {exceeds && (
           <p className="inline-error" role="alert">
-            Недостаточно средств на личном счёте.
+            {withdrawal ? 'Недостаточно средств на счёте команды.' : 'Недостаточно средств на личном счёте.'}
           </p>
         )}
         {transfer.isError && (

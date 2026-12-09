@@ -155,6 +155,8 @@ export function apiErrorMessage(data: unknown, status: number): string {
   if (value.code === 'AI_MODEL_DISABLED') return 'Модель отключена администратором. Выберите другую модель.';
   if (value.code === 'AI_MODEL_HIDDEN') return 'Модель недоступна для нового выбора. Выберите другую модель.';
   if (value.code === 'GROUP_MEMBER_LIMIT_EXCEED') return 'Ваш лимит расходов команды исчерпан.';
+  if (value.code === 'GROUP_FINANCIAL_HISTORY')
+    return 'Команду нельзя удалить: у неё есть финансовые операции или история запусков.';
   if (value.code === 'GROUP_FORBIDDEN') return 'Недостаточно прав для этой команды.';
   if (needsPersonalTopUp(value)) return 'Недостаточно средств на личном счёте.';
   if (value.code === 'INSUFFICIENT_FUNDS' && value.details === 'GROUP')

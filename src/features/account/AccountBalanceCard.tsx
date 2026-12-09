@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { showNotification } from '../../components/Notification';
-import { Plus, RefreshCw } from 'lucide-react';
+import { Minus, Plus, RefreshCw } from 'lucide-react';
 import { SectionHeading } from '../../components/SectionHeading';
 import { currencyLabel } from '../../lib/money';
 
@@ -9,6 +9,7 @@ export function AccountBalanceCard({
   balances,
   topUpLabel,
   onTopUp,
+  onWithdraw,
   onRefresh,
   refreshLabel = 'Обновить баланс',
   children,
@@ -17,6 +18,7 @@ export function AccountBalanceCard({
   balances: [string, string][];
   topUpLabel: string;
   onTopUp?: () => void;
+  onWithdraw?: () => void;
   onRefresh: () => Promise<boolean>;
   refreshLabel?: string;
   children?: ReactNode;
@@ -57,6 +59,17 @@ export function AccountBalanceCard({
           >
             <RefreshCw size={16} className={refreshing ? 'spin' : undefined} aria-hidden="true" />
           </button>
+          {onWithdraw && (
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Вывести с баланса команды"
+              title="Вывести с баланса команды"
+              onClick={onWithdraw}
+            >
+              <Minus size={16} aria-hidden="true" />
+            </button>
+          )}
           {onTopUp && (
             <button
               type="button"

@@ -505,6 +505,9 @@
   margin-inline-start: auto;
   flex-shrink: 0;
 }
+.account-page .profile-row > .icon-button + .icon-button {
+  margin-inline-start: 0;
+}
 .account-balance-actions {
   display: flex;
   align-items: center;
@@ -661,6 +664,8 @@
   list-style: none;
 }
 .statistics-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) max-content;
   padding: 14px 4px;
   overflow-wrap: anywhere;
 }
@@ -776,4 +781,62 @@
 }
 .statistics-currency {
   font-variant-numeric: tabular-nums;
+}
+.statistics-filters > .credit-search {
+  flex: 1 1 15rem;
+  max-width: 100%;
+}
+
+.admin-statistics .statistics-panel {
+  container-type: inline-size;
+  min-width: 0;
+}
+.gf-section-main .admin-statistics .account-list-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+}
+.admin-statistics .statistics-filters {
+  display: grid;
+  justify-content: end;
+  grid-template-columns: auto auto;
+}
+.admin-statistics .statistics-filters:has(.credit-search) {
+  grid-template-columns: minmax(12rem, 18rem) auto auto;
+}
+.admin-statistics .statistics-filters input {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  height: var(--control-height);
+  padding-block: 0;
+}
+.admin-statistics .credit-search > [role='status'] {
+  position: absolute;
+  z-index: 3;
+  inset: calc(100% + 6px) 0 auto;
+  padding: 8px 12px;
+  background: var(--gf-raised);
+  color: var(--gf-text-2);
+  border-radius: 12px;
+}
+@container (max-width: 52rem) {
+  .gf-section-main .admin-statistics .account-list-header {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-statistics .statistics-filters {
+    justify-content: start;
+  }
+}
+@container (max-width: 36rem) {
+  .admin-statistics .statistics-filters,
+  .admin-statistics .statistics-filters:has(.credit-search) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .admin-statistics .statistics-filters > .select-control > select,
+  .admin-statistics .statistics-date-navigation .select-control > select {
+    width: 100%;
+  }
+  .admin-statistics .statistics-date-navigation .select-control {
+    flex: 1;
+  }
 }

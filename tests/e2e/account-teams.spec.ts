@@ -80,6 +80,11 @@ for (const administrator of [true, false]) {
         body = [{ id: 14, login: 'maria', preferences: { name: 'Мария' } }];
       if (path === '/api/group/4/budget' && req.method() === 'POST') {
         transfers.push(req.postDataJSON());
+        if (req.postDataJSON().source === 'GROUP') {
+          teams[1].budget = '52.50';
+          personalBalance = '9775';
+          return route.fulfill({ status: 204 });
+        }
         teams[1].budget = '62.50';
         personalBalance = '8775';
         if (transfers.length === 1) return route.abort('failed');
@@ -214,7 +219,7 @@ for (const administrator of [true, false]) {
     await page.getByLabel('Название команды').fill('Новая команда');
     await page.getByRole('button', { name: 'Создать', exact: true }).click();
     const teamTabs = page.getByRole('tablist', { name: 'Разделы команды' }).getByRole('tab');
-    await expect(teamTabs).toHaveText(['Операции', 'Участники', 'Приглашения']);
+    await expect(teamTabs).toHaveText(['Операции', 'Аналитика', 'Участники', 'Приглашения']);
     await expect(teamTabs.first()).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: 'Участники' }).click();
     await page.getByRole('button', { name: 'Добавить участника' }).click();
@@ -225,7 +230,7 @@ for (const administrator of [true, false]) {
     await period.selectOption('week');
     await page.getByLabel('Лимит расходов, GF').fill('12,50');
     await page.getByRole('button', { name: 'Добавить', exact: true }).click();
-    await expect(page).toHaveURL(/\/group\/4$/);
+    await expect(page).toHaveURL(/\/group\/4#members$/);
     await expect(page.getByRole('heading', { name: 'Новая команда' })).toBeVisible();
     await expect(page.getByText('maria', { exact: true })).toBeVisible();
     expect(groupReads).toContain('/api/group/4/paymentTransaction');
@@ -289,6 +294,21 @@ for (const administrator of [true, false]) {
       { groupId: 4, amount: '12.50', source: 'PERSONAL', traceId: expect.any(String) },
       { groupId: 4, amount: '12.5', source: 'PERSONAL', traceId: transfers[0].traceId },
     ]);
+    await page.getByRole('button', { name: 'Вывести с баланса команды' }).click();
+    await expect(dialog).toContainText('Доступно 62,50 GF');
+    await amount.fill('62,51');
+    await expect(transfer).toBeDisabled();
+    await amount.fill('10');
+    await transfer.click();
+    await expect(dialog).toHaveCount(0);
+    await expect(balance.locator('strong')).toHaveText('52.50');
+    await expect(page.locator('.gf-account-meta')).toContainText('97,75 GF');
+    expect(transfers.at(-1)).toMatchObject({
+      groupId: 4,
+      amount: '10',
+      source: 'GROUP',
+      traceId: expect.any(String),
+    });
     await page.getByRole('button', { name: 'Изменить настройки: maria' }).click();
     await expect(page.getByLabel('Лимит расходов, GF')).toHaveValue('');
     await expect(period).toBeVisible();
@@ -315,9 +335,76 @@ for (const canCreate of [false, true]) {
     });
     await page.goto('/account');
     await expect(page.getByRole('button', { name: 'Обновить баланс' })).toBeVisible();
-    await expect(page.getByRole('tablist', { name: 'Разделы аккаунта' })).toHaveCount(canCreate ? 1 : 0);
+    const tabs = page.getByRole('tablist', { name: 'Разделы аккаунта' });
+    await expect(tabs.getByRole('tab', { name: 'Аналитика' })).toBeVisible();
+    await expect(tabs.getByRole('tab', { name: 'Команды' })).toHaveCount(canCreate ? 1 : 0);
     await expect(page.getByRole('heading', { name: 'Операции', exact: true })).toBeVisible();
     if (canCreate) await page.getByRole('tab', { name: 'Команды' }).click();
     await expect(page.getByRole('button', { name: 'Создать команду' })).toHaveCount(canCreate ? 1 : 0);
+  });
+}
+
+for (const role of ['owner', 'group admin', 'instance admin'] as const) {
+  test('team deletion as ' + role, async ({ page }) => {
+    await mockSession(page, 'team-user');
+    await page.routeWebSocket('**/socket.io/**', () => {});
+    const team = {
+      id: 3,
+      name: 'Студия',
+      coinId: 'RUB',
+      budget: '0',
+      ownerId: role === 'owner' ? 7 : 12,
+      member: { userId: 7, role: 'ADMIN' },
+    };
+    let attempts = 0;
+    await mockApi(page, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      const groups = attempts < 2 ? [team] : [];
+      if (path === '/genfactory/api/session')
+        return route.fulfill({
+          json: {
+            user: { id: 7 },
+            balances: { RUB: '0' },
+            groups,
+            resources: {
+              gnosis: role === 'instance admin' ? [{ name: 'group', scopes: ['remove'] }] : [],
+              genfactory: [],
+            },
+          },
+        });
+      if (path === '/api/group/3') {
+        if (route.request().method() === 'DELETE') {
+          attempts++;
+          return attempts === 1
+            ? route.fulfill({ status: 409, json: { code: 'GROUP_FINANCIAL_HISTORY' } })
+            : route.fulfill({ status: 204 });
+        }
+        return route.fulfill({ json: team });
+      }
+      if (path === '/api/group') return route.fulfill({ json: groups });
+      return route.fulfill({ json: { items: [], total: 0, pages: 0 } });
+    });
+    await page.goto('/group/3');
+    await expect(page.getByRole('heading', { name: team.name })).toBeVisible();
+    const button = page.getByRole('button', { name: 'Удалить команду' });
+    for (const name of ['Вывести с баланса команды', 'Пополнить баланс команды']) {
+      await expect(page.getByRole('button', { name })).toHaveCount(role === 'owner' ? 1 : 0);
+    }
+    if (role === 'group admin') {
+      await expect(button).toHaveCount(0);
+      return;
+    }
+    await button.click();
+    const dialog = page.getByRole('dialog', { name: 'Удалить команду?' });
+    await expect(dialog).toContainText(team.name);
+    await dialog.getByRole('button', { name: 'Отмена' }).click();
+    expect(attempts).toBe(0);
+    await button.click();
+    await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
+    await expect(dialog.getByRole('alert')).toContainText('финансовые операции или история запусков');
+    await dialog.getByRole('button', { name: 'Удалить', exact: true }).click();
+    await expect(page).toHaveURL(/\/account#teams$/);
+    await expect(page.locator('a[href="/group/3"]')).toHaveCount(0);
+    expect(attempts).toBe(2);
   });
 }
