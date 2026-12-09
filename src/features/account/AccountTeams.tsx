@@ -8,7 +8,7 @@ import { memberName } from './memberName';
 import { SectionHeading } from '../../components/SectionHeading';
 import './account.css';
 import { BalanceHistory } from './BalanceHistory';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
 import {
@@ -125,7 +125,9 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
   const team = detail.isSuccess ? detail.data : undefined;
   const canTransfer = team && (team.ownerId === userId || team.member?.role === 'ADMIN');
   const manage = team && (canTransfer || hasPermission('group', 'edit'));
-  const [selectedTab, setSelectedTab] = useState<(typeof teamTabs)[number]['key']>(teamTabs[0].key);
+  const location = useLocation();
+  const navigate = useNavigate();
+  const selectedTab = teamTabs.find((item) => location.hash === '#' + item.key)?.key ?? 'operations';
   const tab = canTransfer ? selectedTab : 'members';
   const canSearch = hasPermission('user', 'search');
   const member =
@@ -196,7 +198,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
           panelId="team-section"
           tabs={teamTabs}
           value={tab}
-          onChange={setSelectedTab}
+          onChange={(key) => navigate({ search: location.search, hash: key }, { replace: true })}
         />
       )}
       {team && (
