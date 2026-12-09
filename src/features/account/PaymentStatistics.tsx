@@ -158,7 +158,6 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
         query.data.map((item) => (
           <article key={item.coinId} className="statistics-currency">
             <div>
-              <p className="small muted">Списано за использование</p>
               <strong>{transactionAmount(item.amount, item.coinId)}</strong> · Списаний:{' '}
               {item.transactionCount}
             </div>
