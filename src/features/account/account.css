@@ -683,23 +683,43 @@
   margin: 4px 0;
 }
 
-.statistics-panel .transaction-filter-controls {
-  flex-wrap: wrap;
+.statistics-total {
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
 }
 .statistics-date-navigation {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
   max-width: 100%;
-  text-align: center;
+  min-width: 0;
+  border: 1px solid var(--field-inactive-border);
+  border-radius: 10px;
+  background: var(--field-background);
   font-variant-numeric: tabular-nums;
+}
+.statistics-date-navigation .icon-button {
+  flex-shrink: 0;
+}
+.account-page .statistics-date-navigation .select-control {
+  min-width: 0;
+  width: auto;
+}
+.account-page .statistics-date-navigation .select-control > select {
+  field-sizing: content;
+  max-width: 100%;
+  width: auto;
+  height: 40px;
+  padding: 0 32px 0 12px;
+  border: 0;
+  border-inline: 1px solid var(--field-inactive-border);
+  border-radius: 0;
+  background: transparent;
 }
 .statistics-currency {
   font-variant-numeric: tabular-nums;
 }
-@media (max-width: 780px) {
-  .statistics-panel .transaction-filter-controls {
-    justify-content: center;
-    width: 100%;
-  }
+
+.statistics-point {
+  text-align: center;
 }

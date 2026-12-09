@@ -3,6 +3,7 @@ import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 
 test('wallet statistics navigation, periods and team payer scope', async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-12-09T12:00:00Z'));
   await mockSession(page, 'statistics');
   await page.routeWebSocket('**/socket.io/**', () => {});
   const team = {
@@ -51,7 +52,15 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await page.goto('/account#statistics');
   await expect(page.getByText('Без разбивки')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'По участникам' })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Год', exact: true }).click();
+  await page.getByRole('button', { name: 'Предыдущий период' }).click();
+  const picker = page.getByRole('combobox', { name: 'Период аналитики' });
+  await expect(picker.locator('option:checked')).toContainText('Ноябрь');
+  await picker.selectOption('day');
+  await expect(picker.locator('option:checked')).toHaveText('09.11.2026');
+  await picker.selectOption('quarter');
+  await expect(picker.locator('option:checked')).toHaveText('4 квартал 2026');
+  await expect.poll(() => filters.at(-1)?.get('from')).toBe('2026-09-30T21:00:00.000Z');
+  await picker.selectOption('year');
   await expect.poll(() => filters.at(-1)?.get('period')).toBe('year');
   await page.goto('/group/8');
   await page.getByRole('tab', { name: 'Аналитика' }).click();
@@ -59,7 +68,9 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await page.getByRole('button', { name: 'Пользователь № 98' }).click();
   await expect.poll(() => filters.at(-1)?.get('userId')).toBe('98');
-  await page.getByRole('tab', { name: 'Неделя' }).click();
+  await picker.selectOption('week');
+  await expect(page.locator('.statistics-point')).toHaveCSS('text-align', 'center');
+  await expect(page.locator('.statistics-point')).toContainText('15,90 GF · 1');
   await expect.poll(() => filters.at(-1)?.get('period')).toBe('week');
   expect(filters.at(-1)?.get('userId')).toBe('98');
   await page.getByRole('button', { name: 'Все участники' }).click();

@@ -1,38 +1,22 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
 import type { PaymentTransactionStatistics } from '../../../.gnosis-client/api/payment';
 import { TimePeriod } from '../../../.gnosis-client/coin/TimePeriod';
 import { LoadingRows } from '../../components/Skeleton';
-import { IconTabs } from '../../components/IconTabs';
+import { StatisticsPeriodPicker } from './StatisticsPeriodPicker';
 import { SectionHeading } from '../../components/SectionHeading';
 import { request } from '../../lib/api';
 import { modelTitle } from '../catalog/presentation';
 import { memberName } from './memberName';
-import { statisticsPeriod } from './statisticsPeriod';
+import { formatDate, statisticsPeriod } from './statisticsPeriod';
 import { transactionAmount } from './transactions';
-
-const periods = [
-  [TimePeriod.DAY, 'День'],
-  [TimePeriod.WEEK, 'Неделя'],
-  [TimePeriod.MONTH, 'Месяц'],
-  [TimePeriod.YEAR, 'Год'],
-] as const;
-function formatDate(date: Date, options: Intl.DateTimeFormatOptions) {
-  return new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', ...options })
-    .formatToParts(date)
-    .map(({ type, value }) =>
-      type === 'month' ? value.charAt(0).toLocaleUpperCase('ru-RU') + value.slice(1) : value,
-    )
-    .join('');
-}
 
 function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; period: TimePeriod }) {
   const options: Intl.DateTimeFormatOptions =
     period === TimePeriod.DAY
       ? { hour: '2-digit', minute: '2-digit' }
-      : period === TimePeriod.YEAR
+      : period === TimePeriod.YEAR || period === TimePeriod.QUARTER
         ? { month: 'long' }
         : { day: 'numeric', month: 'long' };
   const max = item.intervals.reduce((value, row) => Math.max(value, Number(row.amount)), 0);
@@ -65,8 +49,11 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
         <span>{formatDate(new Date(item.intervals[item.intervals.length - 1].date), options)}</span>
       </div>
       {point && (
-        <p className="small">
-          {formatDate(new Date(point.date), options)} · {transactionAmount(point.amount, item.coinId)}
+        <p className="small statistics-point" aria-live="polite">
+          {formatDate(new Date(point.date), options)} · {transactionAmount(point.amount, item.coinId)} ·{' '}
+          <span title="Количество списаний" aria-label={`Списаний: ${point.transactionCount}`}>
+            {point.transactionCount}
+          </span>
         </p>
       )}
     </div>
@@ -75,9 +62,9 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
 
 export function PaymentStatistics({ userId, team }: { userId: number; team?: IGroupGetDtoResponse }) {
   const [period, setPeriod] = useState(TimePeriod.MONTH);
-  const [offset, setOffset] = useState(0);
+  const [date, setDate] = useState(() => new Date());
   const [initiator, setInitiator] = useState<number>();
-  const { from, to } = statisticsPeriod(period, offset);
+  const { from, to } = statisticsPeriod(period, 0, date);
   const groupId = team?.id;
   const name = (id: number) =>
     memberName(team?.members?.find((member) => member.userId === id) ?? { userId: id });
@@ -97,52 +84,18 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
       return request<PaymentTransactionStatistics[]>(`${path}/statistics?${params}`, { signal });
     },
   });
-  const label =
-    period === TimePeriod.YEAR
-      ? formatDate(from, { year: 'numeric' })
-      : period === TimePeriod.MONTH
-        ? formatDate(from, { month: 'long', year: 'numeric' })
-        : period === TimePeriod.DAY
-          ? formatDate(from, { dateStyle: 'long' })
-          : formatDate(from, { day: 'numeric', month: 'long' }) +
-            ' – ' +
-            formatDate(new Date(+to - 1), { dateStyle: 'long' });
   return (
     <section className="account-card account-list-card balance-history statistics-panel">
       <header className="transaction-filters account-list-header">
         <SectionHeading>Аналитика</SectionHeading>
-        <div className="transaction-filter-controls">
-          <div className="statistics-date-navigation" role="group" aria-label="Выбор даты">
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Предыдущий период"
-              onClick={() => setOffset(offset - 1)}
-            >
-              <ChevronLeft />
-            </button>
-            <span>{label}</span>
-            <button
-              type="button"
-              className="icon-button"
-              aria-label="Следующий период"
-              disabled={offset >= 0}
-              onClick={() => setOffset(offset + 1)}
-            >
-              <ChevronRight />
-            </button>
-          </div>
-          <IconTabs
-            variant="studio"
-            label="Период аналитики"
-            value={period}
-            tabs={periods.map(([key, name]) => ({ key, name }))}
-            onChange={(value) => {
-              setPeriod(value);
-              setOffset(0);
-            }}
-          />
-        </div>
+        <StatisticsPeriodPicker
+          period={period}
+          date={date}
+          from={from}
+          to={to}
+          onPeriodChange={setPeriod}
+          onDateChange={setDate}
+        />
       </header>
       {initiator !== undefined && (
         <div className="statistics-selection">
@@ -164,9 +117,11 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
       ) : (
         query.data.map((item) => (
           <article key={item.coinId} className="statistics-currency">
-            <div>
-              <strong>{transactionAmount(item.amount, item.coinId)}</strong> · Списаний:{' '}
-              {item.transactionCount}
+            <div className="statistics-total">
+              <strong>{transactionAmount(item.amount, item.coinId)}</strong>
+              <strong aria-label={`Списаний: ${item.transactionCount}`} title="Количество списаний">
+                {item.transactionCount}
+              </strong>
             </div>
             {item.transactionCount === 0 ? (
               <div className="transaction-empty">
@@ -181,8 +136,7 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
                     period={period}
                   />
                 )}
-                <SectionHeading>По моделям</SectionHeading>
-                <ul className="statistics-list">
+                <ul className="statistics-list" aria-label="Расход по моделям">
                   {item.models.map((model) => (
                     <li key={JSON.stringify(model.reference) ?? 'unknown'}>
                       <span>
@@ -208,7 +162,10 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
                             {name(user.userId)}
                           </button>
                           <span>
-                            {transactionAmount(user.amount, item.coinId)} · Списаний: {user.transactionCount}
+                            <b>{transactionAmount(user.amount, item.coinId)}</b> ·{' '}
+                            <b title="Количество списаний" aria-label={`Списаний: ${user.transactionCount}`}>
+                              {user.transactionCount}
+                            </b>
                           </span>
                         </li>
                       ))}

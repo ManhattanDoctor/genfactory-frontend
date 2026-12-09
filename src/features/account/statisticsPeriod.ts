@@ -15,11 +15,38 @@ function midnight(date: Date) {
   return new Date(date.getTime() - (hours * 60 + minutes) * 60000);
 }
 
-export function statisticsPeriod(period: TimePeriod, offset: number, now = new Date()) {
+export function formatDate(date: Date, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', ...options })
+    .formatToParts(date)
+    .map(({ type, value }) =>
+      type === 'month' ? value.charAt(0).toLocaleUpperCase('ru-RU') + value.slice(1) : value,
+    )
+    .join('');
+}
+
+function calendarDate(now: Date) {
   const parts = calendar.formatToParts(now);
   const number = (type: Intl.DateTimeFormatPartTypes) =>
     Number(parts.find((part) => part.type === type)?.value);
-  const date = new Date(Date.UTC(number('year'), number('month') - 1, number('day')));
+  return new Date(Date.UTC(number('year'), number('month') - 1, number('day')));
+}
+
+export function shiftStatisticsDate(period: TimePeriod, direction: number, anchor: Date) {
+  const date = calendarDate(anchor);
+  const day = date.getUTCDate();
+  if (period === TimePeriod.DAY || period === TimePeriod.WEEK) {
+    date.setUTCDate(day + direction * (period === TimePeriod.WEEK ? 7 : 1));
+  } else {
+    const months = period === TimePeriod.YEAR ? 12 : period === TimePeriod.QUARTER ? 3 : 1;
+    date.setUTCMonth(date.getUTCMonth() + direction * months, 1);
+    const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
+    date.setUTCDate(Math.min(day, last.getUTCDate()));
+  }
+  return midnight(date);
+}
+
+export function statisticsPeriod(period: TimePeriod, offset: number, now = new Date()) {
+  const date = calendarDate(now);
   function start(index: number) {
     const year = date.getUTCFullYear();
     const month = date.getUTCMonth();
