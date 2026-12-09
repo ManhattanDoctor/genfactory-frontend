@@ -683,10 +683,11 @@
   margin: 4px 0;
 }
 
-.statistics-total {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
+.statistics-chart {
+  text-align: left;
+}
+.statistics-chart .statistics-point {
+  margin-top: 8px;
 }
 .statistics-date-navigation {
   display: inline-flex;
@@ -718,8 +719,4 @@
 }
 .statistics-currency {
   font-variant-numeric: tabular-nums;
-}
-
-.statistics-point {
-  text-align: center;
 }

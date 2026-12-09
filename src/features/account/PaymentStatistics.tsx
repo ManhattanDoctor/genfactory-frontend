@@ -25,29 +25,38 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
   const point = item.intervals[index];
   return (
     <div className="statistics-chart">
-      <div className="statistics-bars" role="group" aria-label="Расход по времени">
-        {item.intervals.map((row, i) => {
-          const label = formatDate(new Date(row.date), options);
-          const title = label + ' · ' + transactionAmount(row.amount, item.coinId);
-          return (
-            <button
-              type="button"
-              key={String(row.date)}
-              aria-label={title}
-              title={title}
-              aria-pressed={i === index}
-              onClick={() => setSelected(i)}
-              onFocus={() => setSelected(i)}
-            >
-              <span style={{ height: Math.max(2, max ? (Number(row.amount) / max) * 100 : 0) + '%' }} />
-            </button>
-          );
-        })}
-      </div>
-      <div className="statistics-axis">
-        <span>{formatDate(new Date(item.intervals[0].date), options)}</span>
-        <span>{formatDate(new Date(item.intervals[item.intervals.length - 1].date), options)}</span>
-      </div>
+      {item.transactionCount > 0 && item.intervals.length > 0 && (
+        <>
+          <div className="statistics-bars" role="group" aria-label="Расход по времени">
+            {item.intervals.map((row, i) => {
+              const label = formatDate(new Date(row.date), options);
+              const title = label + ' · ' + transactionAmount(row.amount, item.coinId);
+              return (
+                <button
+                  type="button"
+                  key={String(row.date)}
+                  aria-label={title}
+                  title={title}
+                  aria-pressed={i === index}
+                  onClick={() => setSelected(i)}
+                  onFocus={() => setSelected(i)}
+                >
+                  <span style={{ height: Math.max(2, max ? (Number(row.amount) / max) * 100 : 0) + '%' }} />
+                </button>
+              );
+            })}
+          </div>
+          <div className="statistics-axis">
+            <span>{formatDate(new Date(item.intervals[0].date), options)}</span>
+            <span>{formatDate(new Date(item.intervals[item.intervals.length - 1].date), options)}</span>
+          </div>
+        </>
+      )}
+      <p className="small statistics-total">
+        Потрачено всего: {transactionAmount(item.amount, item.coinId)}
+        <br />
+        Списаний всего: {item.transactionCount}
+      </p>
       {point && (
         <p className="small statistics-point" aria-live="polite">
           Потрачено: {transactionAmount(point.amount, item.coinId)}
@@ -116,25 +125,17 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
       ) : (
         query.data.map((item) => (
           <article key={item.coinId} className="statistics-currency">
-            <div className="statistics-total">
-              <strong>{transactionAmount(item.amount, item.coinId)}</strong>
-              <strong aria-label={`Списаний: ${item.transactionCount}`} title="Количество списаний">
-                {item.transactionCount}
-              </strong>
-            </div>
+            <SpendingChart
+              key={from.toISOString() + ':' + period + ':' + initiator}
+              item={item}
+              period={period}
+            />
             {item.transactionCount === 0 ? (
               <div className="transaction-empty">
                 <p>За этот период списаний нет.</p>
               </div>
             ) : (
               <>
-                {item.intervals.length > 0 && (
-                  <SpendingChart
-                    key={from.toISOString() + ':' + period + ':' + initiator}
-                    item={item}
-                    period={period}
-                  />
-                )}
                 <ul className="statistics-list" aria-label="Расход по моделям">
                   {item.models.map((model) => (
                     <li key={JSON.stringify(model.reference) ?? 'unknown'}>
