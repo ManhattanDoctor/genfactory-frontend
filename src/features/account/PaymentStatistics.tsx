@@ -50,10 +50,9 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
       </div>
       {point && (
         <p className="small statistics-point" aria-live="polite">
-          {formatDate(new Date(point.date), options)} · {transactionAmount(point.amount, item.coinId)} ·{' '}
-          <span title="Количество списаний" aria-label={`Списаний: ${point.transactionCount}`}>
-            {point.transactionCount}
-          </span>
+          Потрачено: {transactionAmount(point.amount, item.coinId)}
+          <br />
+          Списаний: {point.transactionCount}
         </p>
       )}
     </div>

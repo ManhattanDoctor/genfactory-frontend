@@ -70,7 +70,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect.poll(() => filters.at(-1)?.get('userId')).toBe('98');
   await picker.selectOption('week');
   await expect(page.locator('.statistics-point')).toHaveCSS('text-align', 'center');
-  await expect(page.locator('.statistics-point')).toContainText('15,90 GF · 1');
+  await expect(page.locator('.statistics-point')).toHaveText(/Потрачено: 15,90 GF\s*Списаний: 1/);
   await expect.poll(() => filters.at(-1)?.get('period')).toBe('week');
   expect(filters.at(-1)?.get('userId')).toBe('98');
   await page.getByRole('button', { name: 'Все участники' }).click();
