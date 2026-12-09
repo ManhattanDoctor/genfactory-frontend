@@ -12,21 +12,17 @@ function serial(value: bigint) {
   return `${whole}${fraction ? '.' + fraction : ''}`;
 }
 export function transactionAmount(amount: string, currency: string, precise = false) {
-  const value = decimal(amount);
-  if (value === undefined) return '-';
+  if (typeof amount !== 'string' || !/^\d+(\.\d+)?$/.test(amount)) return '-';
   if (!['RUB', 'USD'].includes(currency)) return `${amount} ${currency}`;
-  const majorScale = scale * 100n;
-  let formatted: string;
-  if (precise) {
-    const whole = new Intl.NumberFormat('ru-RU').format(value / majorScale);
-    const fraction = (value % majorScale).toString().padStart(14, '0').replace(/0+$/, '').padEnd(2, '0');
-    formatted = `${whole},${fraction}`;
-  } else if (value > 0n && value < scale) {
-    formatted = '< 0,01';
-  } else {
-    const cents = (value + scale / 2n) / scale;
-    formatted = `${new Intl.NumberFormat('ru-RU').format(cents / 100n)},${(cents % 100n).toString().padStart(2, '0')}`;
+  const [whole, fraction = ''] = amount.split('.');
+  let cents = BigInt(whole);
+  if (!precise && cents === 0n && /[1-9]/.test(fraction)) {
+    return `< 0,01 ${currency === 'RUB' ? 'GF' : '$'}`;
   }
+  if (!precise && fraction.charAt(0) >= '5') cents += 1n;
+  const units = new Intl.NumberFormat('ru-RU').format(cents / 100n);
+  const decimals = (cents % 100n).toString().padStart(2, '0');
+  const formatted = `${units},${decimals}${precise ? fraction.replace(/0+$/, '') : ''}`;
   return `${formatted} ${currency === 'RUB' ? 'GF' : '$'}`;
 }
 export function direction(t: IPaymentTransaction, account: 'PR-00' | 'GR-00' = 'PR-00') {

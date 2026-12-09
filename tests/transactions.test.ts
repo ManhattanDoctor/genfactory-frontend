@@ -48,6 +48,9 @@ describe('balance amounts and attribution', () => {
     expect(transactionTitle(payment)).toBe('Изображение');
   });
   it('keeps every decimal digit in exact amounts and rounds only the summary', () => {
+    expect(transactionAmount('1590.45000000000004', 'RUB')).toBe('15,90 GF');
+    expect(transactionAmount('1590.45000000000004', 'RUB', true)).toBe('15,9045000000000004 GF');
+    expect(transactionAmount('99.49999999999999999', 'RUB')).toBe('0,99 GF');
     expect(transactionAmount('965.16', 'RUB', true)).toBe('9,6516 GF');
     expect(transactionAmount('965.16', 'RUB')).toBe('9,65 GF');
     expect(transactionAmount('0.000000000001', 'RUB', true)).toBe('0,00000000000001 GF');
