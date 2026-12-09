@@ -623,7 +623,6 @@
   display: grid;
   gap: 12px;
 }
-.statistics-currency h3,
 .statistics-chart p {
   margin: 0;
 }
@@ -644,9 +643,11 @@
   list-style: none;
 }
 .statistics-list li {
-  padding: 8px 0;
-  border-bottom: 1px solid var(--line);
+  padding: 14px 4px;
   overflow-wrap: anywhere;
+}
+.statistics-list li + li {
+  border-top: var(--modal-divider);
 }
 .statistics-bars {
   display: flex;
@@ -673,9 +674,11 @@
   opacity: 0.48;
 }
 .statistics-bars button[aria-pressed='true'] span {
+  background: var(--gf-accent);
   opacity: 1;
 }
 .statistics-axis {
+  color: var(--gf-text-3);
   font-size: 0.75rem;
   margin: 4px 0;
 }
@@ -683,11 +686,20 @@
 .statistics-panel .transaction-filter-controls {
   flex-wrap: wrap;
 }
-.statistics-panel .feed-tabs {
-  flex-shrink: 0;
+.statistics-date-navigation {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.statistics-provider {
-  display: block;
-  color: var(--muted);
-  font-size: 0.75rem;
+.statistics-currency {
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 780px) {
+  .statistics-panel .transaction-filter-controls {
+    justify-content: center;
+    width: 100%;
+  }
 }

@@ -19,16 +19,22 @@ const periods = [
   [TimePeriod.MONTH, 'Месяц'],
   [TimePeriod.YEAR, 'Год'],
 ] as const;
-const formatDate = (date: Date, options: Intl.DateTimeFormatOptions) =>
-  date.toLocaleString('ru-RU', { timeZone: 'Europe/Moscow', ...options });
+function formatDate(date: Date, options: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat('ru-RU', { timeZone: 'Europe/Moscow', ...options })
+    .formatToParts(date)
+    .map(({ type, value }) =>
+      type === 'month' ? value.charAt(0).toLocaleUpperCase('ru-RU') + value.slice(1) : value,
+    )
+    .join('');
+}
 
 function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; period: TimePeriod }) {
   const options: Intl.DateTimeFormatOptions =
     period === TimePeriod.DAY
       ? { hour: '2-digit', minute: '2-digit' }
       : period === TimePeriod.YEAR
-        ? { month: 'short' }
-        : { day: 'numeric', month: 'short' };
+        ? { month: 'long' }
+        : { day: 'numeric', month: 'long' };
   const max = item.intervals.reduce((value, row) => Math.max(value, Number(row.amount)), 0);
   const [selected, setSelected] = useState<number>();
   const index = selected ?? item.intervals.findIndex((row) => row.transactionCount > 0);
@@ -98,16 +104,36 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
         ? formatDate(from, { month: 'long', year: 'numeric' })
         : period === TimePeriod.DAY
           ? formatDate(from, { dateStyle: 'long' })
-          : formatDate(from, { day: 'numeric', month: 'short' }) +
+          : formatDate(from, { day: 'numeric', month: 'long' }) +
             ' – ' +
             formatDate(new Date(+to - 1), { dateStyle: 'long' });
   return (
-    <section className="account-card balance-history statistics-panel">
+    <section className="account-card account-list-card balance-history statistics-panel">
       <header className="transaction-filters account-list-header">
         <SectionHeading>Аналитика</SectionHeading>
         <div className="transaction-filter-controls">
+          <div className="statistics-date-navigation" role="group" aria-label="Выбор даты">
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Предыдущий период"
+              onClick={() => setOffset(offset - 1)}
+            >
+              <ChevronLeft />
+            </button>
+            <span>{label}</span>
+            <button
+              type="button"
+              className="icon-button"
+              aria-label="Следующий период"
+              disabled={offset >= 0}
+              onClick={() => setOffset(offset + 1)}
+            >
+              <ChevronRight />
+            </button>
+          </div>
           <IconTabs
-            variant="text"
+            variant="studio"
             label="Период аналитики"
             value={period}
             tabs={periods.map(([key, name]) => ({ key, name }))}
@@ -116,25 +142,6 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
               setOffset(0);
             }}
           />
-
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Предыдущий период"
-            onClick={() => setOffset(offset - 1)}
-          >
-            <ChevronLeft />
-          </button>
-          <span>{label}</span>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label="Следующий период"
-            disabled={offset >= 0}
-            onClick={() => setOffset(offset + 1)}
-          >
-            <ChevronRight />
-          </button>
         </div>
       </header>
       {initiator !== undefined && (
@@ -162,7 +169,9 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
               {item.transactionCount}
             </div>
             {item.transactionCount === 0 ? (
-              <p className="muted">За этот период списаний нет.</p>
+              <div className="transaction-empty">
+                <p>За этот период списаний нет.</p>
+              </div>
             ) : (
               <>
                 {item.intervals.length > 0 && (
@@ -172,7 +181,7 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
                     period={period}
                   />
                 )}
-                <h3>По моделям</h3>
+                <SectionHeading>По моделям</SectionHeading>
                 <ul className="statistics-list">
                   {item.models.map((model) => (
                     <li key={JSON.stringify(model.reference) ?? 'unknown'}>
@@ -180,10 +189,6 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
                         {model.reference
                           ? modelTitle({ reference: model.reference, name: model.reference.model })
                           : 'Без разбивки'}
-                        {model.reference &&
-                          !['OPEN_ROUTER_VIDEO', 'OPEN_ROUTER_CONVERSATION'].includes(
-                            model.reference.provider,
-                          ) && <small className="statistics-provider">{model.reference.provider}</small>}
                       </span>
                       <b>{transactionAmount(model.amount, item.coinId)}</b>
                     </li>
@@ -191,7 +196,7 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
                 </ul>
                 {item.users && (
                   <>
-                    <h3>По участникам</h3>
+                    <SectionHeading>По участникам</SectionHeading>
                     <ul className="statistics-list">
                       {item.users.map((user) => (
                         <li key={user.userId}>

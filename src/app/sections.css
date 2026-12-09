@@ -68,11 +68,6 @@
     background 0.2s var(--gf-ease),
     color 0.2s var(--gf-ease);
 }
-.gf-section-main .text-tabs .feed-tab {
-  width: auto;
-  padding-inline: 10px;
-  white-space: nowrap;
-}
 .gf-section-main .feed-tab svg {
   width: 15px;
   height: 15px;

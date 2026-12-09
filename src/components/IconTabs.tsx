@@ -23,16 +23,10 @@ export function IconTabs<K extends string>({
   descriptions?: Partial<Record<K, string>>;
   onChange: (value: K) => void;
   panelId?: string;
-  variant?: 'feed' | 'studio' | 'text';
+  variant?: 'feed' | 'studio';
 }) {
   return (
-    <div
-      className={
-        variant === 'studio' ? 'cw-gallery-tabs' : variant === 'text' ? 'feed-tabs text-tabs' : 'feed-tabs'
-      }
-      role="tablist"
-      aria-label={label}
-    >
+    <div className={variant === 'studio' ? 'cw-gallery-tabs' : 'feed-tabs'} role="tablist" aria-label={label}>
       {tabs.map(({ key, name, icon, accessibleName, indicator }, index) => (
         <button
           key={key}
@@ -59,7 +53,7 @@ export function IconTabs<K extends string>({
             onChange(tabs[next].key);
           }}
         >
-          {variant === 'text' ? name : icon}
+          {icon}
           {variant === 'studio' && <span className="studio-tab-label">{name}</span>}
           {indicator}
         </button>
