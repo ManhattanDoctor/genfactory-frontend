@@ -180,9 +180,10 @@ export function PaymentStatistics({ userId, team }: { userId: number; team?: IGr
                         {model.reference
                           ? modelTitle({ reference: model.reference, name: model.reference.model })
                           : 'Без разбивки'}
-                        {model.reference && (
-                          <small className="statistics-provider">{model.reference.provider}</small>
-                        )}
+                        {model.reference &&
+                          !['OPEN_ROUTER_VIDEO', 'OPEN_ROUTER_CONVERSATION'].includes(
+                            model.reference.provider,
+                          ) && <small className="statistics-provider">{model.reference.provider}</small>}
                       </span>
                       <b>{transactionAmount(model.amount, item.coinId)}</b>
                     </li>
