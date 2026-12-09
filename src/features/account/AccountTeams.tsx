@@ -1,3 +1,5 @@
+import { PaymentStatistics } from './PaymentStatistics';
+import { ChartColumn } from 'lucide-react';
 import { IconTabs } from '../../components/IconTabs';
 import { AccountBalanceCard } from './AccountBalanceCard';
 import { PickerOptionLabel } from '../catalog/PickerOptionLabel';
@@ -106,6 +108,7 @@ export function AccountTeams({
 
 const teamTabs = [
   { key: 'operations', name: 'Операции', icon: <ReceiptText aria-hidden /> },
+  { key: 'statistics', name: 'Аналитика', icon: <ChartColumn aria-hidden /> },
   { key: 'members', name: 'Участники', icon: <Users aria-hidden /> },
   { key: 'invitations', name: 'Приглашения', icon: <Mail aria-hidden /> },
 ] as const;
@@ -258,6 +261,9 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
           )}
           {tab === 'invitations' && (
             <TeamInvitations team={team} session={session} userId={userId} onEdit={setEditor} />
+          )}
+          {tab === 'statistics' && canTransfer && (
+            <PaymentStatistics key={team.id} team={team} userId={userId} />
           )}
           {tab === 'operations' && <BalanceHistory team={team} />}
         </div>

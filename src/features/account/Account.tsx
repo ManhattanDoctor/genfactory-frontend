@@ -1,3 +1,5 @@
+import { PaymentStatistics } from './PaymentStatistics';
+import { ChartColumn } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { PaymentDialog } from './PaymentDialog';
 import { AccountBalanceCard } from './AccountBalanceCard';
@@ -15,6 +17,7 @@ import { IconTabs } from '../../components/IconTabs';
 
 const accountTabs = [
   { key: 'balance-history', name: 'Операции', icon: <ReceiptText aria-hidden /> },
+  { key: 'statistics', name: 'Аналитика', icon: <ChartColumn aria-hidden /> },
   { key: 'teams', name: 'Команды', icon: <Users aria-hidden /> },
 ] as const;
 
@@ -28,7 +31,13 @@ export function Account(): ReactElement {
     auth.session &&
     (canCreate || auth.groups.data?.length || auth.groups.isError)
   );
-  const tab = showTeams && location.hash === '#teams' ? 'teams' : 'balance-history';
+  const tabs = accountTabs.filter((item) => item.key !== 'teams' || showTeams);
+  const tab =
+    location.hash === '#statistics'
+      ? 'statistics'
+      : showTeams && location.hash === '#teams'
+        ? 'teams'
+        : 'balance-history';
   const [error, setError] = useState('');
   const [topup, setTopup] = useState(false);
   const [search, setSearch] = useSearchParams();
@@ -98,11 +107,11 @@ export function Account(): ReactElement {
           </AccountBalanceCard>
         </div>
       )}
-      {showTeams && (
+      {auth.user && (
         <IconTabs
           variant="studio"
           label="Разделы аккаунта"
-          tabs={accountTabs}
+          tabs={tabs}
           value={tab}
           panelId="account-section"
           onChange={(key) => navigate({ search: location.search, hash: key }, { replace: true })}
@@ -110,8 +119,8 @@ export function Account(): ReactElement {
       )}
       <div
         id="account-section"
-        role={showTeams ? 'tabpanel' : undefined}
-        aria-label={showTeams ? accountTabs.find((item) => item.key === tab)?.name : undefined}
+        role={auth.user ? 'tabpanel' : undefined}
+        aria-label={auth.user ? tabs.find((item) => item.key === tab)?.name : undefined}
       >
         {tab === 'teams' && auth.user && auth.session ? (
           <AccountTeams
@@ -120,6 +129,8 @@ export function Account(): ReactElement {
             session={auth.session}
             canCreate={canCreate}
           />
+        ) : tab === 'statistics' && auth.user ? (
+          <PaymentStatistics key={auth.user.id} userId={auth.user.id} />
         ) : (
           <BalanceHistory />
         )}

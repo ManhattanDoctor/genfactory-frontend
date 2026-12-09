@@ -618,3 +618,74 @@
   background: rgba(221, 249, 74, 0.1);
   color: #ddf94a;
 }
+
+.statistics-currency {
+  display: grid;
+  gap: 12px;
+}
+.statistics-currency h3,
+.statistics-chart p {
+  margin: 0;
+}
+.statistics-currency > div > strong {
+  font-size: 1.4rem;
+}
+.statistics-selection,
+.statistics-list li,
+.statistics-axis {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+.statistics-list {
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
+.statistics-list li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}
+.statistics-bars {
+  display: flex;
+  height: 110px;
+  gap: 2px;
+  align-items: stretch;
+}
+.statistics-bars button {
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  justify-content: center;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 0;
+  cursor: pointer;
+  color: inherit;
+}
+.statistics-bars button span {
+  width: 100%;
+  background: currentColor;
+  border-radius: 3px 3px 0 0;
+  opacity: 0.48;
+}
+.statistics-bars button[aria-pressed='true'] span {
+  opacity: 1;
+}
+.statistics-axis {
+  font-size: 0.75rem;
+  margin: 4px 0;
+}
+
+.statistics-panel .transaction-filter-controls {
+  flex-wrap: wrap;
+}
+.statistics-panel .feed-tabs {
+  flex-shrink: 0;
+}
+.statistics-panel .feed-tab {
+  white-space: nowrap;
+}
