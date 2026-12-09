@@ -9,6 +9,7 @@ import { RealtimeProvider } from './features/realtime/RealtimeProvider';
 import { AuthProvider } from './features/auth/AuthProvider';
 import '@fontsource-variable/inter';
 import '@fontsource-variable/manrope';
+import '@fontsource-variable/jetbrains-mono';
 import './styles/global.css';
 import './styles/shell.css';
 import './styles/visual-polish.css';

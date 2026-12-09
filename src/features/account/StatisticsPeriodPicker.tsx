@@ -17,9 +17,9 @@ function periodLabel(period: TimePeriod, from: Date, to: Date) {
       return formatDate(from, { day: '2-digit', month: '2-digit', year: 'numeric' });
     case TimePeriod.WEEK:
       return (
-        formatDate(from, { day: 'numeric', month: 'long' }) +
+        formatDate(from, { day: '2-digit', month: '2-digit' }) +
         ' – ' +
-        formatDate(new Date(+to - 1), { dateStyle: 'long' })
+        formatDate(new Date(+to - 1), { day: '2-digit', month: '2-digit', year: 'numeric' })
       );
     case TimePeriod.MONTH:
       return formatDate(from, { month: 'long', year: 'numeric' });

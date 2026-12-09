@@ -18,7 +18,9 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
       ? { hour: '2-digit', minute: '2-digit' }
       : period === TimePeriod.YEAR || period === TimePeriod.QUARTER
         ? { month: 'long' }
-        : { day: 'numeric', month: 'long' };
+        : period === TimePeriod.WEEK
+          ? { day: 'numeric' }
+          : { day: 'numeric', month: 'long' };
   const max = item.intervals.reduce((value, row) => Math.max(value, Number(row.amount)), 0);
   const [selected, setSelected] = useState<number>();
   const index = selected ?? item.intervals.findIndex((row) => row.transactionCount > 0);
@@ -52,32 +54,28 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
           </div>
         </>
       )}
-      <dl className="transaction-facts statistics-facts">
+      <dl className="transaction-facts statistics-facts" aria-live="polite">
         <div>
           <dt>Потрачено всего</dt>
-          <dd>
-            <strong>{transactionAmount(item.amount, item.coinId)}</strong>
-          </dd>
+          <dd>{transactionAmount(item.amount, item.coinId)}</dd>
         </div>
         <div>
           <dt>Списаний всего</dt>
-          <dd>
-            <strong>{item.transactionCount}</strong>
-          </dd>
+          <dd>{item.transactionCount}</dd>
         </div>
+        {point && (
+          <>
+            <div>
+              <dt>Потрачено · {formatDate(new Date(point.date), options)}</dt>
+              <dd>{transactionAmount(point.amount, item.coinId)}</dd>
+            </div>
+            <div>
+              <dt>Списаний</dt>
+              <dd>{point.transactionCount}</dd>
+            </div>
+          </>
+        )}
       </dl>
-      {point && (
-        <dl className="transaction-facts statistics-facts" aria-live="polite">
-          <div>
-            <dt>Потрачено · {formatDate(new Date(point.date), options)}</dt>
-            <dd>{transactionAmount(point.amount, item.coinId)}</dd>
-          </div>
-          <div>
-            <dt>Списаний</dt>
-            <dd>{point.transactionCount}</dd>
-          </div>
-        </dl>
-      )}
     </div>
   );
 }

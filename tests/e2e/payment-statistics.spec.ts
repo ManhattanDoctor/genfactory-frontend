@@ -70,9 +70,11 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect.poll(() => filters.at(-1)?.get('userId')).toBe('98');
   await picker.selectOption('week');
   const facts = page.locator('.statistics-facts');
-  await expect(facts.first().locator('dd')).toHaveText(['15,90 GF', '1']);
-  await expect(facts.last().locator('dd')).toHaveText(['15,90 GF', '1']);
-  await expect(facts.last().locator('dt').first()).toContainText('Декабря');
+  await expect(facts.locator('dd')).toHaveText(['15,90 GF', '1', '15,90 GF', '1']);
+  await expect(facts.locator('dt').nth(2)).toHaveText('Потрачено · 7');
+  await expect(picker.locator('option:checked')).toHaveText('07.12 – 13.12.2026');
+  const columns = await facts.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length);
+  expect(columns).toBe(page.viewportSize()!.width <= 780 ? 2 : 4);
   await expect.poll(() => filters.at(-1)?.get('period')).toBe('week');
   expect(filters.at(-1)?.get('userId')).toBe('98');
   await page.getByRole('button', { name: 'Все участники' }).click();
