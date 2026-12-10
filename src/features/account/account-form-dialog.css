@@ -1,0 +1,47 @@
+.account-form-dialog .file-form {
+  gap: 16px;
+}
+.account-form-dialog .setting-field :is(input, select) {
+  width: 100%;
+  height: 44px;
+  margin: 0;
+}
+.account-form-dialog .file-form > p {
+  margin: 0;
+}
+.account-form-dialog .amount-presets {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.account-form-dialog .amount-presets button {
+  border: 1px solid rgba(244, 244, 240, 0.1);
+  border-radius: 12px;
+  min-height: 44px;
+  background: rgba(244, 244, 240, 0.03);
+  font-size: 14px;
+  font-weight: 650;
+}
+.account-form-dialog .amount-presets button[aria-pressed='true'] {
+  border-color: rgba(221, 249, 74, 0.45);
+  background: rgba(221, 249, 74, 0.1);
+  color: #ddf94a;
+}
+
+.team-payment-offer {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: var(--modal-divider);
+}
+.team-payment-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+.team-payment-controls select {
+  width: 100%;
+  height: 44px;
+  text-overflow: ellipsis;
+}

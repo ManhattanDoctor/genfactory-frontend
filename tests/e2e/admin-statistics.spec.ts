@@ -1,9 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
 import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 
 for (const allowed of [false, true]) {
   test('management statistics access and filters: ' + allowed, async ({ page }) => {
+    await page.clock.setFixedTime(new Date('2026-12-10T12:00:00Z'));
     await mockSession(page, 'admin-statistics-test');
     await page.routeWebSocket('**/socket.io/**', () => {});
     const reports: URLSearchParams[] = [];
@@ -40,7 +42,17 @@ for (const allowed of [false, true]) {
       if (url.pathname === '/api/management/paymentTransaction/statistics') {
         reports.push(url.searchParams);
         return route.fulfill({
-          json: [{ coinId: 'RUB', amount: '0', transactionCount: 0, models: [], intervals: [] }],
+          json: url.searchParams.has('groupId')
+            ? [
+                {
+                  coinId: 'RUB',
+                  amount: '1234.5',
+                  transactionCount: 1,
+                  models: [{ amount: '1234.5' }],
+                  intervals: [],
+                },
+              ]
+            : [{ coinId: 'RUB', amount: '0', transactionCount: 0, models: [], intervals: [] }],
         });
       }
       if (url.pathname === '/api/userSearch/Anna')
@@ -55,7 +67,26 @@ for (const allowed of [false, true]) {
       return;
     }
     await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
+    const csv = page.getByRole('button', { name: 'Экспорт в CSV' });
+    await expect(csv).toHaveCount(0);
     expect(reports[0].has('userId') || reports[0].has('groupId')).toBe(false);
+    const period = page.getByLabel('Период аналитики');
+    await period.selectOption('last7');
+    await expect.poll(() => reports.at(-1)?.get('from')).toBe('2026-12-03T21:00:00.000Z');
+    await period.selectOption('last30');
+    await expect.poll(() => reports.at(-1)?.get('from')).toBe('2026-11-10T21:00:00.000Z');
+    expect(reports.at(-1)?.get('to')).toBe('2026-12-10T21:00:00.000Z');
+    await period.selectOption('custom');
+    const dates = page.getByRole('group', { name: 'Даты отчёта' });
+    await dates.getByLabel('Дата начала', { exact: true }).fill('2026-11-25');
+    await dates.getByLabel('Дата окончания', { exact: true }).fill('2026-12-05');
+    await expect.poll(() => reports.at(-1)?.get('to')).toBe('2026-12-05T21:00:00.000Z');
+    expect(reports.at(-1)?.get('from')).toBe('2026-11-24T21:00:00.000Z');
+    const count = reports.length;
+    await dates.getByLabel('Дата окончания', { exact: true }).fill('2026-11-24');
+    await expect(page.getByText('Дата окончания должна быть не раньше даты начала.')).toBeVisible();
+    expect(reports).toHaveLength(count);
+    await dates.getByLabel('Дата окончания', { exact: true }).fill('2026-12-05');
     const mode = page.getByLabel('Вид отчёта');
     await mode.selectOption('user');
     const bounds = async () =>
@@ -82,8 +113,16 @@ for (const allowed of [false, true]) {
     await group.press('Enter');
     await expect.poll(() => reports.at(-1)?.get('groupId')).toBe('12');
     expect(reports.at(-1)?.has('userId')).toBe(false);
-    expect(reports.at(-1)?.get('from')).toBe(reports[0].get('from'));
-    await page.setViewportSize({ width: 390, height: 844 });
+    expect(reports.at(-1)?.get('from')).toBe('2026-11-24T21:00:00.000Z');
+    expect(reports.at(-1)?.get('to')).toBe('2026-12-05T21:00:00.000Z');
+    for (const width of [320, 390]) {
+      await page.setViewportSize({ width, height: 844 });
+      const first = await dates.getByLabel('Дата начала').boundingBox();
+      const last = await dates.getByLabel('Дата окончания').boundingBox();
+      expect(first!.y).toBe(last!.y);
+      expect(first!.x + first!.width).toBeLessThan(last!.x);
+      expect(last!.x + last!.width).toBeLessThanOrEqual(width);
+    }
     const [mobileScope, mobileSearch, mobileDate] = await bounds();
     expect(mobileScope!.y).toBeGreaterThanOrEqual(mobileSearch!.y + mobileSearch!.height);
     expect(mobileDate!.y).toBeGreaterThanOrEqual(mobileScope!.y + mobileScope!.height);
@@ -91,8 +130,33 @@ for (const allowed of [false, true]) {
     await group.fill('19');
     await page.getByRole('option', { name: /Дизайн/ }).click();
     await expect.poll(() => reports.at(-1)?.get('groupId')).toBe('19');
+    const footer = page.locator('.statistics-footer');
+    await expect(footer).toHaveCSS('border-top-style', 'solid');
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await expect(page.locator('.admin-statistics')).toHaveCSS('padding-bottom', '8px');
+      await expect(footer).toHaveCSS('padding-top', '8px');
+      await expect(footer).toHaveCSS('margin-top', '0px');
+    }
+    await page.setViewportSize({ width: 390, height: 844 });
+    const footerBox = await footer.boundingBox();
+    const buttonBox = await csv.boundingBox();
+    expect(buttonBox!.x + buttonBox!.width).toBeCloseTo(footerBox!.x + footerBox!.width, 0);
+    const [download] = await Promise.all([page.waitForEvent('download'), csv.click()]);
+    expect(download.suggestedFilename()).toBe('genfactory-group-19-2026-11-25_2026-12-05.csv');
+    const contents = await readFile((await download.path())!, 'utf8');
+    expect(contents).toContain('"По моделям";"";"Без разбивки";"12,345";"GF";""');
+    const emptyResult = page.waitForResponse((response) =>
+      decodeURIComponent(new URL(response.url()).pathname).endsWith('/groups/несуществующая'),
+    );
     await group.fill('несуществующая');
-    await expect(page.getByText('Совпадений нет.')).toBeVisible();
+    await emptyResult;
+    await expect(group).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.getByText('Совпадений нет.')).toHaveCount(0);
+    const position = await mode.boundingBox();
+    await group.fill('студ');
+    await expect(page.getByRole('option', { name: /Студия/ })).toBeVisible();
+    expect((await mode.boundingBox())?.y).toBe(position?.y);
     await expect(mode).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });

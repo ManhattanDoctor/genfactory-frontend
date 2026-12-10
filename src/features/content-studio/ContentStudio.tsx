@@ -1,3 +1,4 @@
+import { conversationTopUpEvent, openPersonalTopUp } from '../../lib/topUp';
 import { useDraftReferences } from './useDraftReferences';
 import { IconTabs } from '../../components/IconTabs';
 import { observeComposerPanelRoom } from '../../components/observeComposerPanelRoom';
@@ -54,7 +55,7 @@ import {
   type ComposerTemplate,
 } from './templateComposer';
 import { templateTimingError, syncTemplateDuration, updateFeedDuration } from './templateRecipe';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useEventCallback } from '../../lib/useEventCallback';
 import { useLocation } from 'react-router-dom';
 import { api, getSession, type IUploadProgress } from '../../lib/api';
@@ -131,7 +132,8 @@ export function ContentStudio(): ReactElement {
     if (visibleOnServer) setOutgoing(undefined);
   }, [visibleOnServer]);
   const showOutgoing = !!localMessage && !visibleOnServer;
-  const [awaitingAcceptance, setAwaitingAcceptance] = useState<object>();
+  const [awaitingAcceptance, setAwaitingAcceptance] = useState<{ scope: object; edited: boolean }>();
+  const draftRevision = useRef(0);
   const [preparingFrame, setPreparingFrame] = useState(false);
   const frameEpoch = useRef(0);
   const [uploading, setUploading] = useState(false);
@@ -539,7 +541,10 @@ export function ContentStudio(): ReactElement {
     settings: { payer: IPayer | null; fileOutput: IFileOutputSettings };
   }>();
   const generationSettings =
-    !work.id && generationDraft?.scope === draftScope ? generationDraft.settings : undefined;
+    !work.id && user
+      ? (prefs.value.generationSettings ??
+        (generationDraft?.scope === draftScope ? generationDraft.settings : undefined))
+      : undefined;
   const saveGenerationSettings = useMutation({
     scope: { id: 'generation-settings:' + draftScope },
     mutationFn: ({
@@ -561,11 +566,12 @@ export function ContentStudio(): ReactElement {
     saveGenerationSettings.isPending && saveGenerationSettings.variables?.id === work.id
       ? saveGenerationSettings.variables
       : undefined;
+  const preferredSettings = prefs.value.generationSettings ?? generationSettings;
   const payer = pendingSettings
     ? pendingSettings.value
-    : work.id
-      ? work.conversation?.payer
-      : generationSettings?.payer;
+    : preferredSettings
+      ? preferredSettings.payer
+      : work.conversation?.payer;
   const fileOutput =
     pendingSettings?.output ?? (work.id ? work.conversation?.fileOutput : generationSettings?.fileOutput);
   const studioValue = useMemo(
@@ -627,6 +633,32 @@ export function ContentStudio(): ReactElement {
   const initialStudioValue = useRef({ ...studioValue, draft: '' });
 
   const studioDraft = useDraft(`content-studio.${work.id ?? 'new'}`, studioValue, true);
+  async function changeGenerationSettings(
+    id: number | undefined,
+    output: IFileOutputSettings,
+  ): Promise<void> {
+    const value = id === undefined ? null : { type: PayerType.GROUP, id };
+    if (work.id && session)
+      await saveGenerationSettings.mutateAsync({ id: work.id, value, output, sid: session });
+    else studioDraft.changed();
+    if (!prefs.saveGenerationSettings({ payer: value, fileOutput: output })) {
+      if (!work.id) setGenerationDraft({ scope: draftScope, settings: { payer: value, fileOutput: output } });
+      throw new Error('Не удалось сохранить настройки генерации в браузере.');
+    }
+  }
+  const selectTeamPayer = useRef((id: number) => changeGenerationSettings(id, fileOutput ?? {}));
+  useLayoutEffect(() => {
+    selectTeamPayer.current = (id) => changeGenerationSettings(id, fileOutput ?? {});
+  });
+  useLayoutEffect(() => {
+    const open = (event: Event) => {
+      event.preventDefault();
+      if ((event as CustomEvent<number>).detail === work.id)
+        openPersonalTopUp((id) => selectTeamPayer.current(id));
+    };
+    window.addEventListener(conversationTopUpEvent, open);
+    return () => window.removeEventListener(conversationTopUpEvent, open);
+  }, [work.id]);
   const requiredPhotos = Math.max(0, (currentTemplate?.references?.min ?? 0) - (publicReference ? 1 : 0));
   const photoCount = attachments.filter(
     (file) => !file.isUnavailable && file.type.startsWith('image/'),
@@ -733,6 +765,7 @@ export function ContentStudio(): ReactElement {
       if (stored) restored.current = work.id;
     }
     if (!work.id && !stored) studioDraft.clear();
+    if (ownCreation) restored.current = work.id;
     createdConversation.current = undefined;
     setReadyScope(draftScope);
   }, [draftScope, readyScope, work.conversation, studioDraft.available, published.isPending]);
@@ -783,7 +816,9 @@ export function ContentStudio(): ReactElement {
     restored.current = conversation.id;
   }, [work.conversation, catalog.data, retained, mode, readyScope, draftScope]);
   const agent = defaultAssistant(work.agents);
-  const attachmentBusy = awaitingAcceptance === work.scope || uploading || preparingFrame || restoringResult;
+  const waitingForAcceptance = awaitingAcceptance?.scope === work.scope;
+  const attachmentBusy = waitingForAcceptance || uploading || preparingFrame || restoringResult;
+  const editorBusy = preparingFrame || restoringResult || readyScope !== draftScope;
   const preparingInput = loadingReference || attachmentBusy || restoringReferences?.scope === draftScope;
   const busy = saveGenerationSettings.isPending || preparingInput;
   useEffect(() => {
@@ -1043,7 +1078,8 @@ export function ContentStudio(): ReactElement {
     const submissionScope = work.scope;
     const submission = { scope: submissionScope };
     submitting.current = submission;
-    setAwaitingAcceptance(submissionScope);
+    const sentRevision = draftRevision.current;
+    setAwaitingAcceptance({ scope: submissionScope, edited: false });
     work.setError('');
     const sid = session;
     const current = () =>
@@ -1054,6 +1090,11 @@ export function ContentStudio(): ReactElement {
     try {
       const timingError = mode === 'video' ? templateTimingError(sourceDraft, duration) : undefined;
       if (timingError) throw new Error(timingError);
+      if (
+        payer?.type === PayerType.GROUP &&
+        !teams.data?.some((team) => team.id === payer.id && team.coinId === 'RUB')
+      )
+        throw new Error('Выбранный счёт команды недоступен. Выберите другой счёт.');
       if (sourceAttachments.some((item) => item.isUnavailable))
         throw new Error(
           'Референс недоступен. Выберите файл заново в библиотеке или уберите его перед отправкой.',
@@ -1192,7 +1233,7 @@ export function ContentStudio(): ReactElement {
           setTemplateStartsFresh(false);
           setTemplateVideoReference(undefined);
           if (!work.id) studioDraft.clear();
-          setDraft((value) => (value === draft ? '' : value));
+          if (draftRevision.current === sentRevision) setDraft((value) => (value === draft ? '' : value));
           setRestoringReferences(undefined);
           setAttachments((previous) =>
             previous.filter(
@@ -1310,7 +1351,7 @@ export function ContentStudio(): ReactElement {
     <GenerationOptionsPicker
       kind={mode}
       model={model}
-      disabled={busy || work.busy}
+      disabled={editorBusy}
       referenceRatio={referenceRatio}
       describe={!attachments.length && !publicReference && !currentTemplate}
       options={{
@@ -1863,16 +1904,11 @@ export function ContentStudio(): ReactElement {
                     </label>
                     <ComposerTextarea
                       inputRef={textarea}
-                      disabled={
-                        awaitingAcceptance === work.scope ||
-                        preparingFrame ||
-                        restoringResult ||
-                        readyScope !== draftScope
-                      }
+                      disabled={editorBusy}
                       id="cw-draft"
                       className="ds-field"
                       rows={2}
-                      value={draft}
+                      value={waitingForAcceptance && !awaitingAcceptance?.edited ? '' : draft}
                       placeholder={
                         mode === 'video'
                           ? 'Что происходит в ролике? Кто в кадре, куда едет камера.'
@@ -1880,7 +1916,10 @@ export function ContentStudio(): ReactElement {
                       }
                       onChange={(e) => {
                         const text = e.target.value;
-                        if (composerTemplate)
+                        draftRevision.current++;
+                        if (waitingForAcceptance && !awaitingAcceptance?.edited)
+                          setAwaitingAcceptance({ scope: work.scope, edited: true });
+                        if (composerTemplate && !waitingForAcceptance)
                           setComposerTemplate(rebaseComposerTemplate(composerTemplate, text));
                         setDraft(text);
                       }}
@@ -1917,7 +1956,7 @@ export function ContentStudio(): ReactElement {
                       mobile={false}
                       studio
                       composer
-                      disabled={busy}
+                      disabled={editorBusy}
                       label={model ? modelTitle(model) : 'Выбрать модель'}
                       selected={model ? modelKey(model) : selectedModel}
                       name={`Модель: ${model ? modelTitle(model) : selectedModel}`}
@@ -1944,16 +1983,9 @@ export function ContentStudio(): ReactElement {
                         output={fileOutput ?? {}}
                         disabled={preparingInput || (!!work.id && !work.conversation)}
                         onChange={(id, output) => {
-                          const value = id === undefined ? null : { type: PayerType.GROUP, id };
-                          if (work.id && session)
-                            saveGenerationSettings.mutate({ id: work.id, value, output, sid: session });
-                          else {
-                            studioDraft.changed();
-                            setGenerationDraft({
-                              scope: draftScope,
-                              settings: { payer: value, fileOutput: output },
-                            });
-                          }
+                          void changeGenerationSettings(id, output).catch((error: Error) =>
+                            work.setError(error.message),
+                          );
                         }}
                       />
                     )}

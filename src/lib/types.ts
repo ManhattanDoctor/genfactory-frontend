@@ -285,6 +285,7 @@ export interface IPaymentTransaction {
   coinId: string;
   userId: number;
   groupId?: number | null;
+  group?: { id: number; name: string } | null;
   createdDate: string;
   activatedDate?: string | null;
   details?: {

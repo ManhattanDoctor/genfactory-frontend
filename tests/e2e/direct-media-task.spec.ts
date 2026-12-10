@@ -163,7 +163,7 @@ for (const kind of ['image', 'video'] as const) {
               id: 3,
               name: 'Редакция',
               coinId: 'RUB',
-              budget: '450',
+              budget: '450.1299999999999999',
               memberCount: 2,
               member: { userId: 7, limit: { value: '100', period: 'day' } },
             },
@@ -180,13 +180,15 @@ for (const kind of ['image', 'video'] as const) {
       exact: true,
     });
     await expect(payer).toHaveAccessibleName('Настройки результата · Личный счёт');
-    await expect(send).toBeDisabled();
-    await form.screenshot({ path: testInfo.outputPath('personal.png') });
+    await send.click();
+    const payment = page.getByRole('dialog', { name: 'Пополнить баланс' });
+    await expect(payment.getByRole('combobox', { name: 'Счёт команды' })).toContainText(
+      'Редакция · 450,13 GF',
+    );
+    await payment.getByRole('button', { name: 'Выбрать', exact: true }).click();
+    await expect(payment).toHaveCount(0);
+    expect(state.tasks).toHaveLength(0);
     await payer.click();
-    await page
-      .getByRole('region', { name: 'Настройки результата' })
-      .getByRole('combobox', { name: 'Счёт списания' })
-      .selectOption('3');
     await expect(
       page.getByRole('region', { name: 'Настройки результата' }).getByLabel('Кому доступны результаты'),
     ).toHaveValue('personal');
@@ -203,7 +205,7 @@ for (const kind of ['image', 'video'] as const) {
     await expect(
       page
         .getByRole('region', { name: 'Настройки результата' })
-        .getByRole('option', { name: 'Редакция · 450 GF', exact: true }),
+        .getByRole('option', { name: 'Редакция · 450,13 GF', exact: true }),
     ).toHaveJSProperty('selected', true);
     await payer.click();
     expect(groupRequests).toBe(0);

@@ -1,5 +1,17 @@
+/// <reference lib="es2023.intl" />
 import { LanguageLocale } from '@ts-core/language';
 import type { ISessionGroup } from './types';
+
+const balanceFormat = new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+// The team budget is already a decimal amount in major units.
+export function formatTeamBudget(budget: string): string {
+  return balanceFormat.format(budget as `${number}`);
+}
+
+export function teamWalletLabel(team: ISessionGroup): string {
+  return team.budget == null ? team.name : `${team.name} · ${formatTeamBudget(team.budget)} GF`;
+}
 
 // Gnosis account balances and payment transactions are in minor currency units.
 // Provider cost amounts use major units and must not use this formatter.
@@ -7,11 +19,7 @@ export function formatBalance(amount: string | undefined, currency: string): str
   if (amount === undefined) return '-';
   if (!['RUB', 'USD'].includes(currency)) return amount;
   const value = Number(amount);
-  return Number.isFinite(value)
-    ? new Intl.NumberFormat('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(
-        value / 100,
-      )
-    : '-';
+  return Number.isFinite(value) ? balanceFormat.format(value / 100) : '-';
 }
 
 export function currencyLabel(currency: string): string {
@@ -25,7 +33,7 @@ const language = new LanguageLocale('ru', {
 export function teamSummary(team: ISessionGroup): string {
   const count = team.memberCount ?? (team.members?.length || undefined);
   return [
-    team.budget != null && `${team.budget} ${currencyLabel(team.coinId)}`,
+    team.budget != null && `${formatTeamBudget(team.budget)} ${currencyLabel(team.coinId)}`,
     count !== undefined && language.translate('memberCount', { count }),
   ]
     .filter(Boolean)

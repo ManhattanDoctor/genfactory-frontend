@@ -1,3 +1,5 @@
+import { ModalFooter } from '../../components/Modal';
+import { exportStatistics } from '../admin/exportStatistics';
 import { useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
@@ -10,7 +12,13 @@ import { SectionHeading } from '../../components/SectionHeading';
 import { request } from '../../lib/api';
 import { modelTitle } from '../catalog/presentation';
 import { memberName } from './memberName';
-import { formatDate, statisticsPeriod } from './statisticsPeriod';
+import {
+  formatDate,
+  statisticsPeriod,
+  statisticsRange,
+  statisticsDateInput,
+  type StatisticsSelection,
+} from './statisticsPeriod';
 import { transactionAmount } from './transactions';
 
 function SpendingChartSkeleton() {
@@ -119,10 +127,17 @@ export function PaymentStatistics({
   management?: ManagementReport;
   filters?: ReactNode;
 }) {
-  const [period, setPeriod] = useState(TimePeriod.MONTH);
+  const [selection, setSelection] = useState<StatisticsSelection>(TimePeriod.MONTH);
   const [date, setDate] = useState(() => new Date());
   const [initiator, setInitiator] = useState<number>();
-  const { from, to } = statisticsPeriod(period, 0, date);
+  const today = new Date();
+  const [start, setStart] = useState(() =>
+    statisticsDateInput(statisticsPeriod(TimePeriod.MONTH, 0, today).from),
+  );
+  const [end, setEnd] = useState(() => statisticsDateInput(today));
+  const range = statisticsRange(selection, date, start, end, today);
+  const rangeError = typeof range === 'string' ? range : undefined;
+  const { from, to, period } = typeof range === 'string' ? statisticsPeriod(TimePeriod.DAY, 0, today) : range;
   const groupId = team?.id;
   const name = (id: number) =>
     memberName(team?.members?.find((member) => member.userId === id) ?? { userId: id });
@@ -140,7 +155,7 @@ export function PaymentStatistics({
   ];
   const query = useQuery({
     queryKey: [...reportKey, initiator],
-    enabled: !management?.prompt,
+    enabled: !rangeError && !management?.prompt,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), period });
       if (management) {
@@ -189,12 +204,36 @@ export function PaymentStatistics({
             date={date}
             from={from}
             to={to}
-            onPeriodChange={setPeriod}
+            selection={selection}
+            management={!!management}
+            onPeriodChange={setSelection}
             onDateChange={setDate}
           />
         </div>
       </header>
-      {management?.prompt ? (
+      {management && selection === 'custom' && (
+        <div className="statistics-custom-range" role="group" aria-label="Даты отчёта">
+          <input
+            type="date"
+            aria-label="Дата начала"
+            value={start}
+            max={statisticsDateInput(today)}
+            onChange={(event) => setStart(event.target.value)}
+          />
+          <input
+            type="date"
+            aria-label="Дата окончания"
+            value={end}
+            max={statisticsDateInput(today)}
+            onChange={(event) => setEnd(event.target.value)}
+          />
+        </div>
+      )}
+      {rangeError ? (
+        <p className="transaction-empty" role="status">
+          {rangeError}
+        </p>
+      ) : management?.prompt ? (
         <p className="transaction-empty">{management.prompt}</p>
       ) : query.isPending ? (
         <SpendingChartSkeleton />
@@ -206,35 +245,66 @@ export function PaymentStatistics({
           </button>
         </div>
       ) : (
-        query.data.map((item) => (
-          <article key={item.coinId} className="statistics-currency">
-            {item.transactionCount === 0 ? (
-              <div className="transaction-empty">
-                <p>За этот период списаний нет.</p>
-              </div>
-            ) : (
-              <>
-                <SpendingChart
-                  key={JSON.stringify([from, period, initiator, management?.userId, management?.groupId])}
-                  item={item}
-                  period={period}
-                />
-                <ul className="statistics-list" aria-label="Расход по моделям">
-                  {item.models.map((model) => (
-                    <li key={JSON.stringify(model.reference) ?? 'unknown'}>
-                      <span>
-                        {model.reference
-                          ? modelTitle({ reference: model.reference, name: model.reference.model })
-                          : 'Без разбивки'}
-                      </span>
-                      <b>{transactionAmount(model.amount, item.coinId)}</b>
-                    </li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </article>
-        ))
+        <>
+          {query.data.map((item) => (
+            <article key={item.coinId} className="statistics-currency">
+              {item.transactionCount === 0 ? (
+                <div className="transaction-empty">
+                  <p>За этот период списаний нет.</p>
+                </div>
+              ) : (
+                <>
+                  <SpendingChart
+                    key={JSON.stringify([
+                      from,
+                      to,
+                      period,
+                      initiator,
+                      management?.userId,
+                      management?.groupId,
+                    ])}
+                    item={item}
+                    period={period}
+                  />
+                  <ul className="statistics-list" aria-label="Расход по моделям">
+                    {item.models.map((model) => (
+                      <li key={JSON.stringify(model.reference) ?? 'unknown'}>
+                        <span>
+                          {model.reference
+                            ? modelTitle({ reference: model.reference, name: model.reference.model })
+                            : 'Без разбивки'}
+                        </span>
+                        <b>{transactionAmount(model.amount, item.coinId)}</b>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              )}
+            </article>
+          ))}
+          {management && query.data.some((item) => item.transactionCount > 0) && (
+            <ModalFooter className="statistics-footer">
+              <button
+                type="button"
+                className="button"
+                onClick={() =>
+                  exportStatistics(
+                    query.data,
+                    from,
+                    to,
+                    management.groupId !== undefined
+                      ? 'group-' + management.groupId
+                      : management.userId !== undefined
+                        ? 'user-' + management.userId
+                        : 'all',
+                  )
+                }
+              >
+                Экспорт в CSV
+              </button>
+            </ModalFooter>
+          )}
+        </>
       )}
     </section>
   );

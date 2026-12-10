@@ -187,7 +187,6 @@ export function ModelPickerList({
             </Fragment>
           );
         })}
-        {!matches.length && <p role="status">Модели не найдены.</p>}
       </div>
     </div>
   );

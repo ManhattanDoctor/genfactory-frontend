@@ -3,7 +3,7 @@ import { SectionHeading } from '../../components/SectionHeading';
 import { PayerType } from '../../../.gnosis-client/group/Payer';
 import { mediaEstimateRequest } from '../../components/GenerationEstimate';
 import { GenerationSettingsButton } from '../../components/GenerationSettingsButton';
-import { userBalanceError } from '../../lib/errorMessages';
+import { needsPersonalTopUp, userBalanceError } from '../../lib/errorMessages';
 import { showNotification } from '../../components/Notification';
 import { isLibraryFile } from '../../lib/files';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
@@ -130,8 +130,9 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       : undefined;
   const conversationId = legacy ? previewConversationId : undefined;
   const scope = `${auth.user?.id}:${location.pathname}:${location.search}`;
-  const [payment, setPayment] = useState<{ scope: string; groupId: number }>();
-  const payerId = payment?.scope === scope ? payment.groupId : undefined;
+  const generationSettings = !legacy && auth.user ? prefs.value.generationSettings : undefined;
+  const payerId = generationSettings?.payer?.id;
+  const directOutput = generationSettings?.fileOutput ?? {};
   const teams = auth.groups;
   const wallets = teams.data?.filter((team) => team.coinId === 'RUB') ?? [];
   const wallet = wallets.find((team) => team.id === payerId);
@@ -741,6 +742,17 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (payerId && message === userBalanceError) return 'Недостаточно средств на счёте команды.';
     return message;
   };
+  const selectTeamPayer = (id: number) => {
+    const saved = prefs.update((current) => ({
+      ...current,
+      generationSettings: {
+        payer: { type: PayerType.GROUP, id },
+        fileOutput: current.generationSettings?.fileOutput ?? {},
+      },
+    }));
+    if (!saved) throw new Error('Не удалось сохранить настройки генерации в браузере.');
+    setError('');
+  };
   const personalBalanceEmpty =
     !payerId && !legacy && auth.balances.RUB !== undefined && Number(auth.balances.RUB) <= 0;
   const imageBlockedReason =
@@ -792,7 +804,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (referenceError || !model || busy || uploading || submitting.current) return;
     if (imageBlockedReason) {
       setError(imageBlockedReason);
-      if (personalBalanceEmpty) openPersonalTopUp();
+      if (personalBalanceEmpty) openPersonalTopUp(selectTeamPayer);
       return;
     }
     if (legacy && idParam && !conversation) {
@@ -914,7 +926,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           ...body,
           isSaveResult: true,
           ...(payerId ? { payer: { type: PayerType.GROUP, id: payerId } } : {}),
-          fileOutput: fileOutput.value,
+          fileOutput: directOutput,
           task: {
             ...body.task,
             references: references.map((file) => ({ type: FileReferenceType.FILE, id: file.id })),
@@ -973,6 +985,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         setTemplateVideoReference(undefined);
         void pending.catch((error) => {
           if (!current() || clearedSubmission.current !== taskBody.task.session) return;
+          if (!payerId && needsPersonalTopUp(error)) openPersonalTopUp(selectTeamPayer);
           setError(imageSendError(error));
           if (![submittedEditor, clearedEditor].includes(editorSnapshot.current)) return;
           setPrompt(prompt);
@@ -1160,12 +1173,14 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
               teams={teams.data ?? []}
               balance={auth.balances.RUB}
               value={payerId}
-              output={fileOutput.value}
+              output={directOutput}
               disabled={busy || uploading}
               onChange={(groupId, output) => {
-                setPayment(groupId === undefined ? undefined : { scope, groupId });
-                fileOutput.onChange(output);
-                setError('');
+                const saved = prefs.saveGenerationSettings({
+                  payer: groupId === undefined ? null : { type: PayerType.GROUP, id: groupId },
+                  fileOutput: output,
+                });
+                setError(saved ? '' : 'Не удалось сохранить настройки генерации в браузере.');
               }}
             />
           )

@@ -1,7 +1,7 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { TimePeriod } from '../../../.gnosis-client/coin/TimePeriod';
 import { SelectControl } from '../../components/SelectControl';
-import { formatDate, shiftStatisticsDate } from './statisticsPeriod';
+import { formatDate, shiftStatisticsDate, reportRanges, type StatisticsSelection } from './statisticsPeriod';
 
 const periods: Record<TimePeriod, string> = {
   [TimePeriod.DAY]: 'День',
@@ -39,6 +39,8 @@ export function StatisticsPeriodPicker({
   date,
   from,
   to,
+  selection,
+  management,
   onPeriodChange,
   onDateChange,
 }: {
@@ -46,37 +48,50 @@ export function StatisticsPeriodPicker({
   date: Date;
   from: Date;
   to: Date;
-  onPeriodChange: (value: TimePeriod) => void;
+  selection: StatisticsSelection;
+  management: boolean;
+  onPeriodChange: (value: StatisticsSelection) => void;
   onDateChange: (value: Date) => void;
 }) {
+  const calendarMode = !(selection in reportRanges);
   const move = (direction: number) =>
     onDateChange(new Date(Math.min(+shiftStatisticsDate(period, direction, date), Date.now())));
   return (
     <div className="statistics-date-navigation" role="group" aria-label="Выбор даты">
-      <button type="button" className="icon-button" aria-label="Предыдущий период" onClick={() => move(-1)}>
-        <ChevronLeft />
-      </button>
+      {calendarMode && (
+        <button type="button" className="icon-button" aria-label="Предыдущий период" onClick={() => move(-1)}>
+          <ChevronLeft />
+        </button>
+      )}
       <SelectControl
         aria-label="Период аналитики"
-        value=""
-        onChange={(event) => onPeriodChange(event.target.value as TimePeriod)}
+        value={calendarMode ? '' : selection}
+        onChange={(event) => onPeriodChange(event.target.value as StatisticsSelection)}
       >
-        <option value="">{periodLabel(period, from, to)}</option>
+        {calendarMode && <option value="">{periodLabel(period, from, to)}</option>}
         {(Object.keys(periods) as TimePeriod[]).map((value) => (
-          <option key={value} value={value} disabled={value === period}>
+          <option key={value} value={value} disabled={value === selection}>
             {periods[value]}
           </option>
         ))}
+        {management &&
+          Object.entries(reportRanges).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
       </SelectControl>
-      <button
-        type="button"
-        className="icon-button"
-        aria-label="Следующий период"
-        disabled={+to > Date.now()}
-        onClick={() => move(1)}
-      >
-        <ChevronRight />
-      </button>
+      {calendarMode && (
+        <button
+          type="button"
+          className="icon-button"
+          aria-label="Следующий период"
+          disabled={+to > Date.now()}
+          onClick={() => move(1)}
+        >
+          <ChevronRight />
+        </button>
+      )}
     </div>
   );
 }

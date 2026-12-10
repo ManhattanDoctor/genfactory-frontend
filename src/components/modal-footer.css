@@ -7,22 +7,26 @@ dialog.modal :is(.template-create-body, .prompt-view, .media-answer-body) {
   padding-inline-end: var(--modal-gutter);
 }
 
-dialog.modal .modal-footer {
-  position: sticky;
-  bottom: calc(-1 * var(--modal-padding));
-  z-index: 10;
-  flex: none;
+dialog.modal .modal-footer,
+.statistics-footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
   gap: 12px;
+  border-top: var(--modal-divider);
+}
+dialog.modal .modal-footer {
+  position: sticky;
+  bottom: calc(-1 * var(--modal-padding));
+  z-index: 10;
+  flex: none;
   margin: 20px calc(-1 * var(--modal-padding)) calc(-1 * var(--modal-padding));
   padding: 16px var(--modal-gutter);
-  border-top: var(--modal-divider);
   background: #17181b;
 }
-dialog:is(.modal, .gf-detail) :is(.modal-head, .modal-footer, .gf-detail-bar) {
+dialog:is(.modal, .gf-detail) :is(.modal-head, .modal-footer, .gf-detail-bar),
+.statistics-footer {
   border-image-source: linear-gradient(
     to right,
     transparent var(--gf-divider-inset),

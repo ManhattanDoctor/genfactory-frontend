@@ -177,7 +177,7 @@ for (const administrator of [true, false]) {
       page.getByRole('tabpanel', { name: 'Команды' }).getByRole('link', { name: /^Студия/ }),
     ).toBeVisible();
     const summary = page.locator('.team-list-item .gf-model-summary');
-    await expect(summary).toHaveText('50 GF · 2 участника');
+    await expect(summary).toHaveText('50,00 GF · 2 участника');
     expect(await typography('Ваш аккаунт')).toEqual(primaryStyle);
     expect(await typography('Команды')).toEqual(listStyle);
     expect(startupRequests).toEqual(['/genfactory/api/session', '/genfactory/api/session']);
@@ -219,7 +219,13 @@ for (const administrator of [true, false]) {
     await page.getByLabel('Название команды').fill('Новая команда');
     await page.getByRole('button', { name: 'Создать', exact: true }).click();
     const teamTabs = page.getByRole('tablist', { name: 'Разделы команды' }).getByRole('tab');
-    await expect(teamTabs).toHaveText(['Операции', 'Аналитика', 'Участники', 'Приглашения']);
+    await expect(teamTabs).toHaveText([
+      'Операции',
+      'Аналитика',
+      'Участники',
+      'Приглашения',
+      'Журнал действий',
+    ]);
     await expect(teamTabs.first()).toHaveAttribute('aria-selected', 'true');
     await page.getByRole('tab', { name: 'Участники' }).click();
     await page.getByRole('button', { name: 'Добавить участника' }).click();
@@ -287,7 +293,7 @@ for (const administrator of [true, false]) {
     await transfer.click();
     await expect(dialog).toHaveCount(0);
     const balance = page.locator('.balance-card .balance-row');
-    await expect(balance.locator('strong')).toHaveText('62.50');
+    await expect(balance.locator('strong')).toHaveText('62,50');
     await expect(balance.locator('span')).toHaveText('GF');
     await expect(page.locator('.gf-account-meta')).toContainText('87,75 GF');
     expect(transfers).toEqual([
@@ -301,7 +307,7 @@ for (const administrator of [true, false]) {
     await amount.fill('10');
     await transfer.click();
     await expect(dialog).toHaveCount(0);
-    await expect(balance.locator('strong')).toHaveText('52.50');
+    await expect(balance.locator('strong')).toHaveText('52,50');
     await expect(page.locator('.gf-account-meta')).toContainText('97,75 GF');
     expect(transfers.at(-1)).toMatchObject({
       groupId: 4,

@@ -75,6 +75,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await page.getByRole('button', { name: 'Предыдущий период' }).click();
   const picker = page.getByRole('combobox', { name: 'Период аналитики' });
   await expect(picker.locator('option:checked')).toContainText('Ноябрь');
+  await expect(picker.locator('option[value=custom]')).toHaveCount(0);
   await picker.selectOption('day');
   await expect(picker.locator('option:checked')).toHaveText('09.11.2026');
   await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
@@ -101,6 +102,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   expect(columns).toBe(page.viewportSize()!.width <= 780 ? 2 : 4);
   await expect.poll(() => filters.at(-1)?.get('period')).toBe('week');
   expect(filters.at(-1)?.get('userId')).toBe('98');
+  await expect(picker.locator('option[value=custom]')).toHaveCount(0);
   await picker.selectOption('day');
   await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
   await expect(page.locator('.statistics-facts')).toHaveCount(0);

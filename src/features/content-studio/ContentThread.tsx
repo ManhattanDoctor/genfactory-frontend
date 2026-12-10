@@ -1,5 +1,5 @@
 import { needsPersonalTopUp } from '../../lib/errorMessages';
-import { openPersonalTopUp } from '../../lib/topUp';
+import { openConversationTopUp } from '../../lib/topUp';
 import { GROUP_FALLBACK_NOTICE } from '../../lib/files';
 import { GenerationPendingCard } from '../../components/GenerationPendingCard';
 import { useOlderMessages } from './useOlderMessages';
@@ -422,7 +422,7 @@ export function ContentThread({
           {needsPersonalTopUp(conversation.error) && (
             <>
               {' '}
-              <button type="button" className="button" onClick={openPersonalTopUp}>
+              <button type="button" className="button" onClick={() => openConversationTopUp(conversation.id)}>
                 Пополнить
               </button>
             </>

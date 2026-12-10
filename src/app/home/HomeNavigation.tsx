@@ -123,12 +123,17 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
               {nav('library', '/library', 'Библиотека')}
               {nav('history', '/artifacts', 'История')}
             </div>
-            {(auth.canEditTemplates || auth.canGrantCredits || auth.canViewStatistics) && (
+            {(auth.canEditTemplates ||
+              auth.canGrantCredits ||
+              auth.canViewStatistics ||
+              auth.hasPermission('action', 'list')) && (
               <>
                 <div className="gf-nav-divider" />
                 <div className="gf-nav-section" role="group" aria-label="Администрирование">
                   <div className="gf-nav-section-title">Администрирование</div>
                   {auth.canEditTemplates && nav('templates', '/admin/templates', 'Шаблоны')}
+                  {auth.hasPermission('action', 'list') &&
+                    nav('history', '/admin/actions', 'Журнал действий')}
                   {auth.canViewStatistics && nav('statistics', '/admin/statistics', 'Аналитика')}
                   {auth.canGrantCredits && nav('wallet', '/admin/credits', 'Выдача кредитов')}
                 </div>

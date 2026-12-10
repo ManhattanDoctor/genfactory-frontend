@@ -16,6 +16,8 @@ import {
   breakdown,
   conversationLink,
   direction,
+  isGroupCharge,
+  transactionBalance,
   transactionAmount,
   transactionTitle,
   transactionFacts,
@@ -34,6 +36,8 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
   const [page, setPage] = useState(0);
   const [kind, setKind] = useState('all');
   const account = groupId === undefined ? 'PR-00' : 'GR-00';
+  const operationDirection = (t: Parameters<typeof direction>[0]) =>
+    direction(t, team || isGroupCharge(t) ? 'GR-00' : 'PR-00');
   const [since, setSince] = useState('');
   const [period, setPeriod] = useState('all');
   const query = useQuery({
@@ -45,18 +49,12 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
       since,
     ],
     queryFn: async ({ signal }) => {
-      const data = await api.transactions(
-        userId,
-        page,
-        { direction: kind, currency, since },
-        signal,
-        groupId,
-      );
+      const data = await api.transactions(page, { direction: kind, currency, since }, signal, groupId);
       if (
         data.items.some(
           (t) =>
             (groupId === undefined ? t.userId !== userId : t.groupId !== groupId) ||
-            direction(t, account) === 'other',
+            operationDirection(t) === 'other',
         )
       )
         throw new Error('Сервер вернул операции другого счёта. История не отображена.');
@@ -146,7 +144,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
               const hasDetails = showExactAmount || facts.length > 0;
               const created = new Date(t.createdDate).toLocaleString('ru-RU');
               const activated = t.activatedDate && new Date(t.activatedDate).toLocaleString('ru-RU');
-              const expense = direction(t, account) === 'expense';
+              const expense = operationDirection(t) === 'expense';
               return (
                 <li key={t.id} className="transaction-row">
                   <div className="transaction-main">
@@ -172,9 +170,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
                             )}
                           </p>
                         )}
-                        {groupId === undefined && t.groupId && (
-                          <p className="small muted">Группа №{t.groupId}</p>
-                        )}
+                        {groupId === undefined && <p className="small muted">{transactionBalance(t)}</p>}
                       </div>
                       {(link || hasDetails) && (
                         <div className="transaction-actions">

@@ -18,11 +18,6 @@ export function useSearchOptions<T>(session: string, path: string, input: string
     retry: false,
   });
   const options = suggesting ? (matches.data ?? []) : [];
-  const status =
-    suggesting && matches.isError
-      ? 'Подсказки недоступны.'
-      : suggesting && matches.isSuccess && !options.length
-        ? 'Совпадений нет.'
-        : undefined;
+  const status = suggesting && matches.isError ? 'Подсказки недоступны.' : undefined;
   return { options, status, onFocusChange: setFocused };
 }

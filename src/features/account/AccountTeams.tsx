@@ -1,6 +1,7 @@
 import type { GroupBudgetSource } from '../../../.gnosis-client/api/group/IGroupBudgetAddDto';
 import { PaymentStatistics } from './PaymentStatistics';
-import { ChartColumn } from 'lucide-react';
+import ActionJournal from './ActionJournal';
+import { ChartColumn, History } from 'lucide-react';
 import { IconTabs } from '../../components/IconTabs';
 import { AccountBalanceCard } from './AccountBalanceCard';
 import { PickerOptionLabel } from '../catalog/PickerOptionLabel';
@@ -37,7 +38,14 @@ import { LoadingRows } from '../../components/Skeleton';
 import { UserAvatar } from '../../components/UserAvatar';
 import { UserSearch } from '../../components/UserSearch';
 import { showNotification } from '../../components/Notification';
-import { currencyLabel, formatBalance, groupLimitPeriods, minorUnits, teamSummary } from '../../lib/money';
+import {
+  currencyLabel,
+  formatBalance,
+  formatTeamBudget,
+  groupLimitPeriods,
+  minorUnits,
+  teamSummary,
+} from '../../lib/money';
 
 import type { GroupInvitation } from '../../../.gnosis-client/group/GroupInvitation';
 
@@ -111,11 +119,12 @@ export function AccountTeams({
   );
 }
 
-const teamTabs = [
+const tabs = [
   { key: 'operations', name: 'Операции', icon: <ReceiptText aria-hidden /> },
   { key: 'statistics', name: 'Аналитика', icon: <ChartColumn aria-hidden /> },
   { key: 'members', name: 'Участники', icon: <Users aria-hidden /> },
   { key: 'invitations', name: 'Приглашения', icon: <Mail aria-hidden /> },
+  { key: 'actions', name: 'Журнал действий', icon: <History aria-hidden /> },
 ] as const;
 
 export function AccountTeamPage({ id, userId, session }: { id: number; userId: number; session: string }) {
@@ -149,6 +158,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
       showNotification('Команда удалена');
     },
   });
+  const teamTabs = tabs.filter((item) => isOwner || item.key !== 'actions');
   const selectedTab = teamTabs.find((item) => location.hash === '#' + item.key)?.key ?? 'operations';
   const tab = canManageBudget ? selectedTab : 'members';
   const canSearch = hasPermission('user', 'search');
@@ -218,7 +228,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
             </section>
             <AccountBalanceCard
               title="Баланс"
-              balances={[[team.coinId, team.budget ?? '—']]}
+              balances={[[team.coinId, team.budget == null ? '—' : formatTeamBudget(team.budget)]]}
               refreshLabel="Обновить баланс команды"
               onRefresh={async () => (await detail.refetch()).isSuccess}
               topUpLabel="Пополнить баланс команды"
@@ -300,6 +310,15 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
           )}
           {tab === 'invitations' && (
             <TeamInvitations team={team} session={session} userId={userId} onEdit={setEditor} />
+          )}
+          {tab === 'actions' && isOwner && (
+            <ActionJournal
+              key={team.id}
+              session={session}
+              userId={userId}
+              groupId={team.id}
+              members={team.members ?? []}
+            />
           )}
           {tab === 'statistics' && canManageBudget && (
             <PaymentStatistics key={team.id} team={team} userId={userId} />

@@ -3,7 +3,7 @@ import { GenerationEstimate, type GenerationEstimateRequest } from './Generation
 import { createPortal } from 'react-dom';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { Folder, UserRound, UsersRound } from 'lucide-react';
-import { formatBalance } from '../lib/money';
+import { formatBalance, teamWalletLabel } from '../lib/money';
 import type { IFileOutputSettings, ISessionGroup } from '../lib/types';
 import { SelectControl } from './SelectControl';
 import { FileOutputFields } from './FileOutputEditor';
@@ -114,8 +114,7 @@ export function GenerationSettingsButton({
                       )}
                       {wallets.map((team) => (
                         <option key={team.id} value={team.id}>
-                          {team.name}
-                          {team.budget != null && ` · ${team.budget} GF`}
+                          {teamWalletLabel(team)}
                         </option>
                       ))}
                     </SelectControl>

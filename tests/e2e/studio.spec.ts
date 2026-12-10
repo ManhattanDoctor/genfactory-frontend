@@ -181,15 +181,17 @@ async function mockApi(page: Page, signedIn = true) {
     });
   });
   if (signedIn)
-    await page.addInitScript((token) => {
-      if (location.origin !== 'http://127.0.0.1:5173' || sessionStorage.getItem('test.auth.initialized'))
-        return;
-      sessionStorage.setItem('test.auth.initialized', 'true');
-      if (!localStorage.getItem('genfactory.keycloak.tokens')) {
-        localStorage.setItem('genfactory.keycloak.tokens', JSON.stringify({ id: 'test-session', token }));
-        localStorage.setItem('genfactory.session', 'test-session');
-      }
-    }, authTokens());
+    await page.addInitScript(
+      ({ origin, token }) => {
+        if (location.origin !== origin || sessionStorage.getItem('test.auth.initialized')) return;
+        sessionStorage.setItem('test.auth.initialized', 'true');
+        if (!localStorage.getItem('genfactory.keycloak.tokens')) {
+          localStorage.setItem('genfactory.keycloak.tokens', JSON.stringify({ id: 'test-session', token }));
+          localStorage.setItem('genfactory.session', 'test-session');
+        }
+      },
+      { origin: new URL(test.info().project.use.baseURL!).origin, token: authTokens() },
+    );
   await page.route('https://sso.example.test/**', (route) =>
     route.fulfill({ contentType: 'text/html', body: '<h1>SSO logout</h1>' }),
   );
@@ -508,15 +510,16 @@ test('model choices and options scroll inside their panels across media workspac
 
 test('session supplies teams across workspaces without duplicate reads', async ({ page }) => {
   await mockApi(page);
+  let userId = 7;
   const reads: string[] = [];
   const paths = ['/genfactory/api/session', '/api/group', '/api/init', '/api/openId/resources'];
   await page.route('**/genfactory/api/session', (route) =>
     route.fulfill({
       json: {
-        user: { id: 7 },
+        user: { id: userId },
         balances: { RUB: '1000' },
         resources: { gnosis: [], genfactory: [] },
-        groups: [{ id: 3, name: 'Редакция', ownerId: 7, coinId: 'RUB', budget: '100' }],
+        groups: [{ id: 3, name: 'Редакция', ownerId: 7, coinId: 'RUB', budget: '100.0050000000000001' }],
       },
     }),
   );
@@ -534,10 +537,39 @@ test('session supplies teams across workspaces without duplicate reads', async (
     await expect(page).toHaveURL(new RegExp(path + '$'));
     const settings = page.getByRole('button', { name: /^Настройки результата/ });
     await settings.click();
-    await expect(page.getByRole('combobox', { name: 'Счёт списания' })).toContainText('Редакция');
+    const wallet = page.getByRole('combobox', { name: 'Счёт списания' });
+    const tags = page.getByLabel('Теги результатов через запятую');
+    await expect(wallet).toContainText('Редакция · 100,01 GF');
+    if (path === '/image') {
+      await wallet.selectOption('3');
+      await tags.fill('Черновик');
+    }
+    await expect(wallet).toHaveValue('3');
+    await expect(tags).toHaveValue('Черновик');
     await page.keyboard.press('Escape');
   }
   expect(reads).toEqual(['/genfactory/api/session']);
+  const settings = page.getByRole('button', { name: /^Настройки результата/ });
+  const wallet = page.getByRole('combobox', { name: 'Счёт списания' });
+  for (const id of [8, 7]) {
+    userId = id;
+    const sessionId = id === 7 ? 'test-session' : 'second-user';
+    await page.evaluate(
+      ({ sessionId, token }) => {
+        localStorage.setItem('genfactory.session', sessionId);
+        localStorage.setItem('genfactory.keycloak.tokens', JSON.stringify({ id: sessionId, token }));
+      },
+      { sessionId, token: authTokens(sessionId) },
+    );
+    await page.goto('/video');
+    await settings.click();
+    await expect(wallet).toHaveValue(id === 7 ? '3' : 'personal');
+    await expect(page.getByLabel('Теги результатов через запятую')).toHaveValue(id === 7 ? 'Черновик' : '');
+  }
+  await wallet.selectOption('personal');
+  await page.reload();
+  await settings.click();
+  await expect(wallet).toHaveValue('personal');
 });
 
 test('content studio saves team access for the conversation', async ({ page }) => {
@@ -1235,6 +1267,11 @@ for (const payer of ['USER', 'GROUP'] as const) {
     page,
   }) => {
     const state = await mockApi(page);
+    await mockTeams(page, [
+      { id: 3, name: 'Редакция', coinId: CoinId.RUB, budget: '450' },
+      { id: 4, name: 'Студия', coinId: CoinId.RUB, budget: '100' },
+      { id: 5, name: 'Пустой счёт', coinId: CoinId.RUB, budget: '0' },
+    ]);
     const conversation: IConversation = { ...savedConversation(), status: 'LOADING' };
     state.conversations.push(conversation);
     state.messages.set(conversation.id, [
@@ -1258,7 +1295,12 @@ for (const payer of ['USER', 'GROUP'] as const) {
     const dialog = page.getByRole('dialog', { name: 'Пополнить баланс' });
     if (payer === 'USER') {
       await expect(dialog).toBeVisible();
-      await dialog.getByRole('button', { name: 'Закрыть' }).first().click();
+      const team = dialog.getByRole('combobox', { name: 'Счёт команды' });
+      await expect(team.getByRole('option')).toHaveCount(2);
+      await team.selectOption('4');
+      await dialog.getByRole('button', { name: 'Выбрать', exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect.poll(() => conversation.payer?.id).toBe(4);
     }
     await expect(page.getByRole('alert')).toContainText(
       payer === 'USER' ? 'личном счёте' : 'средств команды',
@@ -1269,6 +1311,18 @@ for (const payer of ['USER', 'GROUP'] as const) {
     );
     await expect(dialog).toHaveCount(0);
     expect(state.sends).toHaveLength(0);
+    if (payer === 'USER') {
+      state.conversations.push(savedConversation(102));
+      for (const path of ['/image', '/video', '/chat', '/chat?conversation=102']) {
+        await page.goto(path);
+        await page.getByRole('button', { name: 'Настройки результата · Командный счёт' }).click();
+        await expect(page.getByRole('combobox', { name: 'Счёт списания' })).toHaveValue('4');
+        await page.keyboard.press('Escape');
+      }
+      await page.locator('#cw-draft').fill('Новая генерация с командного счёта');
+      await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+      await expect.poll(() => state.sends[0]?.settings.payer).toEqual({ type: 'GROUP', id: 4 });
+    }
   });
 }
 
@@ -2766,25 +2820,26 @@ test('a template can start a new work while another image task is still pending'
 });
 
 test(
-  'balance history shows exact costs and sends numeric date filters with owner scope and pagination',
+  'balance history shows exact costs and sends date filters with session scope and pagination',
   { tag: '@smoke' },
   async ({ page }) => {
     await mockApi(page);
-    const requests: { page: number; conditions: any }[] = [];
+    const requests: URLSearchParams[] = [];
     await page.route('**/api/paymentTransaction?*', (route) => {
       const url = new URL(route.request().url());
-      const conditions = JSON.parse(url.searchParams.get('conditions')!);
       const index = Number(url.searchParams.get('pageIndex'));
-      requests.push({ page: index, conditions });
+      requests.push(url.searchParams);
       return route.fulfill({
         json: {
           ...pagination([
             {
               id: 242 + index,
               userId: 7,
-              type: 'TASK_PURCHASE',
+              type: 'GROUP_TASK_PURCHASE',
+              groupId: 5,
+              group: { id: 5, name: 'Студия' },
               debet: 'CO-00',
-              credit: 'PR-00',
+              credit: 'GR-00',
               coinId: 'RUB',
               amount: '965.16',
               createdDate: file.createdDate,
@@ -2815,6 +2870,7 @@ test(
     });
     await page.goto('/account');
     const history = page.locator('#balance-history');
+    await expect(history.getByText('Команда «Студия»', { exact: true })).toBeVisible();
     await expect(history.getByText('−9,65 GF', { exact: true })).toBeVisible();
     await history.getByRole('button', { name: 'Детали', exact: true }).click();
     await expect(history.getByText('9,6516 GF', { exact: true })).toBeVisible();
@@ -2842,16 +2898,16 @@ test(
     );
     expect(Math.abs(bottom - 25)).toBeLessThanOrEqual(1); // 24px gutter and the card border.
     await history.getByRole('button', { name: 'Следующая страница' }).click();
-    await expect.poll(() => requests.at(-1)?.page).toBe(1);
+    await expect.poll(() => requests.at(-1)?.get('pageIndex')).toBe('1');
     await history.getByLabel('Период', { exact: true }).selectOption('7');
-    await expect.poll(() => requests.at(-1)?.page).toBe(0);
-    await expect.poll(() => typeof requests.at(-1)?.conditions.createdDate?.value).toBe('number');
-    expect(requests.at(-1)!.conditions.createdDate.value).toBeGreaterThan(Date.now() - 8 * 86400000);
-    expect(requests.every((r) => r.conditions.userId === 7)).toBe(true);
+    await expect.poll(() => requests.at(-1)?.get('pageIndex')).toBe('0');
+    await expect.poll(() => requests.at(-1)?.has('from')).toBe(true);
+    expect(Date.parse(requests.at(-1)!.get('from')!)).toBeGreaterThan(Date.now() - 8 * 86400000);
+    expect(requests.every((r) => r.get('scope') === 'mine' && !r.has('userId'))).toBe(true);
     await history.getByLabel('Операции', { exact: true }).selectOption('expense');
-    await expect.poll(() => requests.at(-1)?.conditions.credit).toBe('PR-00');
+    await expect.poll(() => requests.at(-1)?.get('direction')).toBe('expense');
     await expect(history.getByLabel('Валюта', { exact: true })).toHaveCount(0);
-    await expect.poll(() => requests.at(-1)?.conditions.coinId).toBe('RUB');
+    await expect.poll(() => requests.at(-1)?.get('coinId')).toBe('RUB');
   },
 );
 
@@ -4394,7 +4450,9 @@ for (const path of ['/chat', '/chat?conversation=101']) {
     });
     await page.goto(path);
     const bubble = page.locator('.cw-thread .as-ask').filter({ hasText: text });
-    await page.locator('#cw-draft').fill(text);
+    await page.getByRole('button', { name: 'Видео', exact: true }).click();
+    const draft = page.locator('#cw-draft');
+    await draft.fill(text);
     await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
     try {
       await expect(bubble).toBeVisible();
@@ -4402,6 +4460,13 @@ for (const path of ['/chat', '/chat?conversation=101']) {
       loadHistory();
       await expect(bubble).toHaveCount(existing ? 2 : 1);
       await expect(page.locator('.cw-thread')).toContainText('Отправляется…');
+      await expect(draft).toHaveValue('');
+      await draft.fill('Черновик второго запроса');
+      await expect(page.getByRole('button', { name: /^Модель:/ })).toBeEnabled();
+      await page.locator('.image-aspect-trigger').click();
+      await expect(page.getByRole('dialog', { name: 'Настройки', exact: true })).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('button', { name: 'Отправить запрос', exact: true })).toBeDisabled();
       expect(state.sends).toHaveLength(0);
     } finally {
       loadHistory();
@@ -4410,6 +4475,7 @@ for (const path of ['/chat', '/chat?conversation=101']) {
     await expect(page.locator('.cw-thread .as-bot').last()).toContainText('Готово', { timeout: 30000 });
     await expect(bubble).toHaveCount(existing ? 2 : 1);
     await expect(page.locator('.cw-thread')).not.toContainText('Отправляется…');
+    await expect(draft).toHaveValue('Черновик второго запроса');
     expect(state.sends).toHaveLength(1);
   });
 }
@@ -4428,7 +4494,7 @@ test('Studio keeps the draft if the server has not confirmed acceptance', async 
   const button = page.getByRole('button', { name: 'Отправить запрос', exact: true });
   await expect(button).toBeEnabled();
   await button.click();
-  await expect(page.getByRole('alert')).toContainText('Не удалось получить ответ от сервера.');
+  await expect(page.getByRole('alert')).toContainText('Проверьте историю перед повторной отправкой.');
   await expect(page.locator('#cw-draft')).toHaveValue('Подготовь сценарий');
   expect(attempts).toBe(1);
   expect(state.sends).toHaveLength(0);
@@ -8061,7 +8127,8 @@ for (const existing of [true, false]) {
       state.messages.get(id)![0].text = sent.text;
       emit();
       await expect(page.getByText('Предыдущий ответ', { exact: true })).toBeVisible();
-      await expect(page.locator('#cw-draft')).toHaveValue('Измени фон');
+      await expect(page.getByRole('button', { name: 'Отправить запрос', exact: true })).toBeDisabled();
+      await expect(page.locator('.cw-files .composer-attachment')).toHaveCount(1);
     }
     state.messages.set(id, [
       ...(state.messages.get(id) || []),

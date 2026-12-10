@@ -6,7 +6,7 @@ import type { ReactElement } from 'react';
 import { OpenConversation } from './OpenConversation';
 import { AppUpdateNotice } from '../components/AppUpdateNotice';
 import { PaymentDialog } from '../features/account/PaymentDialog';
-import { topUpEvent } from '../lib/topUp';
+import { topUpEvent, type SelectTeamPayer } from '../lib/topUp';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { HomeShell } from './home/HomeNavigation';
@@ -42,11 +42,13 @@ import { useAuth } from '../features/auth/AuthProvider';
 const AuthCallback = lazy(() =>
   import('../features/auth/AuthCallback').then((m) => ({ default: m.AuthCallback })),
 );
+const ActionJournal = lazy(() => import('../features/account/ActionJournal'));
 const AdminStatistics = lazy(() => import('../features/admin/AdminStatistics'));
 const AdminTemplates = lazy(() => import('../features/admin/AdminTemplates'));
 const AdminCredits = lazy(() => import('../features/admin/AdminCredits'));
 const privatePaths = new Set([
   '/admin/credits',
+  '/admin/actions',
   '/admin/statistics',
   '/admin/templates',
   '/artifacts',
@@ -68,13 +70,27 @@ function AccessError({ children }: { children: string }): ReactElement {
 
 export function App(): ReactElement {
   const auth = useAuth();
-  const [paymentSession, setPaymentSession] = useState<string | null>(null);
-  useEffect(() => {
-    const open = () => setPaymentSession(auth.session);
-    window.addEventListener(topUpEvent, open);
-    return () => window.removeEventListener(topUpEvent, open);
-  }, [auth.session]);
   const location = useLocation();
+  const [payment, setPayment] = useState<{
+    session: string;
+    route: string;
+    onSelectTeam?: SelectTeamPayer;
+  }>();
+  useEffect(() => {
+    const open = (event: Event) => {
+      if (auth.session)
+        setPayment({
+          session: auth.session,
+          route: location.key,
+          onSelectTeam: (event as CustomEvent<SelectTeamPayer>).detail,
+        });
+    };
+    window.addEventListener(topUpEvent, open);
+    return () => {
+      window.removeEventListener(topUpEvent, open);
+      setPayment(undefined);
+    };
+  }, [auth.session, location.key]);
   useEffect(() => {
     const section = location.hash && document.getElementById(location.hash.slice(1));
     if (location.pathname === '/account' && ['#teams', '#balance-history'].includes(location.hash)) {
@@ -91,6 +107,22 @@ export function App(): ReactElement {
     '/chat': ['Студия контента', <ContentStudio key={auth.user?.id} />],
     '/artifacts': ['История', <Artifacts />],
     '/library': ['Библиотека', <Library />],
+    '/admin/actions': [
+      'Журнал действий',
+      auth.permissionAccessLoading ? (
+        <div className="empty-state">
+          <LoadingIndicator label="Проверяем права доступа" />
+        </div>
+      ) : auth.hasPermission('action', 'list') && auth.session && auth.user ? (
+        <ActionJournal key={auth.session} session={auth.session} userId={auth.user.id} />
+      ) : (
+        <AccessError>
+          {auth.permissionAccessError
+            ? 'Не удалось проверить права доступа.'
+            : 'Нет доступа к журналу действий.'}
+        </AccessError>
+      ),
+    ],
     '/admin/statistics': [
       'Аналитика',
       auth.permissionAccessLoading ? (
@@ -205,12 +237,13 @@ export function App(): ReactElement {
         </Suspense>
         <Notification />
       </HomeShell>
-      {auth.user && auth.session && paymentSession === auth.session && (
+      {auth.user && auth.session && payment?.session === auth.session && payment.route === location.key && (
         <PaymentDialog
           userId={auth.user.id}
           session={auth.session}
           returnedId={null}
-          onClose={() => setPaymentSession(null)}
+          onSelectTeam={payment.onSelectTeam}
+          onClose={() => setPayment(undefined)}
         />
       )}
       <AppUpdateNotice />

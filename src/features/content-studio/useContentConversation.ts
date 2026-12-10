@@ -4,7 +4,7 @@ import type { StudioHistoryFile } from './studioHistory';
 import { cachedStudioHistoryFiles } from './historyCache';
 import { studioSystem } from './studioPrompt';
 import { prepareStudioConversation } from './prepareStudioConversation';
-import { useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import {
   queryOptions,
@@ -70,19 +70,26 @@ export function useContentConversation(): ContentConversation {
   const [preparing, setPreparing] = useState<object>();
   const lock = useRef<object | undefined>(undefined);
   const route = `${auth.session}:${location.key}:${raw}`;
-  const scope = useRef({ route, token: {} });
+  const scope = useRef<{ route: string; token: object } | undefined>(undefined);
   const pendingCreation = useRef<{ from: string; session: string; id: number } | undefined>(undefined);
-  if (scope.current.route !== route) {
+  const active = useMemo(() => {
+    const previous = scope.current;
     const pending = pendingCreation.current;
-    const ownNavigation =
-      pending?.from === scope.current.route && pending.session === auth.session && pending.id === id;
-    if (!ownNavigation) scope.current.token = {};
-    scope.current.route = route;
+    return previous &&
+      pending &&
+      pending.from === previous.route &&
+      pending.session === auth.session &&
+      pending.id === id
+      ? previous.token
+      : {};
+  }, [route, auth.session, id]);
+  useLayoutEffect(() => {
+    scope.current = { route, token: active };
     pendingCreation.current = undefined;
-  }
-  // Own creation keeps its token through intermediate renders and the new route.
-  // Any other navigation, including the same URL with another history key, cancels it.
-  const active = scope.current.token;
+    return () => {
+      scope.current = undefined;
+    };
+  }, [route, active]);
   const [scopedFailure, setFailure] = useState<{
     scope: object;
     message: string;
@@ -99,13 +106,6 @@ export function useContentConversation(): ContentConversation {
     setFailure((value) => (value?.scope === active && value.unconfirmed ? undefined : value));
   }
 
-  useEffect(
-    () => () => {
-      scope.current.token = {};
-      pendingCreation.current = undefined;
-    },
-    [],
-  );
   const detail = useQuery({
     queryKey: ['conversation', auth.user?.id, id],
     enabled: !!auth.user && !!id,
@@ -154,7 +154,7 @@ export function useContentConversation(): ContentConversation {
     onCreated?: (id: number) => void,
     fileOutput?: IFileOutputSettings,
   ): Promise<boolean> {
-    if (!auth.user || !auth.session || lock.current === active || busy || scope.current.token !== active)
+    if (!auth.user || !auth.session || lock.current === active || busy || scope.current?.token !== active)
       return false;
     if (raw && !detail.data) {
       setError('Дождитесь загрузки беседы.');
@@ -171,7 +171,7 @@ export function useContentConversation(): ContentConversation {
     const sid = auth.session;
     const userId = auth.user.id;
     const currentScope = active;
-    const current = () => getSession() === sid && scope.current.token === currentScope;
+    const current = () => getSession() === sid && scope.current?.token === currentScope;
     let sent = false;
     try {
       let conversation = detail.data;

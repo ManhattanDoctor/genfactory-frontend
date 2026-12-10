@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { IConversation } from '../../lib/types';
 import { useEffect, useRef } from 'react';
-import { openPersonalTopUp } from '../../lib/topUp';
+import { openConversationTopUp } from '../../lib/topUp';
 import { needsPersonalTopUp, apiErrorMessage } from '../../lib/errorMessages';
 
 /** The saved error is authoritative; keep socket-only support for older API versions. */
@@ -23,7 +23,7 @@ export function useConversationError(conversation?: IConversation) {
       last.id === conversation?.id &&
       (!last.needsFunds || last.date !== conversation?.lastMessageDate)
     )
-      openPersonalTopUp();
+      openConversationTopUp(conversation!.id);
   }, [conversation?.id, conversation?.lastMessageDate, needsFunds]);
   return reason ? apiErrorMessage(reason, conversation?.error ? 400 : error.data?.status || 500) : undefined;
 }

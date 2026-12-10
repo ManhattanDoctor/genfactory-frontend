@@ -63,7 +63,7 @@ export function ModelBrowser({
           </button>
         ))}
       </div>
-      {matches.length ? (
+      {matches.length > 0 && (
         <div className="composer-model-list panel-scroll" role="listbox" aria-label="Модели">
           <ModelPickerList
             showSearch={false}
@@ -84,8 +84,6 @@ export function ModelBrowser({
             }
           />
         </div>
-      ) : (
-        <p role="status">Подходящих моделей не найдено.</p>
       )}
       {prefs.error && <p role="alert">{prefs.error}</p>}
     </Modal>

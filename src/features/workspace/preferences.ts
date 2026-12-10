@@ -1,6 +1,7 @@
 import { useMemo, useState, useSyncExternalStore } from 'react';
 import { useAuth } from '../auth/AuthProvider';
-import type { MediaKind, IModelDescription } from '../../lib/types';
+import { PayerType, type IPayer } from '../../../.gnosis-client/group/Payer';
+import type { MediaKind, IModelDescription, IFileOutputSettings } from '../../lib/types';
 export interface IPreset {
   id: string;
   name: string;
@@ -11,7 +12,13 @@ export interface IPreset {
   model?: IModelDescription['reference'];
   options?: Record<string, unknown>;
 }
+interface GenerationSettings {
+  payer: IPayer | null;
+  fileOutput: IFileOutputSettings;
+}
+
 export interface IPreferences {
+  generationSettings?: GenerationSettings;
   favoriteTemplates: string[];
   favoriteModels: string[];
   presets: IPreset[];
@@ -34,10 +41,25 @@ function subscribe(listener: () => void) {
     window.removeEventListener(eventName, listener);
   };
 }
+function isGenerationSettings(value: GenerationSettings | undefined): boolean {
+  if (!value || typeof value !== 'object') return false;
+  const { payer, fileOutput } = value;
+  return (
+    (payer === null || (payer?.type === PayerType.GROUP && Number.isSafeInteger(payer.id) && payer.id > 0)) &&
+    !!fileOutput &&
+    typeof fileOutput === 'object' &&
+    !Array.isArray(fileOutput) &&
+    (fileOutput.groupId == null || (Number.isSafeInteger(fileOutput.groupId) && fileOutput.groupId > 0)) &&
+    (fileOutput.directory == null || typeof fileOutput.directory === 'string') &&
+    (fileOutput.tags === undefined ||
+      (Array.isArray(fileOutput.tags) && fileOutput.tags.every((tag) => typeof tag === 'string')))
+  );
+}
 function read(key: string): IPreferences {
   try {
     const data = JSON.parse(localStorage.getItem(key) || '{}');
     return {
+      generationSettings: isGenerationSettings(data.generationSettings) ? data.generationSettings : undefined,
       favoriteTemplates: Array.isArray(data.favoriteTemplates)
         ? data.favoriteTemplates.filter((x: unknown) => typeof x === 'string')
         : [],
@@ -100,7 +122,9 @@ export function usePreferences() {
   };
   const toggleFavoriteModel = (id: string) =>
     save((current) => ({ ...current, favoriteModels: toggleItem(current.favoriteModels, id) }));
-  return { value, update, toggleFavoriteModel, error };
+  const saveGenerationSettings = (settings: GenerationSettings) =>
+    update((current) => ({ ...current, generationSettings: settings }));
+  return { value, update, toggleFavoriteModel, saveGenerationSettings, error };
 }
 export const toggleItem = <T>(items: T[], item: T) =>
   items.includes(item) ? items.filter((x) => x !== item) : [...items, item];

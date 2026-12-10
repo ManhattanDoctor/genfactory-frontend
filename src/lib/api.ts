@@ -1,5 +1,5 @@
 import { networkErrorMessage, throwNetworkError } from './networkError';
-import { openPersonalTopUp } from './topUp';
+import { openConversationTopUp } from './topUp';
 import { getGnosisApiUrl } from './runtimeConfig';
 import { AI_MODEL_TIMEOUT } from '../../vendor/gnosis-common/ai/requestTimeout.json';
 import { sessionService, SESSION_KEY } from './SessionService';
@@ -45,6 +45,7 @@ export class ApiError extends Error {
     message: string,
     public status: number,
     public details?: unknown,
+    public code?: string,
   ) {
     super(message);
   }
@@ -89,14 +90,6 @@ export async function request<T>(
       const data = (await res.json().catch(() => null)) || {};
       if (res.status === 401 && sid === getSession())
         window.dispatchEvent(new Event('genfactory:unauthorized'));
-      if (
-        writing &&
-        sid &&
-        sid === getSession() &&
-        needsPersonalTopUp(data) &&
-        (path === '/task' || /^\/conversation\/\d+\/message$/.test(path))
-      )
-        openPersonalTopUp();
       const message = apiErrorMessage(data, res.status);
       const unknownOutcome =
         (res.status === 408 || res.status >= 500) &&
@@ -107,6 +100,7 @@ export async function request<T>(
         outcomeHint && unknownOutcome ? `${message} ${outcomeHint}` : message,
         res.status,
         data.details,
+        data.code,
       );
     }
     if (res.status === 204) return undefined as T;
@@ -245,16 +239,22 @@ export const api = {
     );
   },
   transactions: (
-    userId: number,
     page: number,
     filter: { direction: string; currency: string; since: string },
     signal?: AbortSignal,
     groupId?: number,
   ) => {
-    const account = groupId === undefined ? 'PR-00' : 'GR-00';
+    const params = new URLSearchParams({ pageIndex: String(page), pageSize: '20' });
+    if (groupId === undefined) {
+      params.set('scope', 'mine');
+      if (filter.direction !== 'all') params.set('direction', filter.direction);
+      if (filter.currency) params.set('coinId', filter.currency);
+      if (filter.since) params.set('from', filter.since);
+      return request<IPagination<IPaymentTransaction>>(`/paymentTransaction?${params}`, { signal });
+    }
+    const account = 'GR-00';
     const either = { condition: 'EQUAL', value: account, union: 'OR' };
     const conditions = {
-      ...(groupId === undefined ? { userId } : {}),
       ...(filter.direction === 'expense'
         ? { credit: account }
         : filter.direction === 'income'
@@ -265,10 +265,11 @@ export const api = {
         ? { createdDate: { condition: 'MORE_OR_EQUAL', value: Date.parse(filter.since), type: 'DATE' } }
         : {}),
     };
-    return request<IPagination<IPaymentTransaction>>(
-      `${groupId === undefined ? '' : `/group/${groupId}`}/paymentTransaction?${new URLSearchParams({ pageIndex: String(page), pageSize: '20', sort: JSON.stringify({ createdDate: false, id: false }), conditions: JSON.stringify(conditions) })}`,
-      { signal },
-    );
+    params.set('sort', JSON.stringify({ createdDate: false, id: false }));
+    params.set('conditions', JSON.stringify(conditions));
+    return request<IPagination<IPaymentTransaction>>(`/group/${groupId}/paymentTransaction?${params}`, {
+      signal,
+    });
   },
   init: () => request<IInitResponse>('/init', { signal: AbortSignal.timeout(15_000) }),
   config: () =>
@@ -434,7 +435,10 @@ export const api = {
         body: JSON.stringify({ ...body, settings: { ...body.settings, tools } }),
       },
       sid,
-    );
+    ).catch((error) => {
+      if (sid === getSession() && needsPersonalTopUp(error)) openConversationTopUp(id);
+      throw error;
+    });
   },
   editGenerationSettings: (
     id: number,

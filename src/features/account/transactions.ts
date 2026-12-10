@@ -25,6 +25,24 @@ export function transactionAmount(amount: string, currency: string, precise = fa
   const formatted = `${units},${decimals}${precise ? fraction.replace(/0+$/, '') : ''}`;
   return `${formatted} ${currency === 'RUB' ? 'GF' : '$'}`;
 }
+export function isGroupCharge(t: IPaymentTransaction) {
+  return (
+    t.credit === 'GR-00' &&
+    ['GROUP_TOOL_PURCHASE', 'GROUP_TASK_PURCHASE', 'GROUP_AGENT_PURCHASE'].includes(t.type)
+  );
+}
+
+export function transactionBalance(t: IPaymentTransaction) {
+  const team = t.group?.name
+    ? `Команда «${t.group.name}»`
+    : t.groupId
+      ? `Команда № ${t.groupId}`
+      : 'Баланс команды';
+  if (t.type === 'GROUP_TOP_UP_PERSONAL') return `Личный баланс → ${team}`;
+  if (t.type === 'GROUP_WITHDRAWAL') return `${team} → Личный баланс`;
+  return isGroupCharge(t) ? team : 'Личный баланс';
+}
+
 export function direction(t: IPaymentTransaction, account: 'PR-00' | 'GR-00' = 'PR-00') {
   return t.credit === account && t.debet !== account
     ? 'expense'

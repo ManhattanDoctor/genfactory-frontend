@@ -102,7 +102,6 @@ export function FileTagFilter({
               </button>
             ))}
           </div>
-          {suggestions.data && !suggestions.data.items.length && <p>Теги не найдены.</p>}
           {suggestions.data && suggestions.data.pages > 1 && (
             <div className="pagination">
               <button

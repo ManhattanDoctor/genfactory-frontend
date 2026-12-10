@@ -1,8 +1,11 @@
+import './account-form-dialog.css';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal, ModalFooter } from '../../components/Modal';
 import { ApiError, request } from '../../lib/api';
-import { topUpAmounts } from '../../lib/money';
+import { SelectControl } from '../../components/SelectControl';
+import type { SelectTeamPayer } from '../../lib/topUp';
+import { teamWalletLabel, topUpAmounts } from '../../lib/money';
 import { useAuth } from '../auth/AuthProvider';
 import { PaymentWidget } from './PaymentWidget';
 
@@ -15,14 +18,33 @@ export function PaymentDialog({
   userId,
   session,
   returnedId,
+  onSelectTeam,
   onClose,
 }: {
   userId: number;
   session: string;
   returnedId: string | null;
+  onSelectTeam?: SelectTeamPayer;
   onClose: () => void;
 }) {
-  const { isCanTopUp } = useAuth();
+  const { isCanTopUp, groups } = useAuth();
+  const teams = onSelectTeam
+    ? (groups.data ?? []).filter(
+        (team) =>
+          team.coinId === 'RUB' &&
+          Number(team.budget) > 0 &&
+          (team.member?.limit == null || Number(team.member.limit.value) > 0),
+      )
+    : [];
+  const [teamId, setTeamId] = useState<number>();
+  const team = teams.find((item) => item.id === teamId) ?? teams[0];
+  const selectTeam = useMutation({
+    retry: false,
+    mutationFn: async () => {
+      if (team && onSelectTeam) await onSelectTeam(team.id);
+    },
+    onSuccess: onClose,
+  });
   const storageKey = 'genfactory.payment.' + userId;
   const [amount, setAmount] = useState('500');
   const [orderId, setOrderId] = useState(returnedId);
@@ -82,14 +104,10 @@ export function PaymentDialog({
     setAmount(value);
     create.reset();
   };
+  const busy = create.isPending || selectTeam.isPending;
   const valid = /^\d+$/.test(amount) && Number(amount) >= 100 && Number(amount) <= 999999;
   return (
-    <Modal
-      title="Пополнить баланс"
-      className="account-form-dialog"
-      closeDisabled={create.isPending}
-      onClose={onClose}
-    >
+    <Modal title="Пополнить баланс" className="account-form-dialog" closeDisabled={busy} onClose={onClose}>
       {orderId ? (
         result === 'credited' ? (
           <p role="status">Средства зачислены на ваш баланс.</p>
@@ -119,7 +137,7 @@ export function PaymentDialog({
               {topUpAmounts.map((value) => (
                 <button
                   key={value}
-                  disabled={create.isPending}
+                  disabled={busy}
                   type="button"
                   aria-pressed={String(value) === amount}
                   onClick={() => changeAmount(String(value))}
@@ -134,7 +152,7 @@ export function PaymentDialog({
                 type="number"
                 min="100"
                 max="999999"
-                disabled={create.isPending}
+                disabled={busy}
                 inputMode="numeric"
                 step="1"
                 value={amount}
@@ -147,14 +165,41 @@ export function PaymentDialog({
               {create.error.message}
             </p>
           )}
+          {team && (
+            <section className="team-payment-offer" aria-label="Оплата со счёта команды">
+              <p className="form-description">Можно оплачивать следующие генерации со счёта команды.</p>
+              <div className="team-payment-controls">
+                <SelectControl
+                  aria-label="Счёт команды"
+                  value={team.id}
+                  disabled={busy}
+                  onChange={(event) => setTeamId(Number(event.target.value))}
+                >
+                  {teams.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {teamWalletLabel(item)}
+                    </option>
+                  ))}
+                </SelectControl>
+                <button type="button" className="button" disabled={busy} onClick={() => selectTeam.mutate()}>
+                  Выбрать
+                </button>
+              </div>
+              {selectTeam.isError && (
+                <p className="inline-error" role="alert">
+                  {selectTeam.error.message}
+                </p>
+              )}
+            </section>
+          )}
           <ModalFooter>
-            <button className="button" disabled={create.isPending} onClick={onClose}>
+            <button className="button" disabled={busy} onClick={onClose}>
               Отмена
             </button>
             <button
               className="button primary"
               aria-busy={create.isPending}
-              disabled={!valid || create.isPending || !isCanTopUp}
+              disabled={!valid || busy || !isCanTopUp}
               onClick={() => create.mutate()}
             >
               Оплатить
