@@ -4,7 +4,12 @@ import { MemoryRouter } from 'react-router-dom';
 import { afterEach, expect, it, vi } from 'vitest';
 import { HomeShell } from '../src/app/home/HomeNavigation';
 
-const auth = vi.hoisted(() => ({ canEditTemplates: false, user: { id: 7 }, balances: {} }));
+const auth = vi.hoisted(() => ({
+  canEditTemplates: false,
+  hasPermission: () => false,
+  user: { id: 7 },
+  balances: {},
+}));
 vi.mock('../src/features/auth/AuthProvider', () => ({ useAuth: () => auth }));
 vi.mock('../src/app/ConversationNavigation', () => ({ ConversationNavigation: () => null }));
 vi.mock('../src/components/ActiveJobs', () => ({ ActiveJobs: () => null }));
