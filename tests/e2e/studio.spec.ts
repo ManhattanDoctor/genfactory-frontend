@@ -1273,6 +1273,7 @@ for (const payer of ['USER', 'GROUP'] as const) {
       { id: 5, name: 'Пустой счёт', coinId: CoinId.RUB, budget: '0' },
     ]);
     const conversation: IConversation = { ...savedConversation(), status: 'LOADING' };
+    conversation.fileOutput = { groupId: 3, tags: ['Материалы беседы'] };
     state.conversations.push(conversation);
     state.messages.set(conversation.id, [
       { id: 1, role: 'USER', text: 'Создай изображение', createdDate: file.createdDate },
@@ -1301,6 +1302,13 @@ for (const payer of ['USER', 'GROUP'] as const) {
       await dialog.getByRole('button', { name: 'Выбрать', exact: true }).click();
       await expect(dialog).toHaveCount(0);
       await expect.poll(() => conversation.payer?.id).toBe(4);
+      expect(conversation.fileOutput).toMatchObject({ groupId: 3, tags: ['Материалы беседы'] });
+      expect(
+        await page.evaluate(
+          () =>
+            JSON.parse(localStorage.getItem('genfactory.preferences.v1.7')!).generationSettings.fileOutput,
+        ),
+      ).toEqual({});
     }
     await expect(page.getByRole('alert')).toContainText(
       payer === 'USER' ? 'личном счёте' : 'средств команды',

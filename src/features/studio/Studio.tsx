@@ -743,13 +743,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     return message;
   };
   const selectTeamPayer = (id: number) => {
-    const saved = prefs.update((current) => ({
-      ...current,
-      generationSettings: {
-        payer: { type: PayerType.GROUP, id },
-        fileOutput: current.generationSettings?.fileOutput ?? {},
-      },
-    }));
+    const saved = prefs.saveGenerationPayer({ type: PayerType.GROUP, id });
     if (!saved) throw new Error('Не удалось сохранить настройки генерации в браузере.');
     setError('');
   };

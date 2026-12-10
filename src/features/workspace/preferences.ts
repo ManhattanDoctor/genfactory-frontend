@@ -124,7 +124,12 @@ export function usePreferences() {
     save((current) => ({ ...current, favoriteModels: toggleItem(current.favoriteModels, id) }));
   const saveGenerationSettings = (settings: GenerationSettings) =>
     update((current) => ({ ...current, generationSettings: settings }));
-  return { value, update, toggleFavoriteModel, saveGenerationSettings, error };
+  const saveGenerationPayer = (payer: IPayer) =>
+    update((current) => ({
+      ...current,
+      generationSettings: { payer, fileOutput: current.generationSettings?.fileOutput ?? {} },
+    }));
+  return { value, update, toggleFavoriteModel, saveGenerationSettings, saveGenerationPayer, error };
 }
 export const toggleItem = <T>(items: T[], item: T) =>
   items.includes(item) ? items.filter((x) => x !== item) : [...items, item];

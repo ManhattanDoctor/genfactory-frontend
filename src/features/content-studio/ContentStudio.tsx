@@ -646,9 +646,21 @@ export function ContentStudio(): ReactElement {
       throw new Error('Не удалось сохранить настройки генерации в браузере.');
     }
   }
-  const selectTeamPayer = useRef((id: number) => changeGenerationSettings(id, fileOutput ?? {}));
+  async function changeGenerationPayer(id: number): Promise<void> {
+    const value = { type: PayerType.GROUP, id };
+    if (work.id && session)
+      await saveGenerationSettings.mutateAsync({
+        id: work.id,
+        value,
+        output: fileOutput ?? {},
+        sid: session,
+      });
+    if (!prefs.saveGenerationPayer(value))
+      throw new Error('Не удалось сохранить настройки генерации в браузере.');
+  }
+  const selectTeamPayer = useRef(changeGenerationPayer);
   useLayoutEffect(() => {
-    selectTeamPayer.current = (id) => changeGenerationSettings(id, fileOutput ?? {});
+    selectTeamPayer.current = changeGenerationPayer;
   });
   useLayoutEffect(() => {
     const open = (event: Event) => {
