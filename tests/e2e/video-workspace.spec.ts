@@ -441,6 +441,25 @@ test('video download failure allows manual download retry and viewer failure doe
   expect(state.tasks).toHaveLength(1);
 });
 
+test('video reload restores templates for empty history and keeps existing videos', async ({ page }) => {
+  await setup(page);
+  const card = { id: '301', kind: 'video', title: 'Поворот камеры', src: result.path, poster: source.path };
+  await page.route('**/genfactory/api/template?*', (route) => route.fulfill({ json: pagination([card]) }));
+  let items: (typeof result)[] = [];
+  await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination(items) }));
+  await page.goto('/video');
+  const generations = page.getByRole('tab', { name: 'Генерации' });
+  await generations.click();
+  await expect(generations).toHaveAttribute('aria-selected', 'true');
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Использовать шаблон Поворот камеры' })).toBeVisible();
+  items = [result];
+  await generations.click();
+  await page.reload();
+  await expect(page.locator('.video-result')).toBeVisible();
+  await expect(generations).toHaveAttribute('aria-selected', 'true');
+});
+
 test('broken short video preview falls back to the poster without loading the original', async ({ page }) => {
   const state = await setup(page);
   let originals = 0;

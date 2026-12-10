@@ -204,6 +204,7 @@ export function MediaWorkspace({
     if (conversation || saved === 'generations') return 'generations';
     return saved === 'shuffle' ? 'shuffle' : 'templates';
   });
+  const restoreVideoHistory = useRef(video && !seedance && !conversation && feedTab === 'generations');
   useEffect(() => {
     sessionStorage.setItem(tabKey, feedTab);
   }, [tabKey, feedTab]);
@@ -290,6 +291,26 @@ export function MediaWorkspace({
       ).values(),
     ].sort((a, b) => Date.parse(b.createdDate) - Date.parse(a.createdDate) || b.id - a.id);
   }, [history.data, messages.data, user?.id, outputType, banana, seedance]);
+  useEffect(() => {
+    if (!restoreVideoHistory.current) return;
+    if (conversation || generating || files.length || history.isError) {
+      restoreVideoHistory.current = false;
+      return;
+    }
+    if ((!user || (history.isSuccess && !history.hasNextPage)) && imageTemplates.length) {
+      restoreVideoHistory.current = false;
+      setFeedTab('templates');
+    }
+  }, [
+    conversation,
+    generating,
+    files.length,
+    history.isError,
+    history.isSuccess,
+    history.hasNextPage,
+    user,
+    imageTemplates.length,
+  ]);
   const cardRatios = useMemo(() => {
     const cardRatios = new Map<string, number>();
     for (const item of imageTemplates) {
@@ -688,6 +709,7 @@ export function MediaWorkspace({
             key={kind}
             tab={feedTab}
             onTab={(tab) => {
+              restoreVideoHistory.current = false;
               setFeedTab(tab);
               wall.current?.scrollTo({ top: 0, behavior: 'instant' });
             }}
