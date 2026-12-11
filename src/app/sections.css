@@ -185,11 +185,11 @@
 }
 
 @media (hover: hover) and (pointer: fine) {
-  .gf-section-main .design-feed .card:hover {
+  .gf-section-main .design-feed .card:hover:where(:not(:has(.media-loading-skeleton))) {
     border-color: rgba(244, 244, 240, 0.22);
     box-shadow: 0 0 0 1px rgba(221, 249, 74, 0.18);
   }
-  .gf-section-main .design-feed .card:hover .card-overlay {
+  .gf-section-main .design-feed .card:hover:where(:not(:has(.media-loading-skeleton))) .card-overlay {
     opacity: 1;
     visibility: visible;
   }

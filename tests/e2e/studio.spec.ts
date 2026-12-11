@@ -1494,6 +1494,45 @@ async function mockDigestCatalog(page: Page) {
   );
 }
 
+test('home wall keeps a clean skeleton while scrolling to a pending preview', async ({ page }) => {
+  await mockDigestCatalog(page);
+  const wall: { src: string; width: number; height: number }[] = JSON.parse(
+    readFileSync(new URL('../../src/app/home/content.json', import.meta.url), 'utf8'),
+  ).wall;
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/previews/**', async (route) => {
+    await gate;
+    const path = decodeURIComponent(new URL(route.request().url()).pathname);
+    const item = wall.find(({ src }) => path.endsWith(src.replace('/media/home/', '/previews/') + '.webp'));
+    await route.fulfill({
+      contentType: 'image/svg+xml',
+      body: `<svg xmlns="http://www.w3.org/2000/svg" width="${item?.width ?? 64}" height="${item?.height ?? 64}"/>`,
+    });
+  });
+  try {
+    await page.goto('/', { waitUntil: 'domcontentloaded' });
+    const card = page.locator('.gf-wall-item').last();
+    const image = card.locator('img');
+    await card.scrollIntoViewIfNeeded();
+    await card.hover();
+    await expect(image).toHaveAttribute('data-image-loading', 'true');
+    await expect(card.locator('.gf-wall-overlay')).toBeHidden();
+    await expect(image).toHaveCSS('opacity', '0');
+    await expect(card).toHaveCSS('background-image', /linear-gradient/);
+    const before = await card.boundingBox();
+    release();
+    await expect(image).not.toHaveAttribute('data-image-loading');
+    await expect(image).toHaveCSS('opacity', '1');
+    await expect(card.locator('.gf-wall-overlay')).toBeVisible();
+    expect((await card.boundingBox())!.height).toBeCloseTo(before!.height, 0);
+  } finally {
+    release();
+  }
+});
+
 test('home model digests show customer guidance and restore focus', async ({ page, browserName }) => {
   await mockDigestCatalog(page);
   await page.goto('/');
@@ -10924,19 +10963,33 @@ test('template previews keep a skeleton until media loads on image, video and St
     const pattern = /\/media\/.*\.(?:jpg|jpeg|webp|png)(?:[?#]|$)/i;
     const stall = async (request: import('@playwright/test').Route) => {
       await gate;
-      await request.continue();
+      await request.fulfill({
+        contentType: 'image/svg+xml',
+        body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64"/></svg>',
+      });
     };
     await page.route(pattern, stall);
     try {
       await page.goto(route, { waitUntil: 'domcontentloaded' });
       if (route === '/chat')
         await page.getByRole('button', { name: 'Шаблоны и настройки', exact: true }).click();
-      const preview = page.locator('.template-card-media').first();
+      const preview = page.locator('.template-card-media').nth(route === '/chat' ? 0 : 6);
+      await preview.scrollIntoViewIfNeeded();
+      const card = preview.locator('xpath=ancestor::article[1]');
       await expect(preview.locator('.media-loading-skeleton')).toBeVisible();
+      await expect(preview.locator('img')).toHaveCSS('opacity', '0');
+      if (route !== '/chat') {
+        await preview.hover();
+        await expect(card).toHaveCSS('border-top-color', 'rgba(0, 0, 0, 0)');
+        await expect(card).toHaveCSS('box-shadow', 'none');
+        await expect(card.locator('.card-overlay')).toBeHidden();
+      }
       const before = (await preview.boundingBox())!;
       release();
       await expect(preview.locator('.media-loading-skeleton')).toHaveCount(0);
       await expect(preview.locator('img')).toBeVisible();
+      await expect(preview.locator('img')).toHaveCSS('opacity', '1');
+      if (route !== '/chat') await expect(card.locator('.card-overlay')).toBeVisible();
       const after = (await preview.boundingBox())!;
       expect(after.width).toBeCloseTo(before.width, 0);
       expect(after.height).toBeCloseTo(before.height, 0);
@@ -11949,6 +12002,8 @@ for (const width of [390, 1440]) {
             (el) => el.nextElementSibling!.getBoundingClientRect().top - el.getBoundingClientRect().bottom,
           ),
         ).toBeCloseTo(8);
+        const photoRow = field.locator('.composer-attachment-row');
+        expect(await photoRow.evaluate((el) => el.scrollHeight - el.clientHeight)).toBe(0);
         await expect(add).toBeInViewport();
         await expect(add).toHaveCSS('width', width < 780 ? '64px' : '56px');
         await expect(field.getByText(/^Не хватает фото/)).toHaveCount(0);

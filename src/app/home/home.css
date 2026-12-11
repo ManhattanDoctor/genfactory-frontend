@@ -601,6 +601,11 @@
     transition: transform 0.35s var(--gf-ease);
   }
 
+  .gf-wall-item > img[data-image-loading] {
+    opacity: 0;
+    animation: none;
+  }
+
   .gf-wall-overlay {
     position: absolute;
     border-radius: inherit;
@@ -656,12 +661,12 @@
   }
 
   @media (hover: hover) and (pointer: fine) {
-    .gf-wall-item:hover .gf-wall-overlay {
+    .gf-wall-item:hover > img:not([data-image-loading]) + .gf-wall-overlay {
       opacity: 1;
       visibility: visible;
     }
 
-    .gf-wall-item:hover img {
+    .gf-wall-item:hover > img:not([data-image-loading]) {
       transform: scale(1.03);
     }
   }

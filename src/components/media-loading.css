@@ -1,5 +1,6 @@
 .skeleton,
-img[data-image-loading] {
+img[data-image-loading],
+.gf-wall-item:has(> img[data-image-loading]) {
   background: linear-gradient(100deg, #202322 20%, #303533 45%, #202322 70%);
   background-size: 250% 100%;
   animation: skeleton-shimmer 1.6s ease-in-out infinite;
@@ -29,9 +30,9 @@ img[data-image-loading] {
   .media-loading-frame > :is(img, video, .media-video-preview) {
     transition: opacity 180ms ease-out;
   }
-  .media-loading-frame[aria-busy='true'] > :is(img, video, .media-video-preview) {
-    opacity: 0;
-  }
+}
+.media-loading-frame[aria-busy='true'] > :is(img, video, .media-video-preview) {
+  opacity: 0;
 }
 .media-loading-skeleton,
 .media-loading-error {
@@ -74,7 +75,8 @@ img[data-image-loading] {
 }
 @media (prefers-reduced-motion: reduce) {
   .skeleton,
-  img[data-image-loading] {
+  img[data-image-loading],
+  .gf-wall-item:has(> img[data-image-loading]) {
     animation: none;
   }
 }
