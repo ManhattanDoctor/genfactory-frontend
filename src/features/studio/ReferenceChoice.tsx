@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { useQuery } from '@tanstack/react-query';
 import { api } from '../../lib/api';
@@ -47,12 +48,10 @@ export function ReferenceChoice({
         </p>
         {results.isPending && <LoadingIndicator centered label="Ищем последнее изображение в беседе…" />}
         {results.error && (
-          <div role="alert">
-            <p>Не удалось загрузить предыдущий результат.</p>
-            <button className="button" onClick={() => void results.refetch()}>
-              Повторить
-            </button>
-          </div>
+          <LoadError
+            title="Не удалось загрузить предыдущий результат"
+            onRetry={() => void results.refetch()}
+          />
         )}
         {results.data?.length === 0 && (
           <p>В этой беседе пока нет готовых изображений. Можно выбрать изображение из библиотеки.</p>

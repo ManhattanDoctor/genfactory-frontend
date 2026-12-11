@@ -1,3 +1,4 @@
+import { MessageAction } from '../../components/MessageAction';
 import { formatNumber } from '../../lib/formatNumber';
 import { LoadingRows } from '../../components/Skeleton';
 import type { ReactElement } from 'react';
@@ -56,10 +57,8 @@ export function ToolPicker({
         {catalog.isPending && <LoadingRows label="Загружаем инструменты…" />}
         {catalog.error && (
           <p role="alert">
-            Не удалось загрузить инструменты.
-            <button className="text-button" onClick={() => void catalog.refetch()}>
-              Повторить
-            </button>
+            Не удалось загрузить инструменты.{' '}
+            <MessageAction onClick={() => void catalog.refetch()}>Повторить</MessageAction>
           </p>
         )}
         <div className="tool-choices">

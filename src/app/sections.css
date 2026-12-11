@@ -2320,8 +2320,16 @@ dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog)
   overflow: auto;
 }
 #studio-gallery .cw-genres {
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
   margin: 0 0 10px;
   padding: 0 0 2px;
+}
+#studio-gallery .cw-genre {
+  max-width: none;
+  white-space: nowrap;
 }
 #studio-gallery #cw-gallery {
   display: block;

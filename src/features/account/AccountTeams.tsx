@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import type { GroupBudgetSource } from '../../../.gnosis-client/api/group/IGroupBudgetAddDto';
 import { PaymentStatistics } from './PaymentStatistics';
@@ -89,12 +90,7 @@ export function AccountTeams({
       {teams.isPending ? (
         <LoadingRows label="Загружаем команды…" />
       ) : teams.isError ? (
-        <div className="inline-error" role="alert">
-          Не удалось загрузить команды.{' '}
-          <button className="button" onClick={() => void teams.refetch()}>
-            Повторить
-          </button>
-        </div>
+        <LoadError title="Не удалось загрузить команды" onRetry={() => void teams.refetch()} />
       ) : teams.data?.length ? (
         <div className="team-list">
           {teams.data.map((item) => (
@@ -181,12 +177,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
         {detail.isPending ? (
           <LoadingRows label="Загружаем команду…" />
         ) : detail.isError ? (
-          <div role="alert">
-            Не удалось загрузить команду.{' '}
-            <button className="button" onClick={() => void detail.refetch()}>
-              Повторить
-            </button>
-          </div>
+          <LoadError title="Не удалось загрузить команду" onRetry={() => void detail.refetch()} />
         ) : !team ? (
           <p>Команда недоступна.</p>
         ) : (
@@ -424,12 +415,7 @@ function TeamInvitations({
       {invitations.isPending ? (
         <LoadingRows label="Загружаем приглашения…" />
       ) : invitations.isError ? (
-        <div className="inline-error" role="alert">
-          Не удалось загрузить приглашения.{' '}
-          <button className="button" onClick={() => void invitations.refetch()}>
-            Повторить
-          </button>
-        </div>
+        <LoadError title="Не удалось загрузить приглашения" onRetry={() => void invitations.refetch()} />
       ) : invitations.data.length ? (
         invitations.data.map((invitation) => (
           <div className="team-member" key={invitation.id}>

@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { ModalFooter } from '../../components/Modal';
 import { exportStatistics } from '../admin/exportStatistics';
@@ -237,12 +238,7 @@ export function PaymentStatistics({
       ) : query.isPending ? (
         <SpendingChartSkeleton />
       ) : query.isError ? (
-        <div role="alert" className="inline-error">
-          Не удалось загрузить аналитику.{' '}
-          <button className="button" onClick={() => void query.refetch()}>
-            Повторить
-          </button>
-        </div>
+        <LoadError title="Не удалось загрузить аналитику" onRetry={() => void query.refetch()} />
       ) : (
         <>
           {query.data.map((item) => (

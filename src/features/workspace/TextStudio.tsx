@@ -1,3 +1,4 @@
+import { MessageAction } from '../../components/MessageAction';
 import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import { isLibraryFile } from '../../lib/files';
@@ -581,10 +582,8 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
       </div>
       {detail.error && (
         <p role="alert" className="error">
-          {detail.error.message}
-          <button className="text-button" onClick={() => void detail.refetch()}>
-            Повторить
-          </button>
+          {detail.error.message}{' '}
+          <MessageAction onClick={() => void detail.refetch()}>Повторить</MessageAction>
         </p>
       )}
       {rawId && !id && (
@@ -739,10 +738,8 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
             )}
             {models.error && (
               <p className="error">
-                Не удалось загрузить модели.
-                <button className="text-button" onClick={() => void models.refetch()}>
-                  Повторить
-                </button>
+                Не удалось загрузить модели.{' '}
+                <MessageAction onClick={() => void models.refetch()}>Повторить</MessageAction>
               </p>
             )}
             <label className="option-check">

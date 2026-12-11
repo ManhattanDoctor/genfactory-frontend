@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import './account-form-dialog.css';
 import { useEffect, useState } from 'react';
@@ -119,12 +120,7 @@ export function PaymentDialog({
         ) : token ? (
           <PaymentWidget token={token} orderId={orderId} />
         ) : status.isError ? (
-          <div role="alert">
-            Не удалось получить статус платежа.{' '}
-            <button className="button" onClick={() => void status.refetch()}>
-              Повторить
-            </button>
-          </div>
+          <LoadError title="Не удалось получить статус платежа" onRetry={() => void status.refetch()} />
         ) : (
           <p role="status">Проверяем статус платежа…</p>
         )

@@ -1,3 +1,4 @@
+import { LoadError } from '../components/LoadError';
 import { LoadingIndicator } from '../components/LoadingIndicator';
 import type { ReactElement } from 'react';
 import { Navigate, useSearchParams } from 'react-router-dom';
@@ -33,12 +34,10 @@ export function OpenConversation(): ReactElement {
           Войти
         </button>
       ) : (
-        <div role="alert">
-          <p>{result.error?.message || 'Беседа недоступна.'}</p>
-          <button className="button" onClick={() => void result.refetch()}>
-            Повторить
-          </button>
-        </div>
+        <LoadError
+          title={result.error?.message || 'Беседа недоступна.'}
+          onRetry={() => void result.refetch()}
+        />
       )}
     </div>
   );

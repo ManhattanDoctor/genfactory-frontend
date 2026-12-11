@@ -1,3 +1,4 @@
+import { MessageAction } from '../../components/MessageAction';
 import { formatNumber } from '../../lib/formatNumber';
 import { SectionHeading } from '../../components/SectionHeading';
 import { isLibraryFile } from '../../lib/files';
@@ -488,8 +489,7 @@ function AudioEditor(): ReactElement {
           {(catalog.error || tools.error || agents.error) && (
             <p role="alert" className="error">
               Не удалось загрузить каталог.{' '}
-              <button
-                className="text-button"
+              <MessageAction
                 onClick={() => {
                   void tools.refetch();
                   void agents.refetch();
@@ -497,7 +497,7 @@ function AudioEditor(): ReactElement {
                 }}
               >
                 Повторить
-              </button>
+              </MessageAction>
             </p>
           )}
           {tools.isSuccess && !providers.length && (

@@ -1,3 +1,4 @@
+import { MessageAction } from './MessageAction';
 import { formatNumber } from '../lib/formatNumber';
 import { SectionHeading } from './SectionHeading';
 import { showNotification } from './Notification';
@@ -675,10 +676,7 @@ export function FileBrowser({
       )}
       {files.error && (
         <p role="alert">
-          {files.error.message}{' '}
-          <button type="button" className="text-button" onClick={() => void files.refetch()}>
-            Повторить
-          </button>
+          {files.error.message} <MessageAction onClick={() => void files.refetch()}>Повторить</MessageAction>
         </p>
       )}
       {layout && sectionTitle && (

@@ -1548,6 +1548,28 @@ test('recent UI fixes: digest examples scroll vertically inside the mobile viewp
   expect(await gallery.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
 });
 
+test('Studio template tags scroll in a single row inside the panel', async ({ page }) => {
+  await mockApi(page);
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/chat');
+    if (width === 390) await page.getByRole('button', { name: 'Шаблоны и настройки', exact: true }).click();
+    const tab = page.getByRole('tab', { name: 'Шаблоны', exact: true });
+    if (!(await tab.isVisible())) await page.getByRole('button', { name: 'Развернуть панель' }).click();
+    await tab.click();
+    const filters = page.locator('#studio-gallery .cw-genres');
+    await expect.poll(() => filters.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+    const buttons = filters.getByRole('button');
+    const first = await buttons.first().boundingBox();
+    await buttons.last().focus();
+    await expect.poll(() => filters.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+    expect((await buttons.last().boundingBox())!.y).toBeCloseTo(first!.y, 0);
+    await buttons.last().press('Enter');
+    await expect(buttons.last()).toHaveAttribute('aria-pressed', 'true');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+});
+
 test(
   'mobile Studio template columns keep even spacing and filters stay visible',
   { tag: ['@smoke', '@mobile-layout'] },

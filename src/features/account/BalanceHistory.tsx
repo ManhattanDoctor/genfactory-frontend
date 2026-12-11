@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
 import { memberName } from './memberName';
@@ -108,12 +109,12 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
       {query.isPending ? (
         <LoadingRows label="Загружаем операции…" />
       ) : query.error ? (
-        <div role="alert" className="inline-error">
-          <p>Не удалось загрузить историю. {query.error.message}</p>
-          <button className="button" onClick={() => void query.refetch()}>
-            Повторить загрузку истории
-          </button>
-        </div>
+        <LoadError
+          title="Не удалось загрузить историю"
+          detail={query.error.message}
+          action="Повторить загрузку истории"
+          onRetry={() => void query.refetch()}
+        />
       ) : !query.data?.items.length ? (
         <div className="transaction-empty">
           <h3>Нет операций</h3>
@@ -136,6 +137,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
           <ol className="transaction-list">
             {query.data.items.map((t) => {
               const link = t.userId === userId && conversationLink(t);
+              const balance = groupId === undefined ? transactionBalance(t) : undefined;
               const parts = breakdown(t);
               const split = parts && parts.length > 1 ? parts : undefined;
               const amount = transactionAmount(t.amount, t.coinId);
@@ -171,7 +173,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
                             )}
                           </p>
                         )}
-                        {groupId === undefined && <p className="small muted">{transactionBalance(t)}</p>}
+                        {balance && <p className="small muted">{balance}</p>}
                       </div>
                       {(link || hasDetails) && (
                         <div className="transaction-actions">

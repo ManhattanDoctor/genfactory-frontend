@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { PaymentStatistics } from './PaymentStatistics';
 import { ChartColumn } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
@@ -10,7 +11,7 @@ import './account.css';
 import { BalanceHistory } from './BalanceHistory';
 import { formatBalance } from '../../lib/money';
 import { useState } from 'react';
-import { RefreshCw, LogOut, Users, ReceiptText } from 'lucide-react';
+import { LogOut, Users, ReceiptText } from 'lucide-react';
 import { useAuth } from '../auth/AuthProvider';
 import { Modal, ModalFooter } from '../../components/Modal';
 import { IconTabs } from '../../components/IconTabs';
@@ -46,11 +47,12 @@ export function Account(): ReactElement {
   return (
     <div className="page-content page-enter account-page">
       {auth.error && (
-        <div className="account-card" role="alert">
-          <p>Не удалось загрузить данные аккаунта.</p>
-          <button className="button" onClick={auth.refresh} disabled={auth.loading}>
-            <RefreshCw size={16} /> Повторить
-          </button>
+        <div className="account-card">
+          <LoadError
+            title="Не удалось загрузить данные аккаунта"
+            onRetry={auth.refresh}
+            disabled={auth.loading}
+          />
         </div>
       )}
       {auth.user && (

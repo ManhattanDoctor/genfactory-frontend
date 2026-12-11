@@ -6,6 +6,7 @@ import {
   transactionTitle,
   direction,
   transactionAmount,
+  transactionBalance,
   conversationLink,
 } from '../src/features/account/transactions';
 import type { IGnosisFile, IPaymentTransaction } from '../src/lib/types';
@@ -30,6 +31,18 @@ const payment: IPaymentTransaction = {
   },
 };
 describe('balance amounts and attribution', () => {
+  it('only labels the balance for team charges and transfers', () => {
+    expect(transactionBalance(payment)).toBeUndefined();
+    const teamPayment = { ...payment, groupId: 3, credit: 'GR-00' as const };
+    expect(transactionBalance({ ...teamPayment, type: 'GROUP_TASK_PURCHASE' })).toBe('Команда № 3');
+    expect(transactionBalance({ ...teamPayment, type: 'GROUP_TOP_UP_PERSONAL' })).toBe(
+      'Личный баланс → Команда № 3',
+    );
+    expect(transactionBalance({ ...teamPayment, type: 'GROUP_WITHDRAWAL' })).toBe(
+      'Команда № 3 → Личный баланс',
+    );
+  });
+
   it('labels the assistant separately when the video expense is referenced but not included', () => {
     expect(
       transactionTitle({

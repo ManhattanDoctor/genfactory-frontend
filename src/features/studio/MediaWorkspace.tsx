@@ -664,7 +664,7 @@ export function MediaWorkspace({
             {messages.error && (
               <p role="alert">
                 Не удалось загрузить результаты.{' '}
-                <button onClick={() => void messages.refetch()}>Повторить</button>
+                <MessageAction onClick={() => void messages.refetch()}>Повторить</MessageAction>
               </p>
             )}
             {!busy && (messages.data?.pages || 0) > 1 && (

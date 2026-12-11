@@ -1,3 +1,5 @@
+import { MessageAction } from '../../components/MessageAction';
+import { LoadError } from '../../components/LoadError';
 import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import {
@@ -319,9 +321,7 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
           {published.isError && (
             <p role="status">
               Не удалось загрузить теги.{' '}
-              <button type="button" className="text-button" onClick={() => void published.refetch()}>
-                Повторить
-              </button>
+              <MessageAction onClick={() => void published.refetch()}>Повторить</MessageAction>
             </p>
           )}
         </header>
@@ -459,12 +459,7 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
                 </div>
               )}
               {list.isFetchNextPageError && (
-                <div role="alert">
-                  Не удалось загрузить ещё шаблоны.{' '}
-                  <button className="button" onClick={() => void fetchNextPage()}>
-                    Повторить
-                  </button>
-                </div>
+                <LoadError title="Не удалось загрузить ещё шаблоны" onRetry={() => void fetchNextPage()} />
               )}
             </>
           )}
@@ -835,9 +830,9 @@ function Editor({
                 </div>
               )}
               {tagFocus && suggestions.isError && (
-                <button className="text-button" onClick={() => void suggestions.refetch()}>
+                <MessageAction onClick={() => void suggestions.refetch()}>
                   Повторить загрузку тегов
-                </button>
+                </MessageAction>
               )}
             </div>
             <div className="template-prompt-field">
@@ -993,9 +988,9 @@ function Editor({
                     </SelectControl>
                   </label>
                   {catalog.isError && (
-                    <button className="button" onClick={() => void catalog.refetch()}>
+                    <MessageAction onClick={() => void catalog.refetch()}>
                       Повторить загрузку моделей
-                    </button>
+                    </MessageAction>
                   )}
                   <label>
                     Пропорции результата

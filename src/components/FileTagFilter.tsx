@@ -1,3 +1,4 @@
+import { MessageAction } from './MessageAction';
 import { formatNumber } from '../lib/formatNumber';
 import { LoadingIndicator } from './LoadingIndicator';
 import { SelectControl } from './SelectControl';
@@ -84,9 +85,7 @@ export function FileTagFilter({
           {suggestions.error && (
             <p role="alert">
               Не удалось загрузить теги.{' '}
-              <button type="button" className="text-button" onClick={() => void suggestions.refetch()}>
-                Повторить
-              </button>
+              <MessageAction onClick={() => void suggestions.refetch()}>Повторить</MessageAction>
             </p>
           )}
           <div className="chips">

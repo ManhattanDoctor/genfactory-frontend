@@ -1515,9 +1515,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       {conversationQuery.error && (
         <p className="error" role="alert">
           {conversationQuery.error.message}{' '}
-          <button className="text-button" onClick={() => void conversationQuery.refetch()}>
-            Обновить
-          </button>
+          <MessageAction onClick={() => void conversationQuery.refetch()}>Обновить</MessageAction>
         </p>
       )}
       <div className="studio-layout">
@@ -1877,9 +1875,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             {agents.error && !conversationId && (
               <p className="error">
                 Не удалось загрузить ассистентов.{' '}
-                <button className="text-button" onClick={() => void agents.refetch()}>
-                  Обновить
-                </button>
+                <MessageAction onClick={() => void agents.refetch()}>Обновить</MessageAction>
               </p>
             )}
             {conversation && !connection(conversation, kind) && (

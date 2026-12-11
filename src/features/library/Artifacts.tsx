@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { Masonry } from '../../components/Masonry';
 import { groupBy } from 'lodash';
@@ -197,12 +198,11 @@ export function Artifacts(): ReactElement {
             </div>
           </div>
           {list.error && (
-            <div role="alert">
-              <p>Не удалось загрузить историю.</p>
-              <button className="button" onClick={() => void list.refetch()}>
-                Обновить
-              </button>
-            </div>
+            <LoadError
+              title="Не удалось загрузить историю"
+              action="Обновить"
+              onRetry={() => void list.refetch()}
+            />
           )}
           {error && <p role="alert">{error}</p>}
           {list.data && !list.data.items.length && (

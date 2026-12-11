@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -301,12 +302,7 @@ export default function ActionJournal({
       ) : query.isPending ? (
         <LoadingRows label="Загружаем журнал…" />
       ) : query.error ? (
-        <div role="alert" className="inline-error">
-          Не удалось загрузить журнал.{' '}
-          <button className="button" onClick={() => void query.refetch()}>
-            Повторить
-          </button>
-        </div>
+        <LoadError title="Не удалось загрузить журнал" onRetry={() => void query.refetch()} />
       ) : !query.data.items.length ? (
         <div className="transaction-empty" role="status">
           {filters || actor !== undefined || user !== undefined ? (

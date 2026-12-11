@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { useEffect, useId, useState } from 'react';
 
 interface Checkout {
@@ -61,18 +62,13 @@ export function PaymentWidget({ token, orderId }: { token: string; orderId: stri
     <>
       <div id={id} />
       {failed && (
-        <div className="inline-error" role="alert">
-          Не удалось открыть форму ЮKassa.{' '}
-          <button
-            className="button"
-            onClick={() => {
-              setFailed(false);
-              setAttempt(attempt + 1);
-            }}
-          >
-            Повторить
-          </button>
-        </div>
+        <LoadError
+          title="Не удалось открыть форму ЮKassa"
+          onRetry={() => {
+            setFailed(false);
+            setAttempt(attempt + 1);
+          }}
+        />
       )}
     </>
   );

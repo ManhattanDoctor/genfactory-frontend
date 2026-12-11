@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { useAuth } from './AuthProvider';
 
@@ -9,12 +10,7 @@ export function SignInRequired({ title }: { title: string }) {
       {loading ? (
         <LoadingIndicator label="Загружаем аккаунт" />
       ) : error ? (
-        <>
-          <p role="alert">Не удалось загрузить данные аккаунта.</p>
-          <button type="button" className="button" onClick={() => void refresh()}>
-            Повторить
-          </button>
-        </>
+        <LoadError title="Не удалось загрузить данные аккаунта" onRetry={() => void refresh()} />
       ) : (
         <>
           <p>Войдите, чтобы открыть этот раздел.</p>

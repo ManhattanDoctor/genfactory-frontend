@@ -1,3 +1,4 @@
+import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { AssetCardSkeleton } from '../../components/Skeleton';
@@ -234,12 +235,11 @@ export function History(): ReactElement {
           </div>
           {searching && !list.isPending && <LoadingIndicator centered label="Загружаем беседы" />}
           {list.error && (
-            <p className="error" role="alert">
-              Не удалось загрузить беседы.{' '}
-              <button className="button" onClick={() => void list.refetch()}>
-                Обновить
-              </button>
-            </p>
+            <LoadError
+              title="Не удалось загрузить беседы"
+              action="Обновить"
+              onRetry={() => void list.refetch()}
+            />
           )}
           {error && (
             <p className="error" role="alert">

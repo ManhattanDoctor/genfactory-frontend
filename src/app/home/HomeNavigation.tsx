@@ -1,3 +1,4 @@
+import { MessageAction } from '../../components/MessageAction';
 import { templateIdFromPath, templateListPath } from '../templateRoute';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
@@ -189,7 +190,8 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
           <main id="main" className={pathname === '/' ? 'gf-main-scroll' : 'gf-section-main'}>
             {auth.signInError && (
               <p role="alert">
-                {auth.signInError} <button onClick={() => void auth.signIn()}>Повторить вход</button>
+                {auth.signInError}{' '}
+                <MessageAction onClick={() => void auth.signIn()}>Повторить вход</MessageAction>
               </p>
             )}
             {children}

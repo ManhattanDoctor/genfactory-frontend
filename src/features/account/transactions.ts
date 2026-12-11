@@ -41,7 +41,7 @@ export function transactionBalance(t: IPaymentTransaction) {
       : 'Баланс команды';
   if (t.type === 'GROUP_TOP_UP_PERSONAL') return `Личный баланс → ${team}`;
   if (t.type === 'GROUP_WITHDRAWAL') return `${team} → Личный баланс`;
-  return isGroupCharge(t) ? team : 'Личный баланс';
+  return isGroupCharge(t) ? team : undefined;
 }
 
 export function direction(t: IPaymentTransaction, account: 'PR-00' | 'GR-00' = 'PR-00') {

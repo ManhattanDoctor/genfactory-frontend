@@ -1,3 +1,4 @@
+import { MessageAction } from '../../components/MessageAction';
 import { formatNumber } from '../../lib/formatNumber';
 import { showNotification } from '../../components/Notification';
 import { LoadingRows } from '../../components/Skeleton';
@@ -70,9 +71,7 @@ export function ConversationResults({
       {messages.error && (
         <p className="error" role="alert">
           Не удалось обновить сообщения.{' '}
-          <button className="text-button" onClick={() => void messages.refetch()}>
-            Обновить
-          </button>
+          <MessageAction onClick={() => void messages.refetch()}>Обновить</MessageAction>
         </p>
       )}
       {messages.data && !messages.data.items.length && <p className="muted">В беседе пока нет сообщений.</p>}
