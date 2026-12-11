@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
 import { memberName } from './memberName';
 import { SectionHeading } from '../../components/SectionHeading';
@@ -260,7 +261,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
                 <ChevronLeft size={18} aria-hidden="true" />
               </button>
               <span>
-                {page + 1} / {query.data.pages}
+                {formatNumber(page + 1)} / {formatNumber(query.data.pages)}
               </span>
               <button
                 type="button"

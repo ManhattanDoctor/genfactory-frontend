@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { useEffect, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 import { ModelDigest } from '../../components/ModelDigest';
@@ -53,7 +54,7 @@ function guide(model: IModelDescription, kind: string) {
         ? 'Для задач, где нужно больше исходных кадров, чем поддерживает модель.'
         : 'Для задач, где нужен исходный кадр.',
     start: references
-      ? `Опишите движение и приложите до ${references} референсов.`
+      ? `Опишите движение и приложите до ${formatNumber(references)} референсов.`
       : frames
         ? `Опишите движение. Можно добавить ${frames === 1 ? 'стартовый кадр' : 'начальный и конечный кадры'}.`
         : 'Опишите сцену, действие и движение камеры.',

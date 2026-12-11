@@ -1,4 +1,5 @@
 /// <reference lib="es2023.intl" />
+import { formatDecimalAmount } from './formatNumber';
 import { LanguageLocale } from '@ts-core/language';
 import type { ISessionGroup } from './types';
 
@@ -17,7 +18,7 @@ export function teamWalletLabel(team: ISessionGroup): string {
 // Provider cost amounts use major units and must not use this formatter.
 export function formatBalance(amount: string | undefined, currency: string): string {
   if (amount === undefined) return '-';
-  if (!['RUB', 'USD'].includes(currency)) return amount;
+  if (!['RUB', 'USD'].includes(currency)) return formatDecimalAmount(amount);
   const value = Number(amount);
   return Number.isFinite(value) ? balanceFormat.format(value / 100) : '-';
 }

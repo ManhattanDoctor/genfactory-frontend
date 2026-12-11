@@ -1,3 +1,4 @@
+import { formatNumber } from './formatNumber';
 export const userBalanceError = 'Недостаточно средств на балансе. Пополните баланс перед новым запуском.';
 export function needsPersonalTopUp(error: unknown): boolean {
   return (
@@ -49,7 +50,6 @@ const vendorErrorMessages = new Map<string, string>([
   ['PROVIDER_ERROR', 'Провайдер не выполнил запрос. Попробуйте изменить запрос или выбрать другую модель.'],
 ]);
 
-const limitFormatter = new Intl.NumberFormat('ru-RU');
 const validationFieldNames = new Map<string, string>([
   ['options.format', 'формат файла'],
   ['options.output_format', 'формат файла'],
@@ -102,11 +102,11 @@ function modelValidationMessage(details: unknown): string {
       Number.isFinite(minimum) &&
       Number.isFinite(maximum)
     )
-      return [`Проверьте ${name}. Допустимо от ${minimum} до ${maximum}.`];
+      return [`Проверьте ${name}. Допустимо от ${formatNumber(minimum)} до ${formatNumber(maximum)}.`];
     if (typeof maximum === 'number' && Number.isFinite(maximum))
-      return [`Проверьте ${name}. Допустимо не больше ${maximum}.`];
+      return [`Проверьте ${name}. Допустимо не больше ${formatNumber(maximum)}.`];
     if (typeof minimum === 'number' && Number.isFinite(minimum))
-      return [`Проверьте ${name}. Допустимо не меньше ${minimum}.`];
+      return [`Проверьте ${name}. Допустимо не меньше ${formatNumber(minimum)}.`];
     return [`Проверьте ${name} для выбранной модели.`];
   });
   return [...new Set(messages)].join('\n') || 'Проверьте настройки выбранной модели.';
@@ -185,14 +185,14 @@ export function apiErrorMessage(data: unknown, status: number): string {
         Number.isSafeInteger(maxPromptCharacters) &&
         maxPromptCharacters > 0
       )
-        return `Сократите описание. Эта модель принимает до ${limitFormatter.format(maxPromptCharacters)} символов.`;
+        return `Сократите описание. Эта модель принимает до ${formatNumber(maxPromptCharacters)} символов.`;
       if (
         code === 'INPUT_IMAGE_TOO_SMALL' &&
         typeof minReferenceSidePixels === 'number' &&
         Number.isSafeInteger(minReferenceSidePixels) &&
         minReferenceSidePixels > 0
       )
-        return `Референс слишком маленький. Загрузите изображение со сторонами не меньше ${limitFormatter.format(minReferenceSidePixels)} пикселей.`;
+        return `Референс слишком маленький. Загрузите изображение со сторонами не меньше ${formatNumber(minReferenceSidePixels)} пикселей.`;
       if (typeof code === 'string') return vendorErrorMessages.get(code) || serviceError;
     }
     let reason =

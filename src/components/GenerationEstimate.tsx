@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { hashKey, useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import type { IFileReference, IModelDescription } from '../lib/types';
@@ -47,7 +48,7 @@ export function GenerationEstimate({ request }: { request: GenerationEstimateReq
   const whole = BigInt(units);
   const rounded = whole + (fraction.charAt(0) >= '5' ? 1n : 0n);
   const prefix = result.status === 'ESTIMATED' ? '≈ ' : '';
-  const price = whole === 0n && /[1-9]/.test(fraction) ? '< 1' : `${prefix}${rounded}`;
+  const price = whole === 0n && /[1-9]/.test(fraction) ? '< 1' : `${prefix}${formatNumber(rounded)}`;
   return (
     <span className="generation-estimate" title="Предварительная стоимость генерации">
       {price} {currencyLabel(total.coinId)}

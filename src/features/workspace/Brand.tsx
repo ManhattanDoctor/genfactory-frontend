@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import { SettingsTransfer } from './SettingsTransfer';
@@ -92,7 +93,7 @@ function BrandEditor() {
             {prefs.value.versions.map((v, i) => (
               <div className="version-row" key={v.at + String(i)}>
                 <span>
-                  {new Date(v.at).toLocaleString('ru-RU')} · {v.text.length} знаков
+                  {new Date(v.at).toLocaleString('ru-RU')} · {formatNumber(v.text.length)} знаков
                 </span>
                 <button
                   className="text-button"

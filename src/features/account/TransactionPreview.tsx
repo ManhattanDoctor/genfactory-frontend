@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import type { ReactElement } from 'react';
 import { useState } from 'react';
 import {
@@ -100,7 +101,9 @@ export function TransactionPreview({
         onClick={() => setOpened(true)}
       >
         {hasPreview ? <Media file={file} className="transaction-thumbnail" isPlaybackDisabled /> : preview}
-        {files.length > 1 && <span className="transaction-preview-count">+{files.length - 1}</span>}
+        {files.length > 1 && (
+          <span className="transaction-preview-count">+{formatNumber(files.length - 1)}</span>
+        )}
       </button>
       {opened && <MediaPreview file={file} files={files} onClose={() => setOpened(false)} />}
     </>

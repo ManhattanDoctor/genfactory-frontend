@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { observeComposerPanelRoom } from '../../components/observeComposerPanelRoom';
 import { showNotification } from '../../components/Notification';
 import { GROUP_FALLBACK_NOTICE } from '../../lib/files';
@@ -671,7 +672,7 @@ export function MediaWorkspace({
                 <button aria-label="Предыдущая страница" disabled={!page} onClick={() => setPage(page - 1)}>
                   <ChevronLeft size={18} aria-hidden="true" />
                 </button>
-                <span>{page + 1}</span>
+                <span>{formatNumber(page + 1)}</span>
                 <button
                   aria-label="Следующая страница"
                   disabled={page + 1 >= messages.data!.pages}

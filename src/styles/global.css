@@ -22,6 +22,8 @@
   --accent: #d1fe17;
   --focus-border: rgba(221, 249, 74, 0.65);
   --focus-outline: 1px solid var(--focus-border);
+  --scrollbar-track-size: 8px;
+  --scrollbar-thumb: color-mix(in srgb, var(--muted) 32%, transparent);
   --sidebar: 216px;
   --header: 76px;
   --pagination-space: 24px;
@@ -38,21 +40,6 @@
 * {
   box-sizing: border-box;
 }
-/* Keep the thumb rounded inside the track at the edge of a dialog or menu. */
-:where(
-  dialog,
-  [popover],
-  [role='dialog'],
-  [role='listbox'],
-  [role='menu'],
-  .panel-scroll,
-  .preview-menu-panel,
-  .cw-model-menu,
-  .studio-gallery-drawer
-) {
-  --scrollbar-inset: 2px;
-  --scrollbar-track-size: calc(6px + 2 * var(--scrollbar-inset));
-}
 .panel-scroll {
   min-height: 0;
   overflow: auto;
@@ -61,23 +48,19 @@
   padding-inline-end: var(--panel-inset, 0px);
 }
 ::-webkit-scrollbar {
-  width: var(--scrollbar-track-size, 14px);
-  height: 14px;
+  width: var(--scrollbar-track-size);
+  height: var(--scrollbar-track-size);
 }
 ::-webkit-scrollbar-thumb {
   min-height: 16px;
-  height: 6px;
-  border: 4px solid transparent;
-  border-radius: 7px;
-  background-color: var(--gf-text-3, var(--muted));
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background-color: var(--scrollbar-thumb);
   background-clip: padding-box;
-  box-shadow:
-    inset -1px -1px 0 rgba(0, 0, 0, 0.05),
-    inset 1px 1px 0 rgba(0, 0, 0, 0.05);
 }
-::-webkit-scrollbar-thumb:vertical {
-  border-width: var(--scrollbar-inset, 4px);
-  border-radius: calc(3px + var(--scrollbar-inset, 4px));
+::-webkit-scrollbar-thumb:hover,
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--muted);
 }
 ::-webkit-scrollbar-corner {
   background: transparent;
@@ -90,7 +73,7 @@
 @supports not selector(::-webkit-scrollbar) {
   :root {
     --scrollbar-width: thin;
-    scrollbar-color: var(--muted) transparent;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
   * {
     scrollbar-width: var(--scrollbar-width);
@@ -2341,6 +2324,22 @@ a svg,
   border-radius: 9px;
   font-size: 13px;
   text-overflow: ellipsis;
+}
+.date-control > input[type='date'] {
+  position: relative;
+  appearance: none;
+  padding-inline-end: 40px;
+}
+.date-control > input::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset-inline-end: 0;
+  top: 0;
+  width: 40px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
 }
 .select-control > button {
   text-align: start;

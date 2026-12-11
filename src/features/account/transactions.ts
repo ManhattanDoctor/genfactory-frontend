@@ -1,3 +1,4 @@
+import { formatDecimalAmount, formatNumber } from '../../lib/formatNumber';
 import { modelKey, modelTitle } from '../catalog/presentation';
 import type { IModelDescription, IPaymentTransaction } from '../../lib/types';
 const scale = 10n ** 12n;
@@ -13,14 +14,14 @@ function serial(value: bigint) {
 }
 export function transactionAmount(amount: string, currency: string, precise = false) {
   if (typeof amount !== 'string' || !/^\d+(\.\d+)?$/.test(amount)) return '-';
-  if (!['RUB', 'USD'].includes(currency)) return `${amount} ${currency}`;
+  if (!['RUB', 'USD'].includes(currency)) return `${formatDecimalAmount(amount)} ${currency}`;
   const [whole, fraction = ''] = amount.split('.');
   let cents = BigInt(whole);
   if (!precise && cents === 0n && /[1-9]/.test(fraction)) {
     return `< 0,01 ${currency === 'RUB' ? 'GF' : '$'}`;
   }
   if (!precise && fraction.charAt(0) >= '5') cents += 1n;
-  const units = new Intl.NumberFormat('ru-RU').format(cents / 100n);
+  const units = formatNumber(cents / 100n);
   const decimals = (cents % 100n).toString().padStart(2, '0');
   const formatted = `${units},${decimals}${precise ? fraction.replace(/0+$/, '') : ''}`;
   return `${formatted} ${currency === 'RUB' ? 'GF' : '$'}`;
@@ -186,10 +187,8 @@ export function transactionFacts(t: IPaymentTransaction) {
     facts.push({ label, value: modelTitle({ reference, name: reference.model }) });
   }
   const tokens = details?.consumption?.model;
-  if (tokens?.input != null)
-    facts.push({ label: 'Входящие токены', value: tokens.input.toLocaleString('ru-RU') });
-  if (tokens?.output != null)
-    facts.push({ label: 'Исходящие токены', value: tokens.output.toLocaleString('ru-RU') });
+  if (tokens?.input != null) facts.push({ label: 'Входящие токены', value: formatNumber(tokens.input) });
+  if (tokens?.output != null) facts.push({ label: 'Исходящие токены', value: formatNumber(tokens.output) });
   const source = details?.source;
   if (source?.type && source.type !== 'CONVERSATION' && source.id != null) {
     const type =

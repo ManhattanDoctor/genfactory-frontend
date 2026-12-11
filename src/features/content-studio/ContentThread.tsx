@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { needsPersonalTopUp } from '../../lib/errorMessages';
 import { openConversationTopUp } from '../../lib/topUp';
 import { GROUP_FALLBACK_NOTICE } from '../../lib/files';
@@ -312,7 +313,7 @@ export function ContentThread({
                     options?.aspectRatio,
                     options?.quality,
                     options?.resolution,
-                    typeof options?.duration === 'number' ? `${options.duration} с` : undefined,
+                    typeof options?.duration === 'number' ? `${formatNumber(options.duration)} с` : undefined,
                     typeof options?.generateAudio === 'boolean'
                       ? options.generateAudio
                         ? 'Со звуком'

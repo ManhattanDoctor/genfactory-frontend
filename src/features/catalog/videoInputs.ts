@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import type { IModelDescription, IGnosisFile } from '../../lib/types';
 
 export type VideoReferenceMode = 'frames' | 'references';
@@ -56,10 +57,10 @@ export function videoReferenceError(
     if (!types.includes(type)) return 'Выбранная модель или режим не поддерживает этот тип вложения.';
     const limit = limits?.[type];
     if (limit?.maxBytes && file.size !== undefined && (!file.size || file.size > limit.maxBytes))
-      return `Размер видео должен быть не больше ${Math.round(limit.maxBytes / 1024 / 1024)} МБ.`;
+      return `Размер видео должен быть не больше ${formatNumber(Math.round(limit.maxBytes / 1024 / 1024))} МБ.`;
     if (limit?.mimeTypes && !limit.mimeTypes.includes(file.mime)) return 'Для видео выберите MP4 или MOV.';
     if (limit?.maxItems && files.filter((item) => item.type === file.type).length > limit.maxItems)
-      return `Можно добавить до ${limit.maxItems} ${type === 'video' ? 'видео' : 'изображений'}.`;
+      return `Можно добавить до ${formatNumber(limit.maxItems)} ${type === 'video' ? 'видео' : 'изображений'}.`;
   }
 }
 
@@ -108,17 +109,23 @@ export async function validateVideoReferenceMetadata(
         throw new Error('Не удалось прочитать параметры исходного видео. Выберите другой файл.');
       if (limits.minPixels && width * height < limits.minPixels)
         throw new Error(
-          `Слишком маленькое видео: ${width}×${height}. Модель требует минимум ${limits.minPixels} пикселей. Выберите видео большего разрешения.`,
+          `Слишком маленькое видео: ${formatNumber(width)}×${formatNumber(height)}. Модель требует минимум ${formatNumber(limits.minPixels)} пикселей. Выберите видео большего разрешения.`,
         );
       if (limits.minSide && Math.min(width, height) < limits.minSide)
-        throw new Error(`Размер каждой стороны видео должен быть не меньше ${limits.minSide} пикселей.`);
+        throw new Error(
+          `Размер каждой стороны видео должен быть не меньше ${formatNumber(limits.minSide)} пикселей.`,
+        );
       if (limits.maxSide && Math.max(width, height) > limits.maxSide)
-        throw new Error(`Размер каждой стороны видео должен быть не больше ${limits.maxSide} пикселей.`);
+        throw new Error(
+          `Размер каждой стороны видео должен быть не больше ${formatNumber(limits.maxSide)} пикселей.`,
+        );
       if (limits.maxAspectRatio && Math.max(width, height) / Math.min(width, height) > limits.maxAspectRatio)
-        throw new Error(`Соотношение сторон исходного видео не должно превышать ${limits.maxAspectRatio}:1.`);
+        throw new Error(
+          `Соотношение сторон исходного видео не должно превышать ${formatNumber(limits.maxAspectRatio)}:1.`,
+        );
       if (limits.minDuration && duration < limits.minDuration)
         throw new Error(
-          `Длительность каждого исходного видео должна быть не меньше ${limits.minDuration} с.`,
+          `Длительность каждого исходного видео должна быть не меньше ${formatNumber(limits.minDuration)} с.`,
         );
       totalDuration += duration;
     } finally {
@@ -127,13 +134,15 @@ export async function validateVideoReferenceMetadata(
     }
   }
   if (limits.maxTotalDuration && totalDuration > limits.maxTotalDuration)
-    throw new Error(`Общая длительность исходных видео не должна превышать ${limits.maxTotalDuration} с.`);
+    throw new Error(
+      `Общая длительность исходных видео не должна превышать ${formatNumber(limits.maxTotalDuration)} с.`,
+    );
   if (
     totalDuration &&
     limits.maxCombinedDuration &&
     totalDuration + outputDuration > limits.maxCombinedDuration
   )
     throw new Error(
-      `Сумма длительности исходных видео и результата не должна превышать ${limits.maxCombinedDuration} с. Уменьшите длительность результата.`,
+      `Сумма длительности исходных видео и результата не должна превышать ${formatNumber(limits.maxCombinedDuration)} с. Уменьшите длительность результата.`,
     );
 }

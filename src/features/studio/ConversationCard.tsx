@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { HistoryCardBody } from '../../components/HistoryCardBody';
 import { previewCardStyle } from '../../components/previewCardStyle';
 import type { ReactElement, ReactNode } from 'react';
@@ -101,7 +102,9 @@ export function ConversationCard({
           title={c.name}
           source={c.tags?.includes('content-studio') ? 'Студия контента' : undefined}
           metadata={
-            c.messageCount !== undefined ? `${c.messageCount} ${messageWord(c.messageCount)}` : 'Беседа'
+            c.messageCount !== undefined
+              ? `${formatNumber(c.messageCount)} ${messageWord(c.messageCount)}`
+              : 'Беседа'
           }
           date={
             <time dateTime={new Date(c.lastMessageDate || c.createdDate).toISOString()}>
@@ -113,7 +116,9 @@ export function ConversationCard({
         <div className="history-meta">
           <p className="small muted">
             <span className="history-message-count">
-              {c.messageCount !== undefined ? `${c.messageCount} ${messageWord(c.messageCount)}` : 'Беседа'}
+              {c.messageCount !== undefined
+                ? `${formatNumber(c.messageCount)} ${messageWord(c.messageCount)}`
+                : 'Беседа'}
             </span>
             <time dateTime={new Date(c.lastMessageDate || c.createdDate).toISOString()}>
               {historyDate(c.lastMessageDate || c.createdDate)}

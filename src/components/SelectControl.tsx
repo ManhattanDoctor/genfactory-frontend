@@ -35,6 +35,14 @@ export function SelectControl({
   );
 }
 
+export function DateControl(props: Omit<ComponentProps<'input'>, 'type'>) {
+  return (
+    <SelectFrame className="date-control">
+      <input {...props} type="date" />
+    </SelectFrame>
+  );
+}
+
 export function SelectDialogButton(props: ComponentProps<'button'>) {
   return (
     <SelectFrame>

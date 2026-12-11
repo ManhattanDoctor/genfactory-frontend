@@ -148,7 +148,7 @@ describe('video metadata limits before a paid request', () => {
     [1280, 720, 10, 1, 21, 'Сумма длительности'],
     [1280, 720, 0.5, 1, 4, 'не меньше 1 с'],
     [1280, 200, 2, 1, 4, 'не меньше 240'],
-    [5000, 720, 2, 1, 4, 'не больше 4096'],
+    [5000, 720, 2, 1, 4, 'не больше 4\u00a0096'],
     [3000, 240, 2, 1, 4, '8:1'],
     [1280, 720, Infinity, 1, 4, 'Не удалось прочитать'],
   ])('validates %sx%s, %ss × %s with output %ss', async (width, height, duration, count, output, error) => {

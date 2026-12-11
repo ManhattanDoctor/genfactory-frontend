@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { useQueries } from '@tanstack/react-query';
 import { api, ApiError } from '../lib/api';
 import { isLibraryFile } from '../lib/files';
@@ -111,7 +112,7 @@ export function LibraryPicker({
     }
     if (limit === 1) setPending([file]);
     else if (files.length >= limit) {
-      setError(`Можно добавить ещё файлов: ${limit}.`);
+      setError(`Можно добавить ещё файлов: ${formatNumber(limit)}.`);
     } else setPending([...files, file]);
   }
   function confirm(): void {
@@ -143,7 +144,7 @@ export function LibraryPicker({
       {showSelection && (
         <ModalFooter className="library-selection-bar">
           <span role="status">
-            Выбрано: {files.length} из {limit}
+            Выбрано: {formatNumber(files.length)} из {formatNumber(limit)}
           </span>
           <button
             type="button"
@@ -151,7 +152,7 @@ export function LibraryPicker({
             disabled={!files.length || files.length > limit}
             onClick={confirm}
           >
-            Добавить ({files.length})
+            Добавить ({formatNumber(files.length)})
           </button>
         </ModalFooter>
       )}

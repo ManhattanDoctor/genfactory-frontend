@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { showNotification } from '../../components/Notification';
 import { LoadingRows } from '../../components/Skeleton';
 import { VariantsPanel } from './VariantsPanel';
@@ -188,7 +189,7 @@ export function ConversationResults({
             Новее
           </button>
           <span>
-            {page + 1} / {messages.data.pages}
+            {formatNumber(page + 1)} / {formatNumber(messages.data.pages)}
           </span>
           <button
             className="button"

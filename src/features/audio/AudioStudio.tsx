@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { SectionHeading } from '../../components/SectionHeading';
 import { isLibraryFile } from '../../lib/files';
 import { MODEL_SEARCH_MIN_COUNT } from '../catalog/presentation';
@@ -387,9 +388,9 @@ function AudioEditor(): ReactElement {
                 placeholder="Введите текст, который нужно произнести…"
               />
               <p className="small muted">
-                {text.length} символов
+                {formatNumber(text.length)} символов
                 {model?.schema.properties?.task?.properties?.text?.maxLength
-                  ? ` · максимум ${model.schema.properties.task.properties.text.maxLength}`
+                  ? ` · максимум ${formatNumber(model.schema.properties.task.properties.text.maxLength)}`
                   : ''}
               </p>
             </>

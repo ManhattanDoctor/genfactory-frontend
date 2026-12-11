@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { GenerationOptionTiles, type TileValue } from './GenerationOptionTiles';
 import { ratioLabels } from '../catalog/modelOptionLabel';
 import { useId, useState } from 'react';
@@ -62,11 +63,11 @@ export function GenerationOptionsPicker({
     video &&
     describe &&
     [
-      durations.length && `До ${fields.duration.maximum ?? Math.max(...durations)} с`,
+      durations.length && `До ${formatNumber(fields.duration.maximum ?? Math.max(...durations))} с`,
       frames &&
         !referenceMinimum(model) &&
         (frames > 1 ? 'Начальный и конечный кадры по желанию' : 'Начальный кадр по желанию'),
-      fields.inputReferences?.maxItems && `До ${fields.inputReferences.maxItems} референсов`,
+      fields.inputReferences?.maxItems && `До ${formatNumber(fields.inputReferences.maxItems)} референсов`,
       audio.length === 1 && (audio[0] ? 'Со звуком' : 'Без звука'),
     ]
       .filter(Boolean)

@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { Minus, Plus } from 'lucide-react';
 
 export function VideoDuration({
@@ -25,7 +26,7 @@ export function VideoDuration({
         >
           <Minus size={16} aria-hidden="true" />
         </button>
-        <output aria-label="Длительность видео">{values[index]} с</output>
+        <output aria-label="Длительность видео">{formatNumber(values[index])} с</output>
         <button
           type="button"
           className="icon-button"

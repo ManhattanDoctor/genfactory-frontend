@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { LoadingIndicator } from './LoadingIndicator';
 import { SelectControl } from './SelectControl';
 import { useEffect, useState } from 'react';
@@ -59,7 +60,7 @@ export function FileTagFilter({
         </div>
       )}
       <details className="workspace-details" onToggle={(event) => setOpen(event.currentTarget.open)}>
-        <summary>Фильтр по тегам{tags.length ? ` (${tags.length})` : ''}</summary>
+        <summary>Фильтр по тегам{tags.length ? ` (${formatNumber(tags.length)})` : ''}</summary>
         <div className="details-content file-form">
           <input
             aria-label="Найти тег"
@@ -98,7 +99,7 @@ export function FileTagFilter({
                 key={item.tag}
                 onClick={() => toggle(item.tag)}
               >
-                {item.tag} <span className="muted">{item.count}</span>
+                {item.tag} <span className="muted">{formatNumber(item.count)}</span>
               </button>
             ))}
           </div>
@@ -113,7 +114,7 @@ export function FileTagFilter({
                 Предыдущие теги
               </button>
               <span>
-                {page + 1} / {suggestions.data.pages}
+                {formatNumber(page + 1)} / {formatNumber(suggestions.data.pages)}
               </span>
               <button
                 type="button"

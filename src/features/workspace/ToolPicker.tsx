@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { LoadingRows } from '../../components/Skeleton';
 import type { ReactElement } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -46,7 +47,7 @@ export function ToolPicker({
     ) || [];
   return (
     <details className="workspace-details">
-      <summary>Инструменты · {value.length}</summary>
+      <summary>Инструменты · {formatNumber(value.length)}</summary>
       <div className="details-content">
         <p className="small muted">
           Ассистент сможет использовать выбранные инструменты при отправке запроса. Их работа может

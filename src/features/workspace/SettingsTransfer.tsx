@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
 import { useRef, useState } from 'react';
@@ -69,8 +70,9 @@ export function SettingsTransfer({ onImported }: { onImported: (brand: string) =
       {pending && (
         <div className="import-review">
           <p>
-            Шаблонов: {pending.presets.length}. Правила бренда: {pending.brand.length} знаков. Избранных
-            моделей: {pending.favoriteModels.length}.
+            Шаблонов: {formatNumber(pending.presets.length)}. Правила бренда:{' '}
+            {formatNumber(pending.brand.length)} знаков. Избранных моделей:{' '}
+            {formatNumber(pending.favoriteModels.length)}.
           </p>
           <details>
             <summary>Просмотреть содержимое</summary>

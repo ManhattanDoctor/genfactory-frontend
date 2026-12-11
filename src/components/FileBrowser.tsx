@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { SectionHeading } from './SectionHeading';
 import { showNotification } from './Notification';
 import { SelectControl } from './SelectControl';
@@ -157,7 +158,7 @@ export function FileBrowser({
       setBatch(failed);
       setConfirmBatch(false);
       if (!failed.length) setSelecting(false);
-      showNotification(`Удалено: ${deleted.length} из ${requested.length}`);
+      showNotification(`Удалено: ${formatNumber(deleted.length)} из ${formatNumber(requested.length)}`);
       if (failed.length)
         setError(
           failed
@@ -241,7 +242,7 @@ export function FileBrowser({
         showNotification(
           selectedFiles.length === 1 && uploaded.length === 1
             ? 'Файл загружен'
-            : `Загружено: ${uploaded.length} из ${selectedFiles.length}`,
+            : `Загружено: ${formatNumber(uploaded.length)} из ${formatNumber(selectedFiles.length)}`,
         );
       }
     } finally {
@@ -571,7 +572,7 @@ export function FileBrowser({
               </UploadButtonContent>
               {uploadBatch && uploadBatch.total > 1 && (
                 <span className="file-upload-count">
-                  {uploadBatch.index}/{uploadBatch.total}
+                  {formatNumber(uploadBatch.index)}/{formatNumber(uploadBatch.total)}
                 </span>
               )}
             </button>
@@ -685,7 +686,7 @@ export function FileBrowser({
           <SectionHeading>{sectionTitle}</SectionHeading>
           {!!files.data?.total && (
             <span>
-              {files.data.total} {fileCountLabel(files.data.total)}
+              {formatNumber(files.data.total)} {fileCountLabel(files.data.total)}
             </span>
           )}
         </header>
@@ -720,7 +721,7 @@ export function FileBrowser({
       </div>
       {selecting && (
         <div className="file-batch-bar">
-          <span role="status">Выбрано: {batchFiles.length} из 100</span>
+          <span role="status">Выбрано: {formatNumber(batchFiles.length)} из 100</span>
           <button
             type="button"
             className="button"
@@ -730,7 +731,7 @@ export function FileBrowser({
               setConfirmBatch(true);
             }}
           >
-            Удалить выбранные ({batchFiles.length})
+            Удалить выбранные ({formatNumber(batchFiles.length)})
           </button>
         </div>
       )}
@@ -743,9 +744,9 @@ export function FileBrowser({
           }}
         >
           <p>
-            Будет удалено файлов: {batchFiles.length}. Файлы и их превью станут недоступны в задачах, где
-            использовались. Это действие нельзя отменить. Для ссылок удаляется только ссылка, оригинал
-            остаётся.
+            Будет удалено файлов: {formatNumber(batchFiles.length)}. Файлы и их превью станут недоступны в
+            задачах, где использовались. Это действие нельзя отменить. Для ссылок удаляется только ссылка,
+            оригинал остаётся.
           </p>
           <ul>
             {batchFiles.map((file) => (
@@ -796,7 +797,7 @@ export function FileBrowser({
             <ChevronLeft size={18} aria-hidden="true" />
           </button>
           <span>
-            {page + 1} / {files.data.pages}
+            {formatNumber(page + 1)} / {formatNumber(files.data.pages)}
           </span>
           <button
             type="button"

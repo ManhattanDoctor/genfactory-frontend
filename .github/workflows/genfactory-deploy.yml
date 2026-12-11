@@ -26,9 +26,11 @@ jobs:
     environment: ${{ inputs.demo && 'genfactory-demo' || 'production' }}
     steps:
       - uses: actions/checkout@v4
-        if: ${{ !inputs.demo }}
         with:
-          sparse-checkout: scripts/deploy.sh
+          sparse-checkout: |
+            scripts/deploy.sh
+            scripts/production-revisions.env
+            scripts/promote-production-apis.sh
           sparse-checkout-cone-mode: false
       - name: Update Docker container over SSH
         env:
@@ -64,6 +66,11 @@ jobs:
           remote_dir="/tmp/genfactory-deploy-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           ssh_opts=(-i ~/.ssh/genfactory -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15 -o ConnectionAttempts=3)
           if [[ "${{ inputs.demo }}" == true ]]; then
+            source scripts/production-revisions.env
+            [[ "$GNOSIS_REVISION" =~ ^[0-9a-f]{40}$ && "$GENFACTORY_REVISION" =~ ^[0-9a-f]{40}$ ]]
+            helper=/usr/local/lib/genfactory-frontend/promote-production-apis.sh
+            expected=$(sha256sum scripts/promote-production-apis.sh | cut -d' ' -f1)
+            ssh "${ssh_opts[@]}" "$target" "echo '$expected  $helper' | sha256sum -c - && sudo -n -H -u dev $helper $GNOSIS_REVISION $GENFACTORY_REVISION"
             printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$target" "sudo -n -H -u dev /usr/local/lib/genfactory-frontend/deploy-demo.sh $GITHUB_SHA $DIGEST $REGISTRY_USER"
             exit 0
           fi

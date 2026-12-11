@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { Masonry } from '../../components/Masonry';
 import { groupBy } from 'lodash';
 import { LibrarySearch } from '../../components/LibrarySearch';
@@ -317,7 +318,7 @@ export function Artifacts(): ReactElement {
                 <ChevronLeft size={18} />
               </button>
               <span>
-                {page + 1} / {list.data.pages}
+                {formatNumber(page + 1)} / {formatNumber(list.data.pages)}
               </span>
               <button
                 className="button"

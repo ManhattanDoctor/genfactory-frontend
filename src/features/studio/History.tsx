@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { AssetCardSkeleton } from '../../components/Skeleton';
 import { Masonry } from '../../components/Masonry';
@@ -396,7 +397,7 @@ export function History(): ReactElement {
                 <ChevronLeft size={18} aria-hidden="true" />
               </button>
               <span>
-                {page + 1} / {list.data.pages}
+                {formatNumber(page + 1)} / {formatNumber(list.data.pages)}
               </span>
               <button
                 className="button"

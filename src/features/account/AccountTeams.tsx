@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import type { GroupBudgetSource } from '../../../.gnosis-client/api/group/IGroupBudgetAddDto';
 import { PaymentStatistics } from './PaymentStatistics';
 import ActionJournal from './ActionJournal';
@@ -472,7 +473,7 @@ function TeamInvitations({
 function memberLimitLabel({ limit }: Pick<GroupMember, 'limit'>, team: Team) {
   return limit?.value == null
     ? 'Без лимита'
-    : `${limit.value} ${currencyLabel(team.coinId)} · ${groupLimitPeriods[limit.period ?? 'total']}`;
+    : `${formatNumber(limit.value)} ${currencyLabel(team.coinId)} · ${groupLimitPeriods[limit.period ?? 'total']}`;
 }
 
 function TeamTransfer({

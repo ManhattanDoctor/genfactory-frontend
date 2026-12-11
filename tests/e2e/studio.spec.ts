@@ -4988,8 +4988,8 @@ test('keyboard focus uses one accent outline in the model picker', async ({ page
   await mockApi(page);
   await page.goto('/chat');
   const trigger = page.locator('#cw-compose .cw-model');
-  await trigger.focus();
-  await page.keyboard.press('ArrowDown');
+  await expect(trigger).toHaveAccessibleName(/Модель: Riverflow/);
+  await trigger.press('ArrowDown');
   const option = page.getByRole('option').first();
   await expect(option).toBeFocused();
   for (const element of [option, trigger]) {

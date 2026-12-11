@@ -36,6 +36,8 @@ async function setup(page: Page) {
   await page.routeWebSocket('**/socket.io/**', () => {});
   const writes: string[] = [];
   await mockApi(page, async (route) => {
+    if (new URL(route.request().url()).pathname === '/genfactory/api/template')
+      return route.fulfill({ json: pageOf([]) });
     if (new URL(route.request().url()).pathname === '/api/task' && route.request().method() === 'GET')
       return route.fulfill({ json: [] });
     const r = route.request(),
@@ -43,7 +45,14 @@ async function setup(page: Page) {
       p = url.pathname;
     if (!['GET', 'HEAD', 'OPTIONS'].includes(r.method())) writes.push(r.method() + ' ' + p);
     let body: any = {};
-    if (p === '/api/init') {
+    if (p === '/genfactory/api/session')
+      body = {
+        user: { id: 7, preferences: { name: 'Demo', email: 'demo@example.test' } },
+        balances: { RUB: '100000' },
+        groups: [],
+        resources: { gnosis: [], genfactory: [] },
+      };
+    else if (p === '/api/init') {
       await new Promise((resolve) => setTimeout(resolve, 100));
       body = {
         user: { id: 7, preferences: { name: 'Demo', email: 'demo@example.test' } },
@@ -260,7 +269,7 @@ test('mobile screens fit, template/model panels open above the composer, and gal
       true,
     );
     if (route === '/image' || route === '/video')
-      await expect(page.locator('.design-feed .wall')).toHaveCSS('grid-template-columns', /^\S+px \S+px$/);
+      await expect(page.locator('.design-feed .wall .masonry-cards')).toHaveAttribute('data-columns', '2');
   }
   await page.screenshot({
     path: test.info().outputPath('mobile-before.png'),
@@ -291,20 +300,19 @@ test('mobile screens fit, template/model panels open above the composer, and gal
 test('model names are unbranded and alphabetical, favorites keep their priority', async ({ page }) => {
   await setup(page);
   await page.goto('/image');
-  await page.getByRole('button', { name: 'Модель', exact: true }).click();
+  const trigger = page.getByRole('button', { name: 'Модель', exact: true });
+  await expect(trigger).toContainText('Nano Banana Pro');
+  await trigger.click();
   const menu = page.getByRole('listbox', { name: 'Модель', exact: true });
   await expect(menu.getByRole('option').first()).toBeVisible();
   const names = await menu
     .getByRole('option')
     .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('aria-label')!));
-  const centering = await menu
-    .locator('.gf-model-row')
-    .first()
-    .evaluate((el) => {
-      const row = el.getBoundingClientRect(),
-        mark = el.querySelector('.gf-model-check')!.getBoundingClientRect();
-      return Math.abs(row.y + row.height / 2 - mark.y - mark.height / 2);
-    });
+  const centering = await menu.locator('.gf-model-row:has([aria-selected="true"])').evaluate((el) => {
+    const row = el.getBoundingClientRect(),
+      mark = el.querySelector('.gf-model-check')!.getBoundingClientRect();
+    return Math.abs(row.y + row.height / 2 - mark.y - mark.height / 2);
+  });
   expect(centering).toBeLessThan(1);
   expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, 'ru', { numeric: true })));
   expect(names.every((n) => !n.includes(':') && !n.startsWith('OpenAI '))).toBe(true);

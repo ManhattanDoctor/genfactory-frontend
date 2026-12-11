@@ -157,7 +157,7 @@ it('shows validation settings and reference limits equally across error transpor
     details: {
       issues: [
         { field: 'options.format', allowedValues: ['png', 'jpeg', 'webp'] },
-        { field: 'task.references', maximum: 2 },
+        { field: 'task.references', minimum: 1000, maximum: 4096 },
         {
           field: 'options.aspectRatio',
           allowedValues: ['1:1', '2:3', '3:2', '3:4', '4:3', '4:5', '5:4', '9:16', '16:9', '21:9'],
@@ -168,7 +168,7 @@ it('shows validation settings and reference limits equally across error transpor
   for (const status of [400, 500, 200]) {
     const message = apiErrorMessage(payload, status);
     expect(message).toContain('формат файла. Допустимые значения: png, jpeg, webp');
-    expect(message).toContain('количество референсов. Допустимо не больше 2');
+    expect(message).toContain('количество референсов. Допустимо от 1\u00a0000 до 4\u00a0096');
     expect(message).toContain('9:16, 16:9, 21:9');
     expect(message).not.toContain('private');
   }

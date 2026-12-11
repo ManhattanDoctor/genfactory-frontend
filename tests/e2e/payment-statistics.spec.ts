@@ -36,9 +36,9 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
         {
           coinId: 'RUB',
           amount: '1590.45000000000004',
-          transactionCount: 1,
+          transactionCount: 70267,
           intervals: [
-            { date: url.searchParams.get('from'), amount: '1590.45000000000004', transactionCount: 1 },
+            { date: url.searchParams.get('from'), amount: '1590.45000000000004', transactionCount: 70267 },
           ],
           models: [
             {
@@ -48,7 +48,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
             { amount: '590.45000000000004' },
           ],
           ...(path.startsWith('/api/group/')
-            ? { users: [{ userId: 98, amount: '1590.45000000000004', transactionCount: 1 }] }
+            ? { users: [{ userId: 98, amount: '1590.45000000000004', transactionCount: 70267 }] }
             : {}),
         },
       ];
@@ -95,8 +95,13 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect.poll(() => filters.at(-1)?.get('userId')).toBe('98');
   await picker.selectOption('week');
   const facts = page.locator('.statistics-facts');
-  await expect(facts.locator('dd')).toHaveText(['15,90 GF', '1', '15,90 GF', '1']);
-  await expect(facts.locator('dt').nth(2)).toHaveText('Потрачено · 7');
+  await expect(facts.locator('dd')).toHaveText(['15,90 GF', '70\u00a0267', '15,90 GF', '70\u00a0267']);
+  await expect(facts.locator('dt')).toHaveText([
+    'Потрачено всего',
+    'Списаний всего',
+    'Потрачено',
+    'Списаний',
+  ]);
   await expect(picker.locator('option:checked')).toHaveText('07.12 – 13.12.2026');
   const columns = await facts.evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length);
   expect(columns).toBe(page.viewportSize()!.width <= 780 ? 2 : 4);

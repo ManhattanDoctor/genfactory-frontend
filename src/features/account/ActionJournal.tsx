@@ -1,9 +1,13 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   ChevronLeft,
   ChevronRight,
   History,
+  FilePlus,
+  FileMinus,
+  KeyRound,
   type LucideIcon,
   Users,
   Pencil,
@@ -25,7 +29,7 @@ import { TimePeriod } from '../../../.gnosis-client/coin/TimePeriod';
 import { PreviewPlaceholder } from '../../components/FilePlaceholder';
 import { SectionHeading } from '../../components/SectionHeading';
 import { LoadingRows } from '../../components/Skeleton';
-import { SelectControl } from '../../components/SelectControl';
+import { DateControl, SelectControl } from '../../components/SelectControl';
 import { SearchControl } from '../../components/SearchControl';
 import { UserSearch } from '../../components/UserSearch';
 import { UserAvatar } from '../../components/UserAvatar';
@@ -38,6 +42,11 @@ import { statisticsPeriod } from './statisticsPeriod';
 import './account.css';
 
 const actions: Record<ActionType, { title: string; icon: LucideIcon }> = {
+  FILE_GROUP_ADDED: { title: 'Файл добавлен в команду', icon: FilePlus },
+  FILE_GROUP_REMOVED: { title: 'Доступ команды к файлу отозван', icon: FileMinus },
+  USER_TOKEN_ADDED: { title: 'Создание API-ключа', icon: KeyRound },
+  USER_TOKEN_CHANGED: { title: 'Изменение API-ключа', icon: KeyRound },
+  USER_TOKEN_REMOVED: { title: 'Отзыв API-ключа', icon: KeyRound },
   GROUP_ADDED: { title: 'Создание команды', icon: Users },
   GROUP_CHANGED: { title: 'Переименование команды', icon: Pencil },
   GROUP_REMOVED: { title: 'Удаление команды', icon: Trash2 },
@@ -58,8 +67,12 @@ function settings(value?: IActionSettings) {
   const limit = value.limit;
   return [
     value.name,
+    value.expired &&
+      `до ${new Date(value.expired).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК`,
+    value.permissions && (value.permissions.length ? value.permissions.join(', ') : 'Без разрешений'),
     value.role && (value.role === 'ADMIN' ? 'Администратор' : 'Участник'),
-    value.role && (limit ? `${limit.value} · ${groupLimitPeriods[limit.period ?? 'total']}` : 'Без лимита'),
+    value.role &&
+      (limit ? `${formatNumber(limit.value)} · ${groupLimitPeriods[limit.period ?? 'total']}` : 'Без лимита'),
   ]
     .filter(Boolean)
     .join(' · ');
@@ -214,6 +227,8 @@ export default function ActionJournal({
       action.actorId ? `Автор № ${action.actorId}` : 'Автоматически',
       action.userId && `Пользователь № ${action.userId}`,
       !groupId && action.groupId && `Команда № ${action.groupId}`,
+      d.fileId && [d.fileName && `«${d.fileName}»`, `Файл № ${d.fileId}`].filter(Boolean).join(' · '),
+      d.userTokenId && `Ключ № ${d.userTokenId}`,
       d.email,
       [settings(d.previous), settings(d.current)].filter(Boolean).join(' → '),
       d.amount != null && d.coinId && `${formatBalance(d.amount, d.coinId)} ${currencyLabel(d.coinId)}`,
@@ -234,7 +249,7 @@ export default function ActionJournal({
           <SelectControl name="type">
             <option value="">Все действия</option>
             {Object.entries(actions)
-              .filter(([type]) => !groupId || type !== 'COIN_BALANCE_CORRECTED')
+              .filter(([type]) => !groupId || type.startsWith('GROUP_') || type.startsWith('FILE_GROUP_'))
               .map(([type, { title }]) => (
                 <option key={type} value={type}>
                   {title}
@@ -272,11 +287,11 @@ export default function ActionJournal({
         )}
         <label className="setting-field">
           <span>Дата начала</span>
-          <input className="input" type="date" name="from" />
+          <DateControl className="input" name="from" />
         </label>
         <label className="setting-field">
           <span>Дата окончания</span>
-          <input className="input" type="date" name="to" />
+          <DateControl className="input" name="to" />
         </label>
       </form>
       {filterError ? (
@@ -293,7 +308,20 @@ export default function ActionJournal({
           </button>
         </div>
       ) : !query.data.items.length ? (
-        <div className="transaction-empty">Действий по выбранным фильтрам нет.</div>
+        <div className="transaction-empty" role="status">
+          {filters || actor !== undefined || user !== undefined ? (
+            <h3>Действий по выбранным фильтрам нет.</h3>
+          ) : (
+            <>
+              <h3>В журнале пока нет записей</h3>
+              <p>
+                {groupId
+                  ? 'Здесь появятся изменения участников, приглашений и баланса команды.'
+                  : 'Здесь появятся изменения команд, приглашений и балансов.'}
+              </p>
+            </>
+          )}
+        </div>
       ) : (
         <ol className="transaction-list">
           {query.data.items.map((action) => {
@@ -325,7 +353,7 @@ export default function ActionJournal({
             <ChevronLeft size={18} />
           </button>
           <span>
-            {page + 1} / {query.data.pages}
+            {formatNumber(page + 1)} / {formatNumber(query.data.pages)}
           </span>
           <button
             className="button"

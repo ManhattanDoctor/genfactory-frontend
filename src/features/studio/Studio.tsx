@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { openPersonalTopUp } from '../../lib/topUp';
 import { SectionHeading } from '../../components/SectionHeading';
 import { PayerType } from '../../../.gnosis-client/group/Payer';
@@ -522,8 +523,10 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     setReferences(kind === 'video' ? incoming : incoming.slice(0, limit));
     if (incoming.length > limit) {
       if (kind === 'video')
-        setError(`Эта модель принимает до ${limit} изображений. Уберите лишние или выберите другую модель.`);
-      else setNotice(`Для этой модели оставлены первые ${limit} референса.`);
+        setError(
+          `Эта модель принимает до ${formatNumber(limit)} изображений. Уберите лишние или выберите другую модель.`,
+        );
+      else setNotice(`Для этой модели оставлены первые ${formatNumber(limit)} референса.`);
     }
     referenceKey.current = location.key;
     setFocusPrompt((value) => value + 1);
@@ -705,7 +708,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       if (picked.some((f) => f.size > (isVideoUpload(f) ? 200 : 20) * 1024 * 1024))
         throw new Error('Для референсов используйте файлы до 20 МБ.');
       if (references.length + picked.length > maxRefs)
-        throw new Error(`Для выбранной модели можно добавить до ${maxRefs} референсов.`);
+        throw new Error(`Для выбранной модели можно добавить до ${formatNumber(maxRefs)} референсов.`);
       for (const file of picked) {
         if (!isCurrent()) return;
         const saved = await api.upload(file, sid, undefined, (progress) => {
@@ -826,7 +829,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       return;
     }
     if (videoReferences.length < minRefs) {
-      setError(`Добавьте референсы для выбранной модели (минимум: ${minRefs}).`);
+      setError(`Добавьте референсы для выбранной модели (минимум: ${formatNumber(minRefs)}).`);
       return;
     }
     if (kind === 'video') {
@@ -1313,7 +1316,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             return;
           }
           if (videoReferences.length >= maxRefs) {
-            setError(`Для выбранной модели можно добавить до ${maxRefs} референсов.`);
+            setError(`Для выбранной модели можно добавить до ${formatNumber(maxRefs)} референсов.`);
             return;
           }
           setReplaceReference(false);
@@ -1409,7 +1412,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
                 task: { prompt: generation.prompt },
               };
             setSelected(modelKey(chosen));
-            setNotice(`Параметры восстановлены: ${Date.now()}`);
+            setNotice(`Параметры восстановлены: ${new Date().toLocaleTimeString('ru-RU')}`);
             setError('');
             setFocusPrompt((v) => v + 1);
           } catch (error) {
@@ -1605,7 +1608,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             />
             <div className="prompt-footer">
               <span>Чем точнее описание - тем ближе результат</span>
-              <span>{prompt.length}</span>
+              <span>{formatNumber(prompt.length)}</span>
             </div>
             {(!auth.user || supportsReferences(model)) && (
               <button
@@ -1623,7 +1626,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             )}
             {minRefs > 0 && (
               <p className="small muted">
-                Эта модель работает с исходными изображениями. Минимум референсов: {minRefs}.
+                Эта модель работает с исходными изображениями. Минимум референсов: {formatNumber(minRefs)}.
               </p>
             )}
             <input

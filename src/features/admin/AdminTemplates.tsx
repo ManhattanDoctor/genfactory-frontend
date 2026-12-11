@@ -69,7 +69,10 @@ const fieldErrors = {
     'references',
     'Минимум и максимум должны быть целыми числами от нуля. Максимум должен быть не меньше минимума.',
   ],
-  INVALID_TEMPLATE_POSITION: ['position', 'Введите целое число от 0 до 2147483647 или оставьте поле пустым.'],
+  INVALID_TEMPLATE_POSITION: [
+    'position',
+    'Введите целое число от 0 до 2 147 483 647 или оставьте поле пустым.',
+  ],
   INVALID_TEMPLATE_DURATION: ['duration', 'Введите целое число секунд больше нуля.'],
   INVALID_TEMPLATE_MEDIA_ROLE: ['media', 'Проверьте назначение каждого файла.'],
   INVALID_TEMPLATE_UPLOAD: ['media', 'Загрузите файл повторно.'],

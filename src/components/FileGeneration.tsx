@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { showNotification } from './Notification';
 import { LoadingIndicator } from './LoadingIndicator';
 import { api } from '../lib/api';
@@ -31,7 +32,7 @@ export function GenerationSummary({ file }: { file: Pick<IGnosisFile, 'origin'> 
   const options = generation.options;
   const values = [
     modelName,
-    typeof options.duration === 'number' ? `${options.duration} с` : undefined,
+    typeof options.duration === 'number' ? `${formatNumber(options.duration)} с` : undefined,
     options.resolution,
     options.size,
     options.quality,

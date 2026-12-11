@@ -7,7 +7,7 @@ it('converts gnosis balances from minor units rather than displaying 100x the ba
   expect(formatBalance('0', 'RUB')).toBe('0,00');
 });
 it('does not invent a scale for unsupported currencies or missing balances', () => {
-  expect(formatBalance('123.45', 'OTHER')).toBe('123.45');
+  expect(formatBalance('-12345.0000000000000000000010', 'OTHER')).toBe('-12\u00a0345,0000000000000000000010');
   expect(formatBalance(undefined, 'RUB')).toBe('-');
   expect(formatBalance('invalid', 'RUB')).toBe('-');
 });

@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import './account-form-dialog.css';
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -142,7 +143,7 @@ export function PaymentDialog({
                   aria-pressed={String(value) === amount}
                   onClick={() => changeAmount(String(value))}
                 >
-                  {value.toLocaleString('ru-RU')} GF
+                  {formatNumber(value)} GF
                 </button>
               ))}
             </div>

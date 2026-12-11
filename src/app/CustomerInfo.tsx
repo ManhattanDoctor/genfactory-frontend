@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { Link, NavLink } from 'react-router-dom';
 import { topUpAmounts } from '../lib/money';
 import privacyPolicy from './legal/privacy-policy.html?raw';
@@ -102,8 +103,8 @@ function Pricing() {
           <tbody>
             {topUpAmounts.map((amount) => (
               <tr key={amount}>
-                <td>{amount.toLocaleString('ru-RU')} ₽</td>
-                <td>{amount.toLocaleString('ru-RU')} GF</td>
+                <td>{formatNumber(amount)} ₽</td>
+                <td>{formatNumber(amount)} GF</td>
               </tr>
             ))}
           </tbody>

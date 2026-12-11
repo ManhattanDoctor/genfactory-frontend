@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { showNotification } from './Notification';
 import { LoadingRows } from './Skeleton';
 import { createPortal } from 'react-dom';
@@ -379,7 +380,7 @@ function Jobs({
     previousCompletions.current = new Set(completions.map((item) => item.key));
     if (!open && arrived.length) {
       const first = arrived[0];
-      const message = arrived.length === 1 ? first.label : `Завершено работ: ${arrived.length}`;
+      const message = arrived.length === 1 ? first.label : `Завершено работ: ${formatNumber(arrived.length)}`;
       currentPopup.current = {
         key: first.key,
         dismiss: showNotification(message, { label: 'Работы', onClick: () => setOpen(true) }),
@@ -390,19 +391,19 @@ function Jobs({
     <>
       {renderTrigger ? (
         renderTrigger(
-          (unavailable ? '-' : String(count)) + (hasNotices ? ' •' : ''),
-          unavailable ? 'Статусы работ недоступны' : `Активные работы: ${count}`,
+          (unavailable ? '-' : formatNumber(count)) + (hasNotices ? ' •' : ''),
+          unavailable ? 'Статусы работ недоступны' : `Активные работы: ${formatNumber(count)}`,
           () => setOpen(true),
         )
       ) : (
         <button
           className="button jobs-button"
-          aria-label={unavailable ? 'Статусы работ недоступны' : `Активные работы: ${count}`}
+          aria-label={unavailable ? 'Статусы работ недоступны' : `Активные работы: ${formatNumber(count)}`}
           onClick={() => setOpen(true)}
         >
           <BriefcaseBusiness size={18} aria-hidden="true" /> Работы{' '}
           <span>
-            {unavailable ? '-' : count}
+            {unavailable ? '-' : formatNumber(count)}
             {hasNotices ? ' •' : ''}
           </span>
         </button>
@@ -488,7 +489,7 @@ function Jobs({
                 </ul>
               )}
               {!!query.data && query.data.total > running.length && (
-                <p>Всего в работе: {query.data.total}. Здесь показана первая страница.</p>
+                <p>Всего в работе: {formatNumber(query.data.total)}. Здесь показана первая страница.</p>
               )}
               {hasNotices && (
                 <section className="completed-jobs" aria-label="Завершённые работы">

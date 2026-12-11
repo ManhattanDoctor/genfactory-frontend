@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { storefrontImage } from '../../lib/storefrontImage';
 import { ComposerTemplateFields } from './ComposerTemplateFields';
 import { PromptTemplate } from './PromptTemplate';
@@ -132,7 +133,7 @@ export function TemplateEditor({
             {conflict && duration !== undefined && (
               <div className="template-duration" role="status">
                 <p>
-                  В шаблоне {seconds} с, в редакторе {duration} с.
+                  В шаблоне {formatNumber(seconds)} с, в редакторе {formatNumber(duration)} с.
                 </p>
                 <button
                   type="button"
@@ -142,7 +143,7 @@ export function TemplateEditor({
                     setError('');
                   }}
                 >
-                  Адаптировать под {duration} с
+                  Адаптировать под {formatNumber(duration)} с
                 </button>
               </div>
             )}

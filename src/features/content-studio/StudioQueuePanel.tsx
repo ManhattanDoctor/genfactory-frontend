@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
 import type { ConversationQueue } from './ConversationQueue';
@@ -9,12 +10,12 @@ export function StudioQueuePanel({ queue }: { queue: ConversationQueue }) {
     <section className="cw-queue" aria-label="Очередь запросов">
       {waiting.length > 0 && (
         <>
-          <strong>В очереди · {waiting.length}</strong>
+          <strong>В очереди · {formatNumber(waiting.length)}</strong>
           <ol className="cw-queue-list">
             {waiting.map((item, index) => (
               <li className="cw-queue-row" key={item.id}>
                 <span className="cw-queue-position" aria-hidden="true">
-                  {index + 1}
+                  {formatNumber(index + 1)}
                 </span>
                 <span className="cw-queue-title">{item.title}</span>
                 <button

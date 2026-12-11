@@ -1,3 +1,4 @@
+import { formatNumber } from '../lib/formatNumber';
 import { Plus } from 'lucide-react';
 
 export function RequiredPhotoSlots({
@@ -25,11 +26,11 @@ export function RequiredPhotoSlots({
                 type="button"
                 disabled={disabled}
                 onClick={onAdd}
-                aria-label={`Добавить фото ${number}`}
+                aria-label={`Добавить фото ${formatNumber(number)}`}
               >
                 +
               </button>
-              <span>{count === 1 ? 'Фото' : `Фото ${number}`}</span>
+              <span>{count === 1 ? 'Фото' : `Фото ${formatNumber(number)}`}</span>
             </div>
           );
         return (
@@ -39,9 +40,9 @@ export function RequiredPhotoSlots({
             className="button"
             disabled={disabled}
             onClick={onAdd}
-            aria-label={`Добавить фото ${number}`}
+            aria-label={`Добавить фото ${formatNumber(number)}`}
           >
-            <Plus size={16} aria-hidden="true" /> Фото {number}
+            <Plus size={16} aria-hidden="true" /> Фото {formatNumber(number)}
           </button>
         );
       })}

@@ -1,3 +1,4 @@
+import { formatNumber } from '../../lib/formatNumber';
 import { ModalFooter } from '../../components/Modal';
 import { exportStatistics } from '../admin/exportStatistics';
 import { useState, type ReactNode } from 'react';
@@ -5,7 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
 import type { PaymentTransactionStatistics } from '../../../.gnosis-client/api/payment';
 import { TimePeriod } from '../../../.gnosis-client/coin/TimePeriod';
-import { SelectControl } from '../../components/SelectControl';
+import { DateControl, SelectControl } from '../../components/SelectControl';
 import { Skeleton } from '../../components/Skeleton';
 import { StatisticsPeriodPicker } from './StatisticsPeriodPicker';
 import { SectionHeading } from '../../components/SectionHeading';
@@ -90,17 +91,17 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
         </div>
         <div>
           <dt>Списаний всего</dt>
-          <dd>{item.transactionCount}</dd>
+          <dd>{formatNumber(item.transactionCount)}</dd>
         </div>
         {point && (
           <>
             <div>
-              <dt>Потрачено · {formatDate(new Date(point.date), options)}</dt>
+              <dt>Потрачено</dt>
               <dd>{transactionAmount(point.amount, item.coinId)}</dd>
             </div>
             <div>
               <dt>Списаний</dt>
-              <dd>{point.transactionCount}</dd>
+              <dd>{formatNumber(point.transactionCount)}</dd>
             </div>
           </>
         )}
@@ -213,15 +214,13 @@ export function PaymentStatistics({
       </header>
       {management && selection === 'custom' && (
         <div className="statistics-custom-range" role="group" aria-label="Даты отчёта">
-          <input
-            type="date"
+          <DateControl
             aria-label="Дата начала"
             value={start}
             max={statisticsDateInput(today)}
             onChange={(event) => setStart(event.target.value)}
           />
-          <input
-            type="date"
+          <DateControl
             aria-label="Дата окончания"
             value={end}
             max={statisticsDateInput(today)}

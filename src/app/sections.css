@@ -566,12 +566,10 @@
 }
 .gf-section-main :is(.content-studio, .template-admin) .cw-genres {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
+  overflow: visible;
   gap: 6px;
   margin: 0 0 10px;
-  overflow-x: auto;
-  overflow-y: hidden;
-  -webkit-overflow-scrolling: touch;
   padding-bottom: 2px;
 }
 .gf-section-main .content-studio .cw-scroll {
@@ -1500,7 +1498,9 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
   font-weight: 600;
   cursor: pointer;
   font-family: inherit;
-  white-space: nowrap;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 .gf-section-main :is(.content-studio, .template-admin) .cw-genre:hover {
   color: var(--gf-text);
