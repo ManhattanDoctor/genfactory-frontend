@@ -72,6 +72,8 @@ jobs:
             expected=$(sha256sum scripts/promote-production-apis.sh | cut -d' ' -f1)
             ssh "${ssh_opts[@]}" "$target" "echo '$expected  $helper' | sha256sum -c - && sudo -n -H -u dev $helper $GNOSIS_REVISION $GENFACTORY_REVISION"
             printf '%s' "$GHCR_TOKEN" | ssh "${ssh_opts[@]}" "$target" "sudo -n -H -u dev /usr/local/lib/genfactory-frontend/deploy-demo.sh $GITHUB_SHA $DIGEST $REGISTRY_USER"
+            curl -fsS --retry 5 --retry-all-errors --max-time 10 https://genfactory.ru/healthz | grep -Fxq ok
+            curl -fsS --retry 5 --retry-all-errors --max-time 10 https://genfactory.ru/genfactory/api/config | jq -e '.gnosisApiUrl=="/api"' >/dev/null
             exit 0
           fi
           cleanup() {

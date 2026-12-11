@@ -10,8 +10,12 @@ exec 9>"$HOME/.genfactory-production.lock"
 flock -w 30 9
 stage="releases/$gnosis_revision"
 templates="$HOME/genfactory-production"
-test -s "$templates/releases/$templates_revision.image"
-test -s "$stage/image"
+for attempt in {1..100}; do
+    if [[ -s "$templates/releases/$templates_revision.image" && -s "$stage/image" ]]; then break; fi
+    if (( attempt % 4 == 1 )); then echo 'Waiting for the reviewed API images from GitHub Actions'; fi
+    sleep 15
+done
+[[ -s "$templates/releases/$templates_revision.image" && -s "$stage/image" ]] || { echo 'Missing staged API revision' >&2; exit 1; }
 export API_IMAGE
 API_IMAGE=$(cat "$stage/image")
 [[ "$API_IMAGE" =~ ^ghcr.io/manhattandoctor/gnosis-backend/gnosis-api@sha256:[0-9a-f]{64}$ ]]
@@ -70,13 +74,22 @@ update_gnosis() {
     curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 4 http://127.0.0.1:30005/api/config >/dev/null
     test "$(revision "$api")" = "$gnosis_revision"
 }
-if [[ "$(revision "$api")" != "$gnosis_revision" ]]; then update_gnosis; fi
+if [[ "$(revision "$api")" != "$gnosis_revision" ]]; then
+    update_gnosis
+elif ! docker inspect -f '{{range .HostConfig.ExtraHosts}}{{println .}}{{end}}' "$api" | grep -Fxq 'genfactory.ru:host-gateway'; then
+    idle || { echo 'Generation active, retry after completion.' >&2; exit 1; }
+    docker compose up -d --no-deps --pull never api
+fi
 if [[ "$(revision genfactory-production-api-1)" != "$templates_revision" ]]; then
     bash "$templates/deploy-db.sh" production promote "$templates_revision"
 fi
 test "$(revision genfactory-production-api-1)" = "$templates_revision"
-curl -fsS --max-time 10 https://genfactory.ru/api/config | jq -e '.keycloak.realm=="gnosis"' >/dev/null
-curl -fsS --max-time 10 https://genfactory.ru/genfactory/api/config | jq -e '.gnosisApiUrl=="/api"' >/dev/null
-curl -fsS --max-time 15 https://genfactory.ru/genfactory/api/template | jq -e '.total>0 and (.items|length)>0' >/dev/null
-test "$(curl -sS -o /dev/null --max-time 10 -w '%{http_code}' https://genfactory.ru/genfactory/api/session)" = 401
+# The public IP has no NAT loopback on this host. Validate the actual TLS virtual host.
+curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 4 http://127.0.0.1:30005/api/config >/dev/null
+local_https=(--noproxy '*' --resolve genfactory.ru:443:127.0.0.1 --retry 20 --retry-delay 2 --retry-all-errors --max-time 10)
+docker exec genfactory-production-api-1 node -e "fetch('https://api.genfactory.ru/api/config',{signal:AbortSignal.timeout(10000)}).then(async r=>{if(!r.ok || (await r.json()).keycloak.realm!=='gnosis')process.exit(1)}).catch(()=>process.exit(1))"
+curl -fsS "${local_https[@]}" https://genfactory.ru/api/config | jq -e '.keycloak.realm=="gnosis"' >/dev/null
+curl -fsS "${local_https[@]}" https://genfactory.ru/genfactory/api/config | jq -e '.gnosisApiUrl=="/api"' >/dev/null
+curl -fsS "${local_https[@]}" https://genfactory.ru/genfactory/api/template | jq -e '.total>0 and (.items|length)>0' >/dev/null
+test "$(curl -sS "${local_https[@]}" -o /dev/null -w '%{http_code}' https://genfactory.ru/genfactory/api/session)" = 401
 printf 'Production API revisions verified: Gnosis %s, Genfactory %s\n' "$gnosis_revision" "$templates_revision"
