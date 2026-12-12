@@ -19,6 +19,7 @@ export function Masonry({
   const [responsiveColumns, setResponsiveColumns] = useState(2);
   const columns = fixedColumns ?? responsiveColumns;
   const root = useRef<HTMLDivElement>(null);
+  const containerWidth = useRef(0);
   const assignments = useRef({ columns, items: new Map<string, number>() });
   const sizes = useRef(new Map<string, { height: number; width: number }>());
   const estimate = useRef(estimateHeight);
@@ -57,16 +58,16 @@ export function Masonry({
     );
     assignments.current = { columns, items: assigned };
     for (const key of sizes.current.keys()) if (!assigned.has(key)) sizes.current.delete(key);
-    const measure = () => {
-      if (!element.clientWidth) return;
+    const measure = (availableWidth: number) => {
+      if (availableWidth <= 0) return;
       if (fixedColumns === undefined) {
-        const count = Math.max(1, Math.min(5, Math.floor((element.clientWidth + gap) / (140 + gap))));
+        const count = Math.max(1, Math.min(5, Math.floor((availableWidth + gap) / (140 + gap))));
         if (count !== columns) {
           setResponsiveColumns(count);
           return;
         }
       }
-      const width = (element.clientWidth - (columns - 1) * gap) / columns;
+      const width = (availableWidth - (columns - 1) * gap) / columns;
       if (width <= 0) return;
       const heights = Array.from({ length: columns }, () => 0);
       const items = new Map<string, { column: number; top: number; height: number }>();
@@ -94,19 +95,31 @@ export function Masonry({
       );
     };
     const observer = new ResizeObserver((entries) => {
+      let changed = false;
       for (const entry of entries) {
+        if (entry.target === element) {
+          const width = entry.contentRect.width;
+          if (containerWidth.current !== width) {
+            containerWidth.current = width;
+            changed = true;
+          }
+          continue;
+        }
         const child = entry.target as HTMLElement;
         const key = child.dataset.masonryKey;
         const size = entry.borderBoxSize[0];
-        if (key && size && child.dataset.masonryMounted === 'true' && size.inlineSize > 0)
-          sizes.current.set(key, { height: size.blockSize, width: size.inlineSize });
+        if (!key || !size || child.dataset.masonryMounted !== 'true' || size.inlineSize <= 0) continue;
+        const previousSize = sizes.current.get(key);
+        if (previousSize?.width === size.inlineSize && previousSize.height === size.blockSize) continue;
+        sizes.current.set(key, { height: size.blockSize, width: size.inlineSize });
+        changed = true;
       }
-      measure();
+      if (changed) measure(containerWidth.current);
     });
     observer.observe(element);
     for (const child of element.children)
       if ((child as HTMLElement).dataset.masonryMounted === 'true') observer.observe(child);
-    measure();
+    measure(containerWidth.current);
     return () => observer.disconnect();
   }, [columns, fixedColumns, gap, keys, mountedKeys, ordered]);
 
