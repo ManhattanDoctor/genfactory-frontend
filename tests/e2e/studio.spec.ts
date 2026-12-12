@@ -6491,7 +6491,7 @@ test(
       ),
     );
     await page.goto('/history');
-    const card = page.locator('.history-card');
+    const card = page.locator('article.history-card');
     await expect(card).toBeVisible();
     await expect(card.locator('.history-favorite-mark')).toHaveCount(0);
     await card.locator('summary').click();
