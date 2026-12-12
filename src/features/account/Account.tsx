@@ -2,7 +2,7 @@ import { LoadError } from '../../components/LoadError';
 import { PaymentStatistics } from './PaymentStatistics';
 import { ChartColumn } from 'lucide-react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
-import { PaymentDialog } from './PaymentDialog';
+import { DeferredPaymentDialog } from './DeferredPaymentDialog';
 import { AccountBalanceCard } from './AccountBalanceCard';
 import { SectionHeading } from '../../components/SectionHeading';
 import { AccountTeams } from './AccountTeams';
@@ -138,7 +138,7 @@ export function Account(): ReactElement {
         )}
       </div>
       {(topup || returnedId) && auth.user && auth.session && (
-        <PaymentDialog
+        <DeferredPaymentDialog
           key={auth.user.id}
           userId={auth.user.id}
           session={auth.session}

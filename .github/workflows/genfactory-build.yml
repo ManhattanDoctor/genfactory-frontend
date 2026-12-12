@@ -51,6 +51,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
+      - name: Verify published mode media
+        env:
+          SHOWCASE_URL: ${{ vars[inputs.demo && 'SHOWCASE_URL' || 'DEMO_SHOWCASE_URL'] }}
+        run: |
+          set -euo pipefail
+          for file in $(jq -r '.[] | .video, .posters[].file' src/lib/modeAssets.json); do
+            headers=$(curl --fail --silent --show-error --retry 2 --head "${SHOWCASE_URL%/}/modes/$file")
+            grep -iq '^cache-control:.*immutable' <<< "$headers"
+          done
       - run: npm ci
       - run: npm run build
         env:

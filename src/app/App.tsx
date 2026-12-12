@@ -1,3 +1,4 @@
+import { DeferredPaymentDialog } from '../features/account/DeferredPaymentDialog';
 import { customerSections } from './CustomerInfo';
 import { Notification } from '../components/Notification';
 import { LoadingIndicator } from '../components/LoadingIndicator';
@@ -5,7 +6,6 @@ import { templateIdFromPath, templateListPath } from './templateRoute';
 import type { ReactElement } from 'react';
 import { OpenConversation } from './OpenConversation';
 import { AppUpdateNotice } from '../components/AppUpdateNotice';
-import { PaymentDialog } from '../features/account/PaymentDialog';
 import { topUpEvent, type SelectTeamPayer } from '../lib/topUp';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
@@ -238,7 +238,7 @@ export function App(): ReactElement {
         <Notification />
       </HomeShell>
       {auth.user && auth.session && payment?.session === auth.session && payment.route === location.key && (
-        <PaymentDialog
+        <DeferredPaymentDialog
           userId={auth.user.id}
           session={auth.session}
           returnedId={null}

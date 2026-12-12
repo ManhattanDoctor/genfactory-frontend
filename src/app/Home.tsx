@@ -1,5 +1,6 @@
 import { CustomerLinks } from './CustomerInfo';
-import { storefrontMode } from '../lib/storefrontImage';
+import { showcase } from '../lib/storefrontImage';
+import { modeMedia, posterSizes } from '../lib/modeMedia';
 import { LoadingRows } from '../components/Skeleton';
 import { useMediaVisibility } from '../components/useMediaVisibility';
 import { LazyImage } from '../components/LazyImage';
@@ -18,7 +19,7 @@ import './home/home.css';
 function ModeCard({ mode, index }: { mode: (typeof modes)[number]; index: number }) {
   const [playing, setPlaying] = useState(false);
   const video = useRef<HTMLVideoElement>(null);
-  const clip = storefrontMode(['studio', 'images', 'video'][index]);
+  const clip = modeMedia(showcase, (['studio', 'images', 'video'] as const)[index]);
   const { visible, seen } = useMediaVisibility(video);
   useEffect(() => {
     const el = video.current;
@@ -38,7 +39,14 @@ function ModeCard({ mode, index }: { mode: (typeof modes)[number]; index: number
       aria-label={mode.action}
       className={'gf-mode-card' + (index === 2 ? ' gf-mode-card-video' : '')}
     >
-      <LazyImage className="gf-mode-media" src={clip + '-poster.jpg'} alt="" />
+      <LazyImage
+        className="gf-mode-media"
+        loading="eager"
+        src={clip.poster}
+        srcSet={clip.srcSet}
+        sizes={posterSizes}
+        alt=""
+      />
       <video
         ref={video}
         className={'gf-mode-media' + (index === 2 ? ' gf-mode-media-video' : '')}
@@ -49,7 +57,7 @@ function ModeCard({ mode, index }: { mode: (typeof modes)[number]; index: number
         playsInline
         loop
         preload="none"
-        src={seen ? clip + '.mp4' : undefined}
+        src={seen ? clip.video : undefined}
       />
       <div className="gf-mode-shade" />
       <div className="gf-mode-badge">{icons[mode.icon]}</div>

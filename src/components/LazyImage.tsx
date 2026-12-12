@@ -5,15 +5,16 @@ import { useMediaVisibility } from './useMediaVisibility';
 
 export function LazyImage({ src, srcSet, onLoad, onError, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
   const ref = useRef<HTMLImageElement>(null);
-  const { seen } = useMediaVisibility(ref, true, srcSet || src, true);
+  const { seen } = useMediaVisibility(ref, props.loading !== 'eager', srcSet || src, true);
+  const ready = props.loading === 'eager' || seen;
   const source = srcSet || src;
   const [settled, setSettled] = useState<string>();
   return (
     <img
       {...props}
       ref={ref}
-      src={seen ? storefrontImage(src, 640) : undefined}
-      srcSet={seen ? srcSet : undefined}
+      src={ready ? storefrontImage(src, 640) : undefined}
+      srcSet={ready ? srcSet : undefined}
       data-image-loading={source && settled !== source ? true : undefined}
       style={{
         ...(props.width && props.height ? { aspectRatio: `auto ${props.width} / ${props.height}` } : {}),

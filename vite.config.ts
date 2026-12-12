@@ -3,14 +3,38 @@ import { createRequire } from 'node:module';
 import { defineConfig, loadEnv } from 'vite';
 import react from '@vitejs/plugin-react';
 import { AI_MODEL_TIMEOUT } from './vendor/gnosis-common/ai/requestTimeout.json';
+import { showcaseBase, modeMedia, posterSizes, singleColumnModes } from './src/lib/modeMedia';
 const require = createRequire(import.meta.url);
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const buildId = randomUUID();
   return {
     define: { __APP_BUILD_ID__: JSON.stringify(buildId) },
     plugins: [
       react(),
+      {
+        name: 'home-poster-preload',
+        transformIndexHtml() {
+          const base = showcaseBase(env.VITE_SHOWCASE_URL, command === 'serve');
+          const sources = ['studio', 'images'] as const;
+          const sets = sources.map((name) => modeMedia(base, name).srcSet);
+          return [
+            {
+              tag: 'script',
+              injectTo: 'head',
+              children: `if (location.pathname === '/') {
+              const link = document.createElement('link');
+              link.rel = 'preload';
+              link.as = 'image';
+              link.fetchPriority = 'high';
+              link.imageSizes = ${JSON.stringify(posterSizes)};
+              link.imageSrcset = ${JSON.stringify(sets)}[matchMedia('${singleColumnModes}').matches ? 0 : 1];
+              document.head.append(link);
+            }`,
+            },
+          ];
+        },
+      },
       {
         name: 'genfactory-update-worker',
         apply: 'build',
