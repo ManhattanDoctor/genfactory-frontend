@@ -1,3 +1,4 @@
+import { VideoEstimateStatistics } from '../admin/VideoEstimateStatistics';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { ModalFooter } from '../../components/Modal';
@@ -155,16 +156,17 @@ export function PaymentStatistics({
     to.toISOString(),
     period,
   ];
+  const managementParams = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), period });
+  if (management?.userId !== undefined) managementParams.set('userId', String(management.userId));
+  if (management?.groupId !== undefined) managementParams.set('groupId', String(management.groupId));
   const query = useQuery({
     queryKey: [...reportKey, initiator],
     enabled: !rangeError && !management?.prompt,
     queryFn: ({ signal }) => {
       const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), period });
       if (management) {
-        if (management.userId !== undefined) params.set('userId', String(management.userId));
-        if (management.groupId !== undefined) params.set('groupId', String(management.groupId));
         return request<PaymentTransactionStatistics[]>(
-          `/management/paymentTransaction/statistics?${params}`,
+          `/management/paymentTransaction/statistics?${managementParams}`,
           { signal },
           management.session,
         );
@@ -277,6 +279,9 @@ export function PaymentStatistics({
               )}
             </article>
           ))}
+          {management && (
+            <VideoEstimateStatistics session={management.session} params={managementParams.toString()} />
+          )}
           {management && query.data.some((item) => item.transactionCount > 0) && (
             <ModalFooter className="statistics-footer">
               <button
