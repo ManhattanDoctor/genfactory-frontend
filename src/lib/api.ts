@@ -1,3 +1,7 @@
+import type {
+  PaymentTransactionStatistics,
+  IVideoEstimateStatistics,
+} from '../../.gnosis-client/api/payment';
 import { networkErrorMessage, throwNetworkError } from './networkError';
 import { openConversationTopUp } from './topUp';
 import { getGnosisApiUrl } from './runtimeConfig';
@@ -271,6 +275,22 @@ export const api = {
       signal,
     });
   },
+  paymentStatistics: (params: string, signal: AbortSignal, groupId?: number) => {
+    const path = groupId === undefined ? '/paymentTransaction' : `/group/${groupId}/paymentTransaction`;
+    return request<PaymentTransactionStatistics[]>(`${path}/statistics?${params}`, { signal });
+  },
+  managementStatistics: (params: string, signal: AbortSignal, session: string) =>
+    request<PaymentTransactionStatistics[]>(
+      `/management/paymentTransaction/statistics?${params}`,
+      { signal },
+      session,
+    ),
+  videoEstimateStatistics: (params: string, signal: AbortSignal, session: string) =>
+    request<IVideoEstimateStatistics[]>(
+      `/management/paymentTransaction/statistics/video-estimates?${params}`,
+      { signal },
+      session,
+    ),
   init: () => request<IInitResponse>('/init', { signal: AbortSignal.timeout(15_000) }),
   config: () =>
     request<{ keycloak: { url: string; realm: string; clientId: string } }>(

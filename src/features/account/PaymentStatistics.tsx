@@ -12,7 +12,7 @@ import { DateControl, SelectControl } from '../../components/SelectControl';
 import { Skeleton } from '../../components/Skeleton';
 import { StatisticsPeriodPicker } from './StatisticsPeriodPicker';
 import { SectionHeading } from '../../components/SectionHeading';
-import { request } from '../../lib/api';
+import { api } from '../../lib/api';
 import { modelTitle } from '../catalog/presentation';
 import { memberName } from './memberName';
 import {
@@ -156,25 +156,21 @@ export function PaymentStatistics({
     to.toISOString(),
     period,
   ];
-  const managementParams = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), period });
-  if (management?.userId !== undefined) managementParams.set('userId', String(management.userId));
-  if (management?.groupId !== undefined) managementParams.set('groupId', String(management.groupId));
+  const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), period });
+  if (management) {
+    if (management.userId !== undefined) params.set('userId', String(management.userId));
+    if (management.groupId !== undefined) params.set('groupId', String(management.groupId));
+  } else if (groupId !== undefined && initiator !== undefined) {
+    params.set('userId', String(initiator));
+  }
+  const filtersQuery = params.toString();
   const query = useQuery({
     queryKey: [...reportKey, initiator],
     enabled: !rangeError && !management?.prompt,
-    queryFn: ({ signal }) => {
-      const params = new URLSearchParams({ from: from.toISOString(), to: to.toISOString(), period });
-      if (management) {
-        return request<PaymentTransactionStatistics[]>(
-          `/management/paymentTransaction/statistics?${managementParams}`,
-          { signal },
-          management.session,
-        );
-      }
-      if (groupId !== undefined && initiator !== undefined) params.set('userId', String(initiator));
-      const path = groupId === undefined ? '/paymentTransaction' : `/group/${groupId}/paymentTransaction`;
-      return request<PaymentTransactionStatistics[]>(`${path}/statistics?${params}`, { signal });
-    },
+    queryFn: ({ signal }) =>
+      management
+        ? api.managementStatistics(filtersQuery, signal, management.session)
+        : api.paymentStatistics(filtersQuery, signal, groupId),
   });
   const teamReport =
     initiator === undefined
@@ -279,9 +275,7 @@ export function PaymentStatistics({
               )}
             </article>
           ))}
-          {management && (
-            <VideoEstimateStatistics session={management.session} params={managementParams.toString()} />
-          )}
+          {management && <VideoEstimateStatistics session={management.session} params={filtersQuery} />}
           {management && query.data.some((item) => item.transactionCount > 0) && (
             <ModalFooter className="statistics-footer">
               <button

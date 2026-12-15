@@ -110,7 +110,7 @@ export class QueryRefreshService {
     if (connected) {
       clearInterval(this.fallback);
       this.fallback = undefined;
-      if (reconnected) this.schedule();
+      if (reconnected) this.schedule([...resources, 'task-estimate']);
       this.groupsMayBeStale = false;
       this.shouldRefreshOnConnect = true;
     } else if (this.started && !this.fallback) {
@@ -319,7 +319,11 @@ export class QueryRefreshService {
       Number.isSafeInteger(data.id) &&
       data.id > 0
     )
-      this.schedule(['file-preview-update', 'conversation-covers', 'artifacts'], undefined, data.id);
+      this.schedule(
+        ['file-preview-update', 'task-estimate', 'conversation-covers', 'artifacts'],
+        undefined,
+        data.id,
+      );
     else if (name === 'GroupInvitationsChangedEvent' && typeof data.id === 'number')
       this.enqueue([{ resource: 'group-invitations', id: data.id }]);
     else if (name === 'GroupChangedEvent') this.updateGroup(data.id, item);

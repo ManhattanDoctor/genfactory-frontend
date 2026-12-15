@@ -26,6 +26,58 @@ describe('generation refresh queue', () => {
     });
     return { client, queue };
   }
+  it('refreshes only video estimates using the processed source file in this account', async () => {
+    const { client, queue } = setup();
+    const key = (id: number, userId = 7, referenceMode = 'references', model = 'OPEN_ROUTER_VIDEO') => [
+      'task-estimate',
+      userId,
+      { model, task: { referenceMode, references: [{ type: 'FILE', id }] } },
+    ];
+    const estimate = observe(client, key(12));
+    const unrelated = [
+      observe(client, key(13)),
+      observe(client, key(12, 8)),
+      observe(client, key(12, 7, 'frames')),
+      observe(client, key(12, 7, 'references', 'OPEN_ROUTER_IMAGE')),
+    ];
+    queue.receive({ name: 'FilePreviewChangedEvent', data: { id: 12 } });
+    queue.receive({ name: 'FilePreviewChangedEvent', data: { id: 12 } });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(estimate).toHaveBeenCalledTimes(1);
+    for (const other of unrelated) expect(other).not.toHaveBeenCalled();
+  });
+
+  it('rechecks an unavailable estimate if the file became ready during the first request', async () => {
+    const { client, queue } = setup();
+    const queryKey = [
+      'task-estimate',
+      7,
+      {
+        model: 'OPEN_ROUTER_VIDEO',
+        task: { references: [{ type: 'FILE', id: 12 }] },
+      },
+    ];
+    let finish!: (value: { status: string }) => void;
+    const queryFn = vi
+      .fn()
+      .mockImplementationOnce(
+        () =>
+          new Promise((resolve) => {
+            finish = resolve;
+          }),
+      )
+      .mockResolvedValue({ status: 'ESTIMATED', total: { amount: '43', coinId: 'RUB' } });
+    const observer = new QueryObserver(client, { queryKey, queryFn, staleTime: 60_000 });
+    cleanup.push(observer.subscribe(() => {}));
+    queue.receive({ name: 'FilePreviewChangedEvent', data: { id: 12 } });
+    await vi.advanceTimersByTimeAsync(250);
+    expect(queryFn).toHaveBeenCalledTimes(1);
+    finish({ status: 'UNAVAILABLE' });
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(client.getQueryData(queryKey)).toMatchObject({ status: 'ESTIMATED' });
+    expect(queryFn).toHaveBeenCalledTimes(2);
+  });
+
   it('processes the same transport event once across rooms and accepts subsequent events', () => {
     const { queue } = setup();
     const schedule = vi.spyOn(queue, 'schedule');
