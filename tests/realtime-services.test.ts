@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { QueryClient } from '@tanstack/react-query';
+import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import * as api from '../src/lib/api';
 import { RealtimeService } from '../src/features/realtime/RealtimeService';
 import { QueryRefreshService, type IRealtimeEvent } from '../src/features/realtime/QueryRefreshService';
@@ -240,6 +240,42 @@ it('updates direct task status without refetching conversations or an already lo
   });
   expect(client.getQueryData(key)).toEqual([]);
   expect(schedule).toHaveBeenLastCalledWith(['transactions', 'transaction-results', 'files'], undefined);
+});
+
+it('rechecks only missing active video estimates without a socket and stops after success', async () => {
+  const refresh = new QueryRefreshService(client, 7, () => true, session);
+  cleanup.push(() => refresh.dispose());
+  function observe(id: number, status: string, userId = 7, referenceMode = 'references') {
+    const queryKey = [
+      'task-estimate',
+      userId,
+      {
+        model: 'OPEN_ROUTER_VIDEO',
+        task: { referenceMode, references: [{ type: 'FILE', id }] },
+      },
+    ];
+    client.setQueryData(queryKey, { status });
+    const queryFn = vi.fn(async () => ({ status: 'ESTIMATED' }));
+    const observer = new QueryObserver(client, { queryKey, queryFn, staleTime: 60_000 });
+    cleanup.push(observer.subscribe(() => {}));
+    return queryFn;
+  }
+  const pending = observe(11, 'UNAVAILABLE');
+  const ready = observe(12, 'ESTIMATED');
+  const other = observe(13, 'UNAVAILABLE', 8);
+  const frames = observe(14, 'UNAVAILABLE', 7, 'frames');
+  refresh.start();
+  tab.hidden = true;
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(pending).not.toHaveBeenCalled();
+  tab.hidden = false;
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(pending).toHaveBeenCalledOnce();
+  await vi.advanceTimersByTimeAsync(61_000);
+  expect(pending).toHaveBeenCalledOnce();
+  expect(ready).not.toHaveBeenCalled();
+  expect(other).not.toHaveBeenCalled();
+  expect(frames).not.toHaveBeenCalled();
 });
 
 it('keeps fallback and tab-return rules in the service and removes them on disposal', async () => {

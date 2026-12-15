@@ -6,6 +6,7 @@ import type {
   ISessionGroup,
   IPagination,
   ITaskExecution,
+  TaskEstimate,
   ITaskFinished,
 } from '../../lib/types';
 import { showNotification } from '../../components/Notification';
@@ -438,7 +439,25 @@ export class QueryRefreshService {
   };
 
   private refreshVisible = (): void => {
-    if (document.hidden || !navigator.onLine) return;
+    if (this.disposed || !this.isCurrent() || document.hidden || !navigator.onLine) return;
+    if (!this.connected) {
+      const estimates = refreshTargets(['task-estimate']);
+      void this.client.refetchQueries(
+        {
+          type: 'active',
+          queryKey: ['task-estimate', this.userId],
+          predicate: (query) => {
+            const estimate = query.state.data as TaskEstimate | undefined;
+            return (
+              query.state.fetchStatus === 'idle' &&
+              estimate?.status === 'UNAVAILABLE' &&
+              matchesRefresh(query.queryKey, estimates, this.userId)
+            );
+          },
+        },
+        { cancelRefetch: false },
+      );
+    }
     this.schedule(
       resources.filter((key) => (key !== 'groups' || this.groupsMayBeStale) && !modelResources.includes(key)),
     );
