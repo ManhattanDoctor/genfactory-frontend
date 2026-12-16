@@ -29,7 +29,10 @@ const vendorErrorMessages = new Map<string, string>([
     'Референс слишком маленький для этой модели. Загрузите изображение большего размера.',
   ],
   ['PROMPT_TOO_LONG', 'Описание слишком длинное для этой модели. Сократите текст и попробуйте снова.'],
-  ['CONTENT_MODERATION', 'Провайдер отклонил запрос по правилам модерации. Попробуйте изменить запрос.'],
+  [
+    'CONTENT_MODERATION',
+    'Провайдер отклонил запрос при модерации и не указал точную причину. Попробуйте изменить описание или референс.',
+  ],
   ['VIDEO_CONTENT_MODERATION', videoModerationError],
   [
     'ADULT_CONTENT_RESTRICTED',
@@ -49,6 +52,45 @@ const vendorErrorMessages = new Map<string, string>([
   ['PROVIDER_UNAVAILABLE', 'Провайдер временно недоступен. Попробуйте позже или выберите другую модель.'],
   ['PROVIDER_ERROR', 'Провайдер не выполнил запрос. Попробуйте изменить запрос или выбрать другую модель.'],
 ]);
+
+const moderationCategories = new Map<string, string>([
+  ['copyright', 'авторские права'],
+  ['intellectual_property', 'интеллектуальная собственность'],
+  ['likeness', 'сходство с реальным человеком'],
+  ['public_figure', 'изображение публичного лица'],
+  ['violence', 'насилие'],
+  ['violence/graphic', 'сцены жестокости'],
+  ['sexual', 'сексуальный контент'],
+  ['sexual/minors', 'сексуальный контент с участием несовершеннолетних'],
+  ['hate', 'разжигание ненависти'],
+  ['hate/threatening', 'угрозы на почве ненависти'],
+  ['harassment', 'травля'],
+  ['harassment/threatening', 'травля с угрозами'],
+  ['self-harm', 'самоповреждение'],
+  ['self-harm/intent', 'намерение причинить себе вред'],
+  ['self-harm/instructions', 'инструкции по самоповреждению'],
+  ['illicit', 'незаконные действия'],
+  ['illicit/violent', 'насильственные преступления'],
+  ['HARM_CATEGORY_HARASSMENT', 'травля'],
+  ['HARM_CATEGORY_HATE_SPEECH', 'разжигание ненависти'],
+  ['HARM_CATEGORY_DANGEROUS_CONTENT', 'опасный контент'],
+  ['HARM_CATEGORY_CIVIC_INTEGRITY', 'вмешательство в общественные процессы'],
+]);
+
+function moderationMessage(categories: unknown, blockReason: unknown, finishReason: unknown) {
+  const labels = new Set<string>();
+  if (Array.isArray(categories)) {
+    for (const category of categories) {
+      const label = moderationCategories.get(category);
+      if (label) labels.add(label);
+    }
+  }
+  if (labels.size)
+    return `Провайдер отклонил запрос при модерации. Отмечено ${[...labels].map((label) => `«${label}»`).join(', ')}. Измените описание или референс.`;
+  if ([blockReason, finishReason].some((reason) => reason === 'BLOCKLIST' || reason === 'IMAGE_BLOCKLIST'))
+    return 'Провайдер сообщил о совпадении со списком запрещённых выражений. Переформулируйте описание.';
+  return vendorErrorMessages.get('CONTENT_MODERATION')!;
+}
 
 const validationFieldNames = new Map<string, string>([
   ['options.format', 'формат файла'],
@@ -174,7 +216,17 @@ export function apiErrorMessage(data: unknown, status: number): string {
   if (value.code === 'REQUEST_INVALID' && value.message === 'REQUEST_INVALID') return serviceError;
   if (value.code === 'AI_VENDOR_ERROR') {
     if (value.details && typeof value.details === 'object') {
-      const { code, maxPromptCharacters, minReferenceSidePixels } = value.details as {
+      const {
+        code,
+        maxPromptCharacters,
+        minReferenceSidePixels,
+        blockedCategories,
+        blockReason,
+        finishReason,
+      } = value.details as {
+        blockedCategories?: unknown;
+        blockReason?: unknown;
+        finishReason?: unknown;
         code?: unknown;
         maxPromptCharacters?: unknown;
         minReferenceSidePixels?: unknown;
@@ -193,6 +245,8 @@ export function apiErrorMessage(data: unknown, status: number): string {
         minReferenceSidePixels > 0
       )
         return `Референс слишком маленький. Загрузите изображение со сторонами не меньше ${formatNumber(minReferenceSidePixels)} пикселей.`;
+      if (code === 'CONTENT_MODERATION')
+        return moderationMessage(blockedCategories, blockReason, finishReason);
       if (typeof code === 'string') return vendorErrorMessages.get(code) || serviceError;
     }
     let reason =

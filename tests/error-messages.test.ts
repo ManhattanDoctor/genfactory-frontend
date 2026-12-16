@@ -150,6 +150,25 @@ it('shows actionable limits and distinct moderation reasons', () => {
   expect(apiErrorMessage({ code: 'FILE_NOT_FOUND' }, 404)).toContain('Выберите его заново');
 });
 
+it('explains only explicit moderation categories and never displays raw provider text', () => {
+  const message = (details: object) =>
+    apiErrorMessage({ code: 'AI_VENDOR_ERROR', details: { code: 'CONTENT_MODERATION', ...details } }, 400);
+  const generic = message({
+    message: 'copyright',
+    blockedCategories: ['unknown'],
+    finishReason: 'IMAGE_SAFETY',
+  });
+  expect(generic).toContain('не указал точную причину');
+  expect(generic).not.toMatch(/copyright|авторские права|unknown/);
+  expect(message({ blockedCategories: ['copyright'] })).toContain('авторские права');
+  expect(message({ blockReason: 'BLOCKLIST' })).toContain('списком запрещённых');
+  const multiple = message({
+    blockedCategories: ['violence', 'HARM_CATEGORY_HARASSMENT', 'violence', 'private'],
+  });
+  expect(multiple).toContain('«насилие», «травля»');
+  expect(multiple).not.toContain('private');
+});
+
 it('shows validation settings and reference limits equally across error transports', () => {
   const payload = {
     code: 'AI_MODEL_PARAMETERS_INVALID',
