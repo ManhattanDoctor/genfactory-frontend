@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Read or promote the three demo manifests with the caller's GitHub CLI access."""
+"""Read the three demo manifests with the caller's GitHub CLI access."""
 import argparse
 import re
 import subprocess
@@ -19,12 +19,10 @@ def gh(*args):
     return subprocess.check_output(['gh', *args], text=True, timeout=90).strip()
 
 
-def workflow(key, digest=None):
+def workflow(key):
     repository, image, branch = IMAGES[key]
     repo = 'ManhattanDoctor/' + repository
     args = ['workflow', 'run', 'publish.yml', '-R', repo, '--ref', branch]
-    if digest:
-        args += ['-f', 'digest=' + digest]
     url = gh(*args)
     print(url, file=sys.stderr)
     run = re.search(r'/actions/runs/(\d+)', url)
@@ -40,8 +38,6 @@ def workflow(key, digest=None):
         time.sleep(4)
     else:
         raise TimeoutError(repo)
-    if digest:
-        return
     prefix = f'ghcr.io/manhattandoctor/{repository}/{image}@'
     matches = re.findall('DEMO_IMAGE=' + re.escape(prefix) + r'(sha256:[a-f0-9]{64})$', gh(*view, '--log'), re.M)
     if len(matches) != 1:
@@ -51,21 +47,14 @@ def workflow(key, digest=None):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=['snapshot', 'publish'])
     parser.add_argument('file', type=Path)
     args = parser.parse_args()
+    if args.file.exists():
+        parser.error('Choose a new file to preserve the previous release')
     current = {key: workflow(key) for key in IMAGES}
-    if args.action == 'snapshot':
-        with args.file.open('x') as stream:
-            for key, image in current.items():
-                print(key + '=' + image, file=stream)
-        return
-    expected = [key + '=' + image for key, image in current.items()]
-    if args.file.read_text().splitlines() != expected:
-        raise SystemExit('The file does not match demo. Verify the new set before publishing.')
-    for key, image in current.items():
-        workflow(key, image.split('@')[1])
-    print('All three latest tags verified. Send the pinned file to the administrator.')
+    with args.file.open('x') as stream:
+        for key, image in current.items():
+            print(key + '=' + image, file=stream)
 
 
 if __name__ == '__main__':
