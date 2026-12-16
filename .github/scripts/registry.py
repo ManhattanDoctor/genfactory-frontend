@@ -10,7 +10,7 @@ import urllib.request
 
 
 class Registry:
-    def __init__(self, image):
+    def __init__(self, image, read_only=False):
         if not re.fullmatch(r'ghcr\.io/[a-z0-9._/-]+', image):
             raise ValueError('Invalid GHCR image')
         self.image = image
@@ -18,7 +18,7 @@ class Registry:
         self.url = 'https://ghcr.io/v2/' + path + '/manifests/'
         credentials = os.environ['GITHUB_ACTOR'] + ':' + os.environ['GHCR_TOKEN']
         request = urllib.request.Request(
-            'https://ghcr.io/token?service=ghcr.io&scope=repository:' + path + ':pull,push',
+            'https://ghcr.io/token?service=ghcr.io&scope=repository:' + path + (':pull' if read_only else ':pull,push'),
             headers={'Authorization': 'Basic ' + base64.b64encode(credentials.encode()).decode()})
         with urllib.request.urlopen(request, timeout=30) as response:
             token = json.load(response)['token']
@@ -59,8 +59,8 @@ class Registry:
 
 
 def main():
-    registry = Registry(os.environ['IMAGE'])
     action = sys.argv[1]
+    registry = Registry(os.environ['IMAGE'], read_only=action == 'inspect')
     revision = os.environ['GITHUB_SHA']
     if not re.fullmatch('[a-f0-9]{40}', revision):
         raise ValueError('Invalid commit')
@@ -72,19 +72,19 @@ def main():
             print('Reusing', registry.image + '@' + existing)
         return
     if action == 'inspect':
-        print('DEMO_IMAGE=' + registry.image + '@' + registry.read('demo')[0])
+        verified = registry.read('demo')[0]
+        if registry.read('latest')[0] != verified:
+            raise RuntimeError('The deployment tags differ. Wait for the deployment to finish.')
+        print('DEMO_IMAGE=' + registry.image + '@' + verified)
         return
     digest = os.environ['DIGEST']
     if not re.fullmatch('sha256:[a-f0-9]{64}', digest):
         raise ValueError('Invalid digest')
-    if action == 'promote':
-        if registry.read('demo')[0] != digest:
-            raise RuntimeError('Demo changed since verification. Review the new release first.')
-        registry.publish(digest, 'latest')
-    elif action in ('demo', 'latest'):
-        registry.publish(digest, action)
-    else:
+    if action not in ('demo', 'latest'):
         raise ValueError('Unknown action')
+    if action == 'demo':
+        registry.publish(digest, 'demo')
+    registry.publish(digest, 'latest')
 
 
 if __name__ == '__main__':

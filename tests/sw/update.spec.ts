@@ -100,6 +100,9 @@ async function setup(page: Page, running = false, path = '/agent', accountReady?
   });
   await page.goto(path);
   await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+  // The account changes the editor key. Start the update scenario in the signed-in editor.
+  if (!accountReady && path === '/agent')
+    await expect(page.getByRole('link', { name: 'Мой аккаунт' })).toContainText('1,00 GF');
   await expect(page.getByRole('button', { name: 'Обновить приложение' })).toHaveCount(0);
   return () => writes;
 }
@@ -205,7 +208,9 @@ test('updating one tab does not reload another tab with an unfinished draft', as
   await setup(page);
   const other = await context.newPage();
   await setup(other);
-  await other.getByLabel('Вопрос', { exact: true }).fill('Не перезагружать другую вкладку');
+  const draft = other.getByLabel('Вопрос', { exact: true });
+  await draft.fill('Не перезагружать другую вкладку');
+  await expect(draft).toHaveValue('Не перезагружать другую вкладку');
   await release(page);
   await page.getByRole('button', { name: 'Обновить приложение' }).click();
   await expect(other.getByRole('button', { name: 'Обновить приложение' })).toBeVisible();
