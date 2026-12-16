@@ -1,5 +1,4 @@
-# syntax=docker/dockerfile:1
-FROM nginx:stable-alpine
+FROM public.ecr.aws/docker/library/nginx:stable-alpine
 # Keep the media layer reusable when the nginx base image changes.
 COPY --link public/media/ /usr/share/nginx/html/media/
 COPY dist/ /usr/share/nginx/html/
