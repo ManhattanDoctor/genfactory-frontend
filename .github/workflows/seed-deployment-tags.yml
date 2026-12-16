@@ -1,0 +1,32 @@
+name: Index existing deployment by its verified digest
+on:
+  push:
+    branches: ['ops/20261216-index-deployed-images']
+permissions:
+  contents: read
+  packages: write
+concurrency: genfactory-production-deploy
+jobs:
+  index:
+    if: github.event.created
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Verify the deployed manifest and register its tags
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        working-directory: .github/scripts
+        shell: python
+        run: |
+          import sys
+          sys.path.insert(0, '.')
+          from registry import Registry
+          registry = Registry('ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend')
+          revision = 'bfaed7656f123429469cb530bb693d170f0b1f59'
+          digest = 'sha256:c2b0e6aa148e54b32f197407c77daa933012c2be0957ac784478c880f76d80a6'
+          if registry.lookup(revision) not in (None, digest):
+              raise RuntimeError('Conflicting SHA tag')
+          registry.publish(digest, revision)
+          registry.publish(digest, 'demo')
