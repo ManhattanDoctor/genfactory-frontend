@@ -86,10 +86,13 @@ fi
 test "$(revision genfactory-production-api-1)" = "$templates_revision"
 # The public IP has no NAT loopback on this host. Validate the actual TLS virtual host.
 curl -fsS --retry 30 --retry-delay 2 --retry-all-errors --max-time 4 http://127.0.0.1:30005/api/config >/dev/null
-local_https=(--noproxy '*' --resolve genfactory.ru:443:127.0.0.1 --retry 20 --retry-delay 2 --retry-all-errors --max-time 10)
 docker exec genfactory-production-api-1 node -e "fetch('https://api.genfactory.ru/api/config',{signal:AbortSignal.timeout(10000)}).then(async r=>{if(!r.ok || (await r.json()).keycloak.realm!=='gnosis')process.exit(1)}).catch(()=>process.exit(1))"
-curl -fsS "${local_https[@]}" https://genfactory.ru/api/config | jq -e '.keycloak.realm=="gnosis"' >/dev/null
-curl -fsS "${local_https[@]}" https://genfactory.ru/genfactory/api/config | jq -e '.gnosisApiUrl=="/api"' >/dev/null
-curl -fsS "${local_https[@]}" https://genfactory.ru/genfactory/api/template | jq -e '.total>0 and (.items|length)>0' >/dev/null
-test "$(curl -sS "${local_https[@]}" -o /dev/null -w '%{http_code}' https://genfactory.ru/genfactory/api/session)" = 401
+curl -fsS --noproxy '*' --resolve api.genfactory.ru:443:127.0.0.1 https://api.genfactory.ru/api/config | jq -e '.keycloak.realm=="gnosis"' >/dev/null
+docker exec genfactory-production-api-1 node -e "
+  const api = 'http://127.0.0.1:' + process.env.WEB_PORT;
+  Promise.all(['/config', '/template', '/session'].map(path => fetch(api + path, {signal:AbortSignal.timeout(10000)})))
+    .then(async ([config, templates, session]) => {
+      if (!config.ok || (await config.json()).gnosisApiUrl !== 'https://api.genfactory.ru/api' ||
+          !templates.ok || !(await templates.json()).items.length || session.status !== 401) process.exit(1);
+    }).catch(() => process.exit(1))"
 printf 'Production API revisions verified: Gnosis %s, Genfactory %s\n' "$gnosis_revision" "$templates_revision"

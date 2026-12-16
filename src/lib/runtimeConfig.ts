@@ -1,30 +1,47 @@
 import { throwNetworkError } from './networkError';
 
-let pending: Promise<string> | undefined;
+class RuntimeConfig {
+  private pending?: Promise<string>;
 
-async function loadGnosisApiUrl(): Promise<string> {
-  const response = await fetch('/genfactory/api/config', {
-    credentials: 'omit',
-    cache: 'no-store',
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!response.ok) throw new Error('Не удалось загрузить настройки Genfactory.');
-  const { gnosisApiUrl } = await response.json();
-  if (
-    typeof gnosisApiUrl !== 'string' ||
-    !/^(https?:\/\/|\/(?!\/))/.test(gnosisApiUrl) ||
-    gnosisApiUrl.includes('\\')
-  )
-    throw new Error('Некорректный адрес API Gnosis.');
-  const url = new URL(gnosisApiUrl, location.origin);
-  if (url.username || url.password || url.search || url.hash)
-    throw new Error('Некорректный адрес API Gnosis.');
-  return url.href.replace(/\/+$/, '');
+  public constructor(
+    private readonly endpoint: () => Promise<string>,
+    private readonly key: 'apiUrl' | 'gnosisApiUrl',
+  ) {}
+
+  public getUrl(): Promise<string> {
+    return (this.pending ??= this.load().catch((error) => {
+      this.pending = undefined;
+      throwNetworkError(error);
+    }));
+  }
+
+  private async load(): Promise<string> {
+    const endpoint = await this.endpoint();
+    const response = await fetch(endpoint, {
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok || !response.headers.get('content-type')?.toLowerCase().includes('application/json'))
+      throw new Error(`Не удалось загрузить настройки Genfactory. Проверьте ${endpoint}.`);
+    const value = (await response.json())?.[this.key];
+    const error = new Error(`Некорректный адрес API в ${endpoint}.`);
+    if (typeof value !== 'string' || !/^(https?:\/\/[^/]|\/(?!\/))/.test(value) || /[\\\s?#]/.test(value))
+      throw error;
+    const url = new URL(value, location.origin);
+    if (url.username || url.password || (location.origin.startsWith('https:') && url.protocol !== 'https:'))
+      throw error;
+    return url.href.replace(/\/+$/, '');
+  }
+}
+
+const genfactory = new RuntimeConfig(async () => '/config.json', 'apiUrl');
+const gnosis = new RuntimeConfig(async () => (await genfactory.getUrl()) + '/config', 'gnosisApiUrl');
+
+export function getGenfactoryApiUrl(): Promise<string> {
+  return genfactory.getUrl();
 }
 
 export function getGnosisApiUrl(): Promise<string> {
-  return (pending ??= loadGnosisApiUrl().catch((error) => {
-    pending = undefined;
-    throwNetworkError(error);
-  }));
+  return gnosis.getUrl();
 }

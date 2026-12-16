@@ -13,7 +13,7 @@ cp .env.example .env
 npm run dev
 ```
 
-Откройте `http://127.0.0.1:5173`. Vite проксирует `/api` в `GNOSIS_API_TARGET` (по умолчанию `http://127.0.0.1:3015`). В Keycloak разрешите точный redirect URI `http://127.0.0.1:5173/auth/callback` и/или `http://localhost:5173/auth/callback`. В development доступен вход существующим SID gnosis; в production это поле отсутствует.
+Откройте `http://127.0.0.1:5173`. Vite отдаёт в `/config.json` адрес `GENFACTORY_API_URL` (по умолчанию `http://127.0.0.1:3025`). Браузер напрямую запрашивает у этого backend `/config` и получает адрес Gnosis. В Keycloak разрешите точный redirect URI `http://127.0.0.1:5173/auth/callback` и/или `http://localhost:5173/auth/callback`. В development доступен вход существующим SID gnosis; в production это поле отсутствует.
 
 ## Что работает
 

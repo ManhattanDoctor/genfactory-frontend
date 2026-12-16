@@ -2,7 +2,7 @@
 
 ## Локальное окружение
 
-Локальный фронтенд доступен на `http://127.0.0.1:5173`. `GENFACTORY_API_TARGET` задаёт адрес Genfactory Backend для Vite. Браузер получает адрес Gnosis через `GET /genfactory/api/config`.
+Локально Vite на `http://127.0.0.1:5173` отдаёт `/config.json` с полем `apiUrl` из `GENFACTORY_API_URL` (по умолчанию `http://127.0.0.1:3025`). Браузер обращается к обоим API напрямую.
 
 Существующий backend на 3015 в рабочем окружении может быть запущен со старой версией кода. Контракты нужно сверять с выбранным процессом и опубликованным OpenAPI. Сам frontend не меняет backend, его БД или серверную конфигурацию при старте.
 
@@ -14,11 +14,12 @@
 
 Сначала выполните release gates из архитектуры и backend-контракта. `npm run build` создаёт `dist`. Публикация этих файлов не развёртывает gnosis и не настраивает Keycloak.
 
-Reverse proxy должен:
+Настройки для отдельных доменов фронтенда и API
 
+- Разрешить CORS с домена фронтенда для обоих API, включая заголовок Authorization.
 - Отдавать frontend по HTTPS и делать SPA fallback на `index.html` только для маршрутов интерфейса.
-- Проксировать `/socket.io/` с WebSocket Upgrade к тому же gnosis; namespace `/gnosisai`, SID передаётся в auth, не URL. При недоступном socket frontend продолжает GET polling.
-- Направлять `/api/` в gnosis без fallback на HTML. POST сообщения беседы может ожидать генерацию видео: нужны согласованные upstream/client таймауты не меньше 20 минут. Чтение состояния и истории использует отдельные короткие GET-запросы.
+- На домене Gnosis проксировать `/socket.io/` с WebSocket Upgrade к тому же gnosis; namespace `/gnosisai`, SID передаётся в auth, не URL. При недоступном socket frontend продолжает GET polling.
+- На домене Gnosis направлять `/api/` в gnosis без fallback на HTML. POST сообщения беседы может ожидать генерацию видео: нужны согласованные upstream/client таймауты не меньше 20 минут. Чтение состояния и истории использует отдельные короткие GET-запросы.
 - Не записывать Authorization, cookies, OAuth code, промпты или содержимое сообщений в access/error logs.
 - Возвращать корректный cache policy: hashed assets — immutable, `index.html` — revalidate, персональные API — private/no-store.
 - Ограничить размер загрузки и частоту запросов в соответствии с backend. UI-ограничение в 20 МБ для референса не заменяет серверное.

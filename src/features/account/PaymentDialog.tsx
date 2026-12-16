@@ -1,3 +1,4 @@
+import { getGenfactoryApiUrl } from '../../lib/runtimeConfig';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import './account-form-dialog.css';
@@ -61,7 +62,7 @@ export function PaymentDialog({
         { signal },
         session,
         'json',
-        '/genfactory/api',
+        getGenfactoryApiUrl,
       ),
     refetchInterval: (query) => (query.state.data?.status === 'pending' ? 3500 : false),
     retry: false,
@@ -90,7 +91,7 @@ export function PaymentDialog({
         },
         session,
         'json',
-        '/genfactory/api',
+        getGenfactoryApiUrl,
       );
       return { id, response };
     },

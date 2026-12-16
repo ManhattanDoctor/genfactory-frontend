@@ -36,12 +36,12 @@
 
 Variables environment `production`:
 
-| Variable        | По умолчанию              | Назначение                                                             |
-| --------------- | ------------------------- | ---------------------------------------------------------------------- |
-| `API_URL`       | `https://api.gnosisai.ru` | Origin backend, без завершающего `/`, пути `/api`, query и credentials |
-| `FRONTEND_PORT` | `8081`                    | Порт frontend на loopback сервера: `127.0.0.1:8081`                    |
+| Variable             | По умолчанию                         | Назначение                                          |
+| -------------------- | ------------------------------------ | --------------------------------------------------- |
+| `GENFACTORY_API_URL` | `https://genfactory-api.gnosisai.ru` | Публичный адрес Genfactory Backend для демо         |
+| `FRONTEND_PORT`      | `8081`                               | Порт frontend на loopback сервера: `127.0.0.1:8081` |
 
-Перед выпуском должен быть доступен `GET /genfactory/api/config`. В Genfactory Backend настройте `GNOSIS_PUBLIC_API_URL` для окружения. Для прода прежний адрес — `https://api.genfactory.ru/api`, для демо — `/api` через существующий прокси. При абсолютном URL браузер подключается к указанному домену и для HTTP, и для Socket.IO.
+Контейнер фронтенда при старте записывает `GENFACTORY_API_URL` в `/config.json` как `apiUrl`. Укажите публичный HTTPS-адрес без пути и завершающего слеша. На демо используется `https://genfactory-api.gnosisai.ru`. Браузер запрашивает `/config` по этому адресу. Genfactory Backend возвращает `gnosisApiUrl` из своего `GNOSIS_API_URL` (на демо `https://api.gnosisai.ru/api`). Оба API должны разрешать CORS для фронтенда. Для Gnosis нужен также Socket.IO. Перед обновлением прода установите актуальные серверные скрипты, проверьте ревизии API и настройте переменную окружения GitHub `GENFACTORY_API_URL`.
 
 На сервере должны быть Docker, Bash, доступ к GHCR и указанному API. Новый сервис не использует имя `gnosisai-frontend` и его порт 8080; демо и прод используют отдельные сценарии выкладки.
 
@@ -49,12 +49,12 @@ Variables environment `production`:
 
 1. Отправить проверенные изменения в GitHub. Workflow должен присутствовать на default branch, чтобы появилась кнопка ручного запуска.
 2. Настроить secrets/variables и проверить, что production API поддерживает контракты из `BACKEND-CONTRACT.md`.
-3. Подготовить HTTPS reverse proxy домена: upstream `http://127.0.0.1:8081`, WebSocket Upgrade, таймауты не меньше 1200 секунд и загрузки до 25 МБ. TLS завершает внешний proxy. Не отдавать персональные API из cache.
+3. Направить HTTPS-запросы сайта на фронтенд (`http://127.0.0.1:8081`). Настроить WebSocket Upgrade и таймауты генерации на домене Gnosis.
 4. В SSO зарегистрировать точный `https://<домен>/auth/callback`. На новом домене отдельно проверить вход, возврат, выход и повторный вход.
 5. Запустить GENFACTORY — RELEASE на выбранной ветке. BUILD также можно запускать отдельно; digest появляется в его summary. DEPLOY принимает эту строку `sha256:…` для ручного запуска.
 6. Проверить production URL: `/`, прямой `/image`, `/video`, `/auth/callback`, API, библиотеку и загрузку медиа. Health контейнера проверяет nginx, но не заменяет проверку доступа к backend/SSO. Реальные платные генерации выполняются отдельно по согласованному бюджету.
 
-`API_URL` разрешает HTTP для внутреннего доверенного контура и HTTPS для внешнего API. Для HTTPS включены SNI и проверка сертификата backend. Для внутреннего Docker DNS контейнеру потребуется соответствующая сеть; текущий скрипт использует стандартную Docker network и рассчитан на доступный с сервера origin.
+HTTP подходит для локальной разработки. Для HTTPS-сайта оба API должны быть доступны браузеру по HTTPS.
 
 ## Откат
 
@@ -62,7 +62,7 @@ Variables environment `production`:
 
 При успешной проверке предыдущий контейнер остаётся до следующего релиза. Его образ можно узнать через `docker inspect --format '{{.Config.Image}}' genfactory-frontend-previous`. Для отката после обнаружения функциональной ошибки запустите DEPLOY с digest последнего исправного образа. Теги `sha-<commit>` позволяют найти релиз в GHCR.
 
-Замена одного контейнера означает короткий перерыв в обслуживании; это не zero-downtime deployment. Перезапуск frontend может оборвать текущий долгий HTTP-ответ. Клиент должен восстановить состояние беседы через GET, а не автоматически повторять платную генерацию. Для переключения без перерыва впоследствии нужен отдельный upstream-switch во внешнем proxy.
+При замене контейнера фронтенда возможен короткий перерыв в выдаче статики. Браузер поддерживает соединения с API напрямую.
 
 ## Локальная проверка контейнера
 
@@ -72,11 +72,11 @@ npm run build
 npm test
 npm run test:e2e
 docker build -f docker/genfactory/Dockerfile -t genfactory-check .
-docker run --rm genfactory-check nginx -t
+docker run --rm -e GENFACTORY_API_URL=http://127.0.0.1:3025 genfactory-check nginx -t
 bash scripts/container-smoke.sh genfactory-check
 ```
 
-Smoke поднимает изолированный тестовый API, проверяет SPA fallback, OAuth route, проксирование API и Upgrade header, 404 отсутствующего asset, cache policy, отсутствие query в access log и отказ при некорректном API_URL. Реальный backend и платные инструменты не вызываются. Unit-тесты deploy-скрипта проверяют замену контейнера, откат при ошибке старта и отклонение неприкреплённого к digest образа.
+Smoke проверяет SPA, OAuth callback, статический `/config.json`, заголовки кэша, журналирование без query string и отказ при ошибке адреса API.
 
 На момент первого выпуска использовался домен `https://genfactory.gnosisai.ru`, сервер `178.208.65.196`, внешний nginx — файл `gnosis-frontend/nginx/gnosisai.ru`. SSH secrets и variables для первого выпуска настроены в репозитории. Для CI используется текущий SSH-ключ пользователя, сохранённый в GitHub secret `SSH_KEY`. Отдельный ключ не используется.
 

@@ -75,7 +75,7 @@ export async function request<T>(
   { outcomeHint, readOnly, ...init }: RequestInit & { outcomeHint?: string; readOnly?: boolean } = {},
   sid: string | null = getSession(),
   responseType: 'json' | 'blob' = 'json',
-  apiBase?: string,
+  getBase: () => Promise<string> = getGnosisApiUrl,
 ): Promise<T> {
   const writing = !readOnly && !['GET', 'HEAD'].includes((init.method || 'GET').toUpperCase());
   if (writing) {
@@ -84,7 +84,7 @@ export async function request<T>(
   }
   let dispatched = false;
   try {
-    const base = apiBase ?? (await getGnosisApiUrl());
+    const base = await getBase();
     const headers = new Headers(init.headers);
     if (sid) headers.set('Authorization', `Bearer ${await sessionService.access(sid)}`);
     if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');

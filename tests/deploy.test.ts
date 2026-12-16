@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const directories: string[] = [];
 afterEach(() => directories.splice(0).forEach((path) => rmSync(path, { recursive: true, force: true })));
 const image = 'ghcr.io/example/genfactory-frontend/genfactory-frontend@sha256:' + 'a'.repeat(64);
-function deploy(failStart = false, digest = image, failHealth = false) {
+function deploy(failStart = false, digest = image, failHealth = false, badConfig = false) {
   const directory = mkdtempSync(join(tmpdir(), 'genfactory-deploy-test-'));
   directories.push(directory);
   const statePath = join(directory, 'state.json');
@@ -39,6 +39,7 @@ if (args[0] === 'start') {
   if (process.env.FAIL_START === '1' && state.containers[name].image !== 'previous') code = 1;
   else state.containers[name].running = true;
 }
+if (args[0] === 'exec') console.log(process.env.BAD_CONFIG === '1' ? '<html>' : '{"apiUrl":"https://genfactory-backend.example.org"}');
 if (args[0] === 'inspect') console.log(process.env.FAIL_HEALTH === '1' ? 'unhealthy' : 'healthy');
 fs.writeFileSync(process.env.DOCKER_TEST_STATE, JSON.stringify(state));
 process.exit(code);
@@ -48,12 +49,13 @@ process.exit(code);
   writeFileSync(join(directory, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   const result = spawnSync(
     'bash',
-    [resolve('scripts/deploy.sh'), digest, '8081', 'https://api.gnosisai.ru'],
+    [resolve('scripts/deploy.sh'), digest, '8081', 'https://genfactory-backend.example.org'],
     {
       env: {
         ...process.env,
         PATH: directory + ':' + process.env.PATH,
         DOCKER_TEST_STATE: statePath,
+        BAD_CONFIG: badConfig ? '1' : '0',
         FAIL_START: failStart ? '1' : '0',
         FAIL_HEALTH: failHealth ? '1' : '0',
       },
@@ -69,7 +71,9 @@ describe('production container deployment', () => {
     expect(state.containers['genfactory-frontend']).toEqual({ image, running: true });
     expect(state.containers['genfactory-frontend-previous']).toEqual({ image: 'previous', running: false });
     expect(state.containers['gnosisai-frontend']).toEqual({ image: 'gnosis', running: true });
-    expect(state.calls.find((args: string[]) => args[0] === 'create')).toContain('127.0.0.1:8081:8080');
+    const create = state.calls.find((args: string[]) => args[0] === 'create');
+    expect(create).toContain('127.0.0.1:8081:8080');
+    expect(create).toContain('GENFACTORY_API_URL=https://genfactory-backend.example.org');
   });
   it('restores the old container when the replacement cannot start', () => {
     const { result, state } = deploy(true);
@@ -84,6 +88,11 @@ describe('production container deployment', () => {
     expect(state.containers['genfactory-frontend']).toEqual({ image: 'previous', running: true });
     expect(state.containers['genfactory-frontend-next']).toBeUndefined();
   }, 60_000);
+  it('rolls back when the discovery endpoint serves the SPA', () => {
+    const { result, state } = deploy(false, image, false, true);
+    expect(result.status).not.toBe(0);
+    expect(state.containers['genfactory-frontend']).toEqual({ image: 'previous', running: true });
+  });
   it('rejects an unpinned image before invoking Docker', () => {
     const { result, state } = deploy(false, 'ghcr.io/example/genfactory:latest');
     expect(result.status).not.toBe(0);

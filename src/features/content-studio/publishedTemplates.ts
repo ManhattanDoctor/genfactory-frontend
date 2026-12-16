@@ -1,12 +1,13 @@
+import { getGenfactoryApiUrl } from '../../lib/runtimeConfig';
 import { throwNetworkError } from '../../lib/networkError';
 import { useQuery } from '@tanstack/react-query';
 import type { IPagination } from '../../lib/types';
 import type { ITemplate, ITemplateCard } from './materials';
 
-const path = '/genfactory/api/template';
+const path = '/template';
 
 async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
-  const response = await fetch(url, { signal }).catch(throwNetworkError);
+  const response = await fetch((await getGenfactoryApiUrl()) + url, { signal }).catch(throwNetworkError);
   if (!response.ok) throw new Error('Не удалось загрузить опубликованные шаблоны.');
   return response.json().catch(throwNetworkError);
 }

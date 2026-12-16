@@ -1,4 +1,4 @@
-import { getGnosisApiUrl } from '../../lib/runtimeConfig';
+import { getGenfactoryApiUrl, getGnosisApiUrl } from '../../lib/runtimeConfig';
 import { type ITransportCommandOptions, type ITransportHttpRequest, LoggerLevel } from '@ts-core/common';
 import { Client } from '../../../.gnosis-client/api/Client';
 import { sessionService } from '../../lib/SessionService';
@@ -6,7 +6,7 @@ import type { IPagination } from '../../lib/types';
 
 import type { TemplateFields } from '../content-studio/materials';
 
-const path = 'genfactory/api/admin/template';
+const path = 'admin/template';
 export type Kind = 'image' | 'video' | 'presentation';
 export type TemplateStatus = 'ACTIVE' | 'HIDDEN' | 'DELETED';
 export interface TemplateItem {
@@ -63,7 +63,9 @@ export class GenfactoryClient extends Client {
     request?: ITransportHttpRequest<U>,
     options?: ITransportCommandOptions,
   ): Promise<V> {
-    const url = path.startsWith('api/') ? (await getGnosisApiUrl()) + path.slice('api'.length) : path;
+    const url = path.startsWith('api/')
+      ? (await getGnosisApiUrl()) + path.slice('api'.length)
+      : (await getGenfactoryApiUrl()) + '/' + path;
     return super.call<V, U>(url, request, options);
   }
 
@@ -79,11 +81,12 @@ export class GenfactoryClient extends Client {
     signal: AbortSignal,
   ): Promise<MediaUpload> {
     const token = await sessionService.access(this.session);
+    const base = await getGenfactoryApiUrl();
     signal.throwIfAborted();
     return new Promise((resolve, reject) => {
       const xhr = new XMLHttpRequest();
       const abort = () => xhr.abort();
-      xhr.open('POST', '/' + path + '/' + encodeURIComponent(id) + '/media/' + role);
+      xhr.open('POST', base + '/' + path + '/' + encodeURIComponent(id) + '/media/' + role);
       xhr.setRequestHeader('Authorization', 'Bearer ' + token);
       xhr.setRequestHeader('Content-Type', 'application/octet-stream');
       xhr.responseType = 'json';

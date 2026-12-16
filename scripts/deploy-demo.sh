@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Installed on the demo host alongside deploy.sh; invoked through a limited sudo rule.
 set -euo pipefail
-[[ $# -eq 3 ]]
+[[ $# -eq 4 ]]
 revision=$1
 digest=$2
 actor=$3
@@ -14,4 +14,4 @@ trap 'rm -rf "$DOCKER_CONFIG"' EXIT
 docker login ghcr.io -u "$actor" --password-stdin
 docker pull "$image"
 test "$(docker image inspect --format '{{ index .Config.Labels "org.opencontainers.image.revision" }}' "$image")" = "$revision"
-bash /usr/local/lib/genfactory-frontend/deploy.sh "$image" 8081 https://api.genfactory.ru
+bash /usr/local/lib/genfactory-frontend/deploy.sh "$image" 8081 "$4"

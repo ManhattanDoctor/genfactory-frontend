@@ -1,3 +1,4 @@
+import { getGenfactoryApiUrl } from '../../lib/runtimeConfig';
 import { templateIdFromPath } from '../../app/templateRoute';
 import { PermissionService } from '../../lib/PermissionService';
 import type { IOpenIdTokenRefreshable } from '@ts-core/openid-common';
@@ -48,7 +49,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
           groups?: ISessionGroup[];
           resources: { gnosis: IOpenIdResource[]; genfactory: IOpenIdResource[] };
         }
-      >('/session', { signal }, session, 'json', '/genfactory/api');
+      >('/session', { signal }, session, 'json', getGenfactoryApiUrl);
       if (!signal.aborted && getSession() === session && session) {
         const seed = <T,>(key: readonly unknown[], value: T) => {
           const state = client.getQueryState(key);
