@@ -9,7 +9,7 @@ cleanup() {
     rm -rf "$fixture_dir"
 }
 trap cleanup EXIT
-docker run -d --name "$frontend" -p 127.0.0.1::8080 -e GENFACTORY_API_URL=https://backend.example.org "$image" >/dev/null
+docker run -d --name "$frontend" -p 127.0.0.1::8080 -e SHOWCASE_URL=https://cdn.example.org/public/showcase -e GENFACTORY_API_URL=https://backend.example.org "$image" >/dev/null
 port=$(docker inspect --format '{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}' "$frontend")
 base="http://127.0.0.1:$port"
 ready=false
@@ -25,6 +25,7 @@ if [[ "$ready" != true ]]; then
     docker logs "$frontend" >&2
     exit 1
 fi
+[[ $(curl -sS -o /dev/null -w '%{redirect_url}' "$base/showcase/modes/example.webp") == 'https://cdn.example.org/public/showcase/modes/example.webp' ]]
 curl --fail --silent --show-error "$base/healthz" | grep -q '^ok$'
 curl -fsSI "$base/genfactory-sw.js" | grep -qi 'cache-control: no-store'
 curl -fsS "$base/genfactory-sw.js" | grep -q 'GENFACTORY_VERSION'
@@ -45,6 +46,10 @@ if docker logs "$frontend" 2>&1 | grep -q smoke-secret-marker; then
 fi
 if docker run --rm -e GENFACTORY_API_URL=https://example.com/invalid-path "$image" nginx -t >/dev/null 2>&1; then
     echo 'Invalid GENFACTORY_API_URL was accepted' >&2
+    exit 1
+fi
+if docker run --rm -e GENFACTORY_API_URL=http://127.0.0.1:3025 -e 'SHOWCASE_URL=https://bad.example/x;return' "$image" nginx -t >/dev/null 2>&1; then
+    echo 'Invalid SHOWCASE_URL was accepted' >&2
     exit 1
 fi
 echo 'Container smoke passed: SPA, callback, runtime config, static routes, cache, query redaction, runtime validation.'

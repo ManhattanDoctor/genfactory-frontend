@@ -14,3 +14,17 @@ check_origin() {
 check_origin "${GENFACTORY_API_URL:-}" || { echo 'Invalid or missing GENFACTORY_API_URL' >&2; exit 1; }
 
 printf '{"apiUrl":"%s"}\n' "$GENFACTORY_API_URL" > /usr/share/nginx/html/config.json
+
+# The same image can use a different public showcase on each installation.
+showcase=${SHOWCASE_URL:-}
+case "$showcase" in
+    *[!A-Za-z0-9.:/_-]*|*/../*|*/./*) echo 'Invalid SHOWCASE_URL' >&2; exit 1 ;;
+esac
+if [ -z "$showcase" ]; then
+    echo 'try_files $uri =404;' > /etc/nginx/showcase.conf
+elif printf '%s\n' "$showcase" | grep -Eq '^https://[a-zA-Z0-9.-]+(/[a-zA-Z0-9._-]+)*$'; then
+    printf 'rewrite ^/showcase/(.*)$ %s/$1 redirect;\n' "$showcase" > /etc/nginx/showcase.conf
+else
+    echo 'Invalid SHOWCASE_URL' >&2
+    exit 1
+fi

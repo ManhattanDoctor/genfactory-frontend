@@ -49,7 +49,13 @@ process.exit(code);
   writeFileSync(join(directory, 'sleep'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
   const result = spawnSync(
     'bash',
-    [resolve('scripts/deploy.sh'), digest, '8081', 'https://genfactory-backend.example.org'],
+    [
+      resolve('scripts/deploy.sh'),
+      digest,
+      '8081',
+      'https://genfactory-backend.example.org',
+      'https://cdn.example.org/showcase',
+    ],
     {
       env: {
         ...process.env,
@@ -73,6 +79,7 @@ describe('production container deployment', () => {
     expect(state.containers['gnosisai-frontend']).toEqual({ image: 'gnosis', running: true });
     const create = state.calls.find((args: string[]) => args[0] === 'create');
     expect(create).toContain('127.0.0.1:8081:8080');
+    expect(create).toContain('SHOWCASE_URL=https://cdn.example.org/showcase');
     expect(create).toContain('GENFACTORY_API_URL=https://genfactory-backend.example.org');
   });
   it('restores the old container when the replacement cannot start', () => {

@@ -1,0 +1,32 @@
+name: GHCR - Prepare image for administrator
+on:
+  workflow_dispatch:
+    inputs:
+      digest:
+        description: Verified demo digest (leave empty to inspect only)
+        type: string
+        required: false
+permissions:
+  contents: read
+  packages: write
+concurrency:
+  group: genfactory-production-deploy
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Verify the demo manifest and optionally publish latest
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend
+          DIGEST: ${{ inputs.digest }}
+        run: |
+          if [[ -z "$DIGEST" ]]; then
+            python3 .github/scripts/registry.py inspect
+          else
+            python3 .github/scripts/registry.py promote
+          fi
