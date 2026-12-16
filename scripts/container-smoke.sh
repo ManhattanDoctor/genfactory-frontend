@@ -27,7 +27,7 @@ docker run -d --name "$upstream" --network "$network" \
     --mount "type=bind,source=$fixture_dir/default.conf,target=/etc/nginx/conf.d/default.conf,readonly" \
     nginx:stable-alpine >/dev/null
 docker run -d --name "$frontend" --network "$network" -p 127.0.0.1::8080 \
-    -e "API_URL=http://$upstream:8080" "$image" >/dev/null
+    -e SHOWCASE_URL=https://cdn.example.org/public/showcase -e "API_URL=http://$upstream:8080" "$image" >/dev/null
 port=$(docker inspect --format '{{(index (index .NetworkSettings.Ports "8080/tcp") 0).HostPort}}' "$frontend")
 base="http://127.0.0.1:$port"
 ready=false
@@ -43,6 +43,7 @@ if [[ "$ready" != true ]]; then
     docker logs "$frontend" >&2
     exit 1
 fi
+[[ $(curl -sS -o /dev/null -w '%{redirect_url}' "$base/showcase/modes/example.webp") == 'https://cdn.example.org/public/showcase/modes/example.webp' ]]
 curl --fail --silent --show-error "$base/healthz" | grep -q '^ok$'
 curl -fsSI "$base/genfactory-sw.js" | grep -qi 'cache-control: no-store'
 curl -fsS "$base/genfactory-sw.js" | grep -q 'GENFACTORY_VERSION'
@@ -65,6 +66,10 @@ if docker logs "$frontend" 2>&1 | grep -q smoke-secret-marker; then
 fi
 if docker run --rm -e API_URL=https://example.com/invalid-path "$image" nginx -t >/dev/null 2>&1; then
     echo 'Invalid API_URL was accepted' >&2
+    exit 1
+fi
+if docker run --rm -e API_URL=http://127.0.0.1:3025 -e 'SHOWCASE_URL=https://bad.example/x;return' "$image" nginx -t >/dev/null 2>&1; then
+    echo 'Invalid SHOWCASE_URL was accepted' >&2
     exit 1
 fi
 echo 'Container smoke passed: SPA, callback, API, upgrade header, cache, query redaction, runtime validation.'

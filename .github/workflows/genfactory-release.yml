@@ -1,15 +1,5 @@
-name: GENFACTORY - RELEASE (build + deploy)
-on:
-  workflow_dispatch:
-    inputs:
-      target:
-        description: Стенд для выкладки
-        type: choice
-        required: true
-        default: Демо — genfactory.gnosisai.ru
-        options:
-          - Демо — genfactory.gnosisai.ru
-          - Прод — genfactory.ru
+name: GENFACTORY - RELEASE (genfactory.gnosisai.ru)
+on: [workflow_dispatch]
 permissions:
   contents: read
   actions: read
@@ -17,13 +7,10 @@ permissions:
 jobs:
   build:
     uses: ./.github/workflows/genfactory-build.yml
-    with:
-      demo: ${{ inputs.target == 'Прод — genfactory.ru' }}
     secrets: inherit
   deploy:
     needs: build
     uses: ./.github/workflows/genfactory-deploy.yml
     with:
-      demo: ${{ inputs.target == 'Прод — genfactory.ru' }}
       digest: ${{ needs.build.outputs.digest }}
     secrets: inherit

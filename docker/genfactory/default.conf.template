@@ -50,6 +50,9 @@ server {
         proxy_set_header Connection $connection_upgrade;
         proxy_buffering off;
     }
+    location ^~ /showcase/ {
+        include /etc/nginx/showcase.conf;
+    }
     location /assets/ {
         try_files $uri =404;
         add_header Cache-Control 'public, max-age=31536000, immutable';

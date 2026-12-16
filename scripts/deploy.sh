@@ -7,6 +7,8 @@ api_url=${3:-https://api.gnosisai.ru}
 [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$ ]] || { echo 'Invalid image digest' >&2; exit 1; }
 [[ "$port" =~ ^[0-9]{2,5}$ ]] && ((10#$port <= 65535)) || { echo 'Invalid port' >&2; exit 1; }
 [[ "$api_url" =~ ^https?://[A-Za-z0-9][A-Za-z0-9.-]*(:[0-9]{1,5})?$ ]] || { echo 'Invalid API origin' >&2; exit 1; }
+showcase=${4:?Public showcase URL is required}
+[[ "$showcase" =~ ^https://[a-zA-Z0-9.-]+(/[a-zA-Z0-9._-]+)*$ ]] || { echo 'Invalid showcase URL' >&2; exit 1; }
 name=genfactory-frontend
 old_moved=0
 old_stopped=0
@@ -32,7 +34,7 @@ docker pull "$image"
 docker rm -f "$name-next" >/dev/null 2>&1 || true
 trap rollback EXIT
 docker create --name "$name-next" --restart unless-stopped \
-    -p "127.0.0.1:$port:8080" -e "API_URL=$api_url" "$image" >/dev/null
+    -p "127.0.0.1:$port:8080" -e "API_URL=$api_url" -e "SHOWCASE_URL=$showcase" "$image" >/dev/null
 if docker container inspect "$name" >/dev/null 2>&1; then
     docker rm -f "$name-previous" >/dev/null 2>&1 || true
     docker stop --time 30 "$name" >/dev/null
