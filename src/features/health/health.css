@@ -1,0 +1,125 @@
+.gf-home.stand-health {
+  min-height: 100dvh;
+  height: auto;
+}
+.stand-health .gf-section-main {
+  max-width: 800px;
+  margin-inline: auto;
+}
+.stand-health .page-content.account-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.stand-health .gf-sidebar-brand {
+  justify-self: start;
+}
+.stand-health header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.stand-health h1 {
+  margin: 0;
+  font-size: clamp(24px, 3vw, 32px);
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  line-height: 1.2;
+}
+.stand-health p,
+.stand-health time,
+.stand-health code {
+  margin: 0;
+  color: var(--gf-text-3);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.stand-health .health-summary {
+  display: flex;
+  gap: 4px 16px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+  color: var(--gf-text-2);
+}
+.stand-checks span {
+  max-width: 240px;
+}
+.stand-health .health-summary strong,
+.stand-checks [data-state='fail'] code:last-child {
+  color: var(--gf-error-text);
+}
+.stand-health .stand-checks {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.stand-checks li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, auto) 80px;
+  align-items: center;
+  gap: 16px;
+  padding: 14px 0;
+  border-top: 1px solid var(--gf-list-divider);
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.stand-checks code {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  letter-spacing: normal;
+}
+.stand-checks span,
+.stand-checks time {
+  text-align: right;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--gf-text-2);
+}
+.stand-checks [data-state='ok'] span {
+  color: var(--gf-accent);
+}
+.stand-health [data-state='fail'] span,
+.stand-health [role='alert'] {
+  color: var(--gf-error-text);
+}
+@media (max-width: 600px) {
+  .stand-health .gf-section-main .account-page .account-list-card {
+    padding: 16px 16px 4px;
+  }
+  .stand-health .account-list-header {
+    row-gap: 4px;
+  }
+  .stand-checks li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, auto);
+    gap: 2px 12px;
+  }
+  .stand-checks li div {
+    grid-row: span 2;
+  }
+  .stand-checks span {
+    max-width: 108px;
+  }
+}
+.health-issues ul {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.health-issues li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+}

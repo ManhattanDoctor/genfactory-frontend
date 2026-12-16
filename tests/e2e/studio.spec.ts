@@ -8443,6 +8443,27 @@ test('artifacts filter and paginate on the server, with compact mobile controls'
   await page.screenshot({ path: testInfo.outputPath('artifacts-mobile.png'), fullPage: true });
 });
 
+test('empty lists use the same regular grey text as the library', async ({ page }) => {
+  await mockApi(page);
+  for (const resource of ['file', 'artifact', 'conversation']) {
+    await page.route(`**/api/${resource}?*`, (route) => route.fulfill({ json: pagination([]) }));
+  }
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    for (const path of ['/library', '/artifacts', '/history', '/templates']) {
+      await page.goto(path);
+      if (path === '/templates') await page.getByRole('button', { name: 'Мои', exact: true }).click();
+      const message = page.locator('p.empty-state, .work-history .empty-state h2');
+      await expect(message).toBeVisible();
+      await expect(message).toHaveCSS('color', 'rgb(154, 154, 160)');
+      await expect(message).toHaveCSS('font-size', '14px');
+      await expect(message).toHaveCSS('font-weight', '400');
+      await expect(message).toHaveCSS('line-height', '20px');
+      await expect(message).toHaveCSS('letter-spacing', 'normal');
+    }
+  }
+});
+
 test('artifacts show an error and recover to an empty list without inventing results', async ({ page }) => {
   await mockApi(page);
   let failed = true;

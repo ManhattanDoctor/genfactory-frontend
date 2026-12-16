@@ -52,10 +52,14 @@ export interface TemplateDetails extends TemplateItem {
 
 export class GenfactoryClient extends Client {
   public constructor(
-    private readonly session: string,
+    private readonly session: string | null,
     origin: string,
   ) {
-    super(console, sessionService.token, origin, LoggerLevel.NONE);
+    super(console, session ? sessionService.token : null, origin, LoggerLevel.NONE);
+  }
+
+  protected override get healthUrl(): string {
+    return 'health';
   }
 
   public override async call<V = any, U = any>(
@@ -66,10 +70,11 @@ export class GenfactoryClient extends Client {
     const url = path.startsWith('api/')
       ? (await getGnosisApiUrl()) + path.slice('api'.length)
       : (await getGenfactoryApiUrl()) + '/' + path;
-    return super.call<V, U>(url, request, options);
+    return super.call<V, U>(path, { ...request, url }, options);
   }
 
   protected async checkRefreshable(): Promise<void> {
+    if (!this.session) throw new Error('Session required');
     await sessionService.access(this.session);
   }
 
@@ -80,6 +85,7 @@ export class GenfactoryClient extends Client {
     progress: (percent: number) => void,
     signal: AbortSignal,
   ): Promise<MediaUpload> {
+    if (!this.session) throw new Error('Session required');
     const token = await sessionService.access(this.session);
     const base = await getGenfactoryApiUrl();
     signal.throwIfAborted();

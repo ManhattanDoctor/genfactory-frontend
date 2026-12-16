@@ -63,3 +63,39 @@ it('sends the draft lock when saving and publishing', async () => {
     client.destroy();
   }
 });
+
+it('reads public async health endpoints without a session and preserves the report and abort signal', async () => {
+  const client = new GenfactoryClient(null, 'https://example.test');
+  const access = vi.spyOn(sessionService, 'access');
+  const original = axios.defaults.adapter;
+  const signal = new AbortController().signal;
+  const report = {
+    site: 'https://example.test',
+    checkedAt: 1797458293203,
+    checks: [{ operation: 'gnosis.ready', elapsedMs: 42, error: 'DEGRADED' }],
+  };
+  const requests: string[] = [];
+  axios.defaults.adapter = async (config) => {
+    requests.push(config.url!);
+    expect(config.headers?.Authorization).toBeUndefined();
+    expect(config.signal).toBe(signal);
+    const data = config.url?.endsWith('/stand') ? report : { status: 'ok' };
+    return { status: 200, statusText: 'OK', data, headers: {}, config };
+  };
+  try {
+    expect(await client.healthLiveGet(signal)).toEqual({ status: 'ok' });
+    expect(await client.healthReadyGet(signal)).toEqual({ status: 'ok' });
+    expect(await client.healthStandGet(signal)).toEqual(report);
+    expect(requests).toEqual([
+      '/genfactory/api/health/live',
+      '/genfactory/api/health/ready',
+      '/genfactory/api/health/stand',
+    ]);
+    expect(access).not.toHaveBeenCalled();
+    await expect(client.templateTags('')).rejects.toThrow('Session required');
+  } finally {
+    axios.defaults.adapter = original;
+    access.mockRestore();
+    client.destroy();
+  }
+});

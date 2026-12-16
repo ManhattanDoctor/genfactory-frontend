@@ -113,6 +113,19 @@ async function release(page: Page) {
   });
   await expect(page.getByRole('button', { name: 'Обновить приложение' })).toBeVisible();
 }
+test('the same Git revision keeps the existing worker without an update notice', async ({ page }) => {
+  const revision = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  expect(buildId).toBe(revision);
+  await setup(page);
+  const state = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    await registration.update();
+    return { installing: !!registration.installing, waiting: !!registration.waiting };
+  });
+  expect(state).toEqual({ installing: false, waiting: false });
+  await expect(page.getByRole('button', { name: 'Обновить приложение' })).toHaveCount(0);
+});
+
 test('production worker updates on demand, preserves draft and never resends a request', async ({ page }) => {
   const writes = await setup(page);
   await page.getByLabel('Вопрос', { exact: true }).fill('Сохранить этот черновик после обновления');

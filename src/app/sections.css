@@ -682,14 +682,14 @@
   color: var(--gf-text);
 }
 
-.gf-section-main .artifacts-page .empty-state {
+.gf-section-main .library-page .empty-state {
   display: grid;
   place-items: center;
   text-align: center;
   padding: 64px 20px;
   gap: 8px;
 }
-.gf-section-main .artifacts-page .empty-state[hidden] {
+.gf-section-main .library-page .empty-state[hidden] {
   display: none !important;
 }
 @media (max-width: 780px) {
@@ -778,16 +778,6 @@
   align-items: flex-start;
 }
 
-.gf-section-main .library-page:not(.artifacts-page) .empty-state {
-  display: grid;
-  place-items: center;
-  text-align: center;
-  padding: 64px 20px;
-  gap: 8px;
-}
-.gf-section-main .library-page:not(.artifacts-page) .empty-state[hidden] {
-  display: none !important;
-}
 @media (max-width: 780px) {
   .gf-section-main .library-page:not(.artifacts-page) .file-controls {
     flex-wrap: wrap;

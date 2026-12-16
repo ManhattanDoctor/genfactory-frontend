@@ -1,9 +1,18 @@
-import { randomUUID } from 'node:crypto';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import { defineConfig, loadEnv, type ViteDevServer, type PreviewServer } from 'vite';
 import react from '@vitejs/plugin-react';
 import { showcaseBase, modeMedia, posterSizes, singleColumnModes } from './src/lib/modeMedia';
 const require = createRequire(import.meta.url);
+function buildRevision(): string {
+  const sha =
+    process.env.GITHUB_SHA ||
+    execFileSync('git', ['rev-parse', '--verify', 'HEAD'], { encoding: 'utf8' }).trim();
+  if (!/^[a-f0-9]{40}$/i.test(sha))
+    throw new Error('Expected a full Git commit SHA for the application build');
+  return sha.toLowerCase();
+}
+
 export default defineConfig(({ mode, command }) => {
   const env = loadEnv(mode, process.cwd(), '');
   function serveConfig(server: ViteDevServer | PreviewServer) {
@@ -13,7 +22,7 @@ export default defineConfig(({ mode, command }) => {
       response.end(JSON.stringify({ apiUrl: env.GENFACTORY_API_URL || 'http://127.0.0.1:3025' }));
     });
   }
-  const buildId = randomUUID();
+  const buildId = command === 'build' ? buildRevision() : 'development';
   return {
     define: { __APP_BUILD_ID__: JSON.stringify(buildId) },
     plugins: [
@@ -21,7 +30,17 @@ export default defineConfig(({ mode, command }) => {
       {
         name: 'runtime-config',
         configureServer: serveConfig,
-        configurePreviewServer: serveConfig,
+        configurePreviewServer(server) {
+          serveConfig(server);
+          // Vite preview serves the production bundle without the Nginx showcase redirect.
+          const showcase = showcaseBase(env.SHOWCASE_URL, true);
+          if (!/^https?:\/\//.test(showcase)) throw new Error('Expected an absolute SHOWCASE_URL');
+          server.middlewares.use('/showcase', (request, response, next) => {
+            if (request.method !== 'GET' && request.method !== 'HEAD') return next();
+            response.writeHead(302, { Location: showcase + request.url, 'Cache-Control': 'no-store' });
+            response.end();
+          });
+        },
       },
       {
         name: 'home-poster-preload',

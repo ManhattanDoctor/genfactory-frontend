@@ -248,26 +248,8 @@
 .work-history .rename-form .button {
   white-space: normal;
 }
-.work-history .empty-state {
-  border: 0;
-  background: transparent;
-  color: #9a9aa0;
-  font-size: 14px;
-}
 .work-history .history-empty {
   min-height: 240px;
-}
-.work-history .empty-state h2 {
-  font-family: inherit;
-  font-size: 14px;
-  line-height: 20px;
-  font-weight: 500;
-  color: #f4f4f5;
-}
-.work-history .empty-state p {
-  font-size: 14px;
-  line-height: 20px;
-  color: #9a9aa0;
 }
 .work-history .history-empty-actions {
   display: flex;

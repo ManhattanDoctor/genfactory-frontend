@@ -157,12 +157,6 @@
   gap: 4px;
 }
 
-.file-browser .empty-state {
-  border: 0;
-  background: transparent;
-  color: #9a9aa0;
-  font-size: 14px;
-}
 .file-browser :focus-visible {
   outline: 1px solid var(--focus-border);
   outline-offset: 3px;

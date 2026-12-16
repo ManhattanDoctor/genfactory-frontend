@@ -12,16 +12,24 @@ async function read<T>(url: string, signal?: AbortSignal): Promise<T> {
   return response.json().catch(throwNetworkError);
 }
 
+export function publishedTemplatePage(
+  section: 'studio' | 'video' | 'image',
+  pageIndex: number,
+  pageSize: number,
+  signal: AbortSignal,
+) {
+  return read<IPagination<ITemplateCard>>(
+    `${path}?section=${section}&pageSize=${pageSize}&pageIndex=${pageIndex}`,
+    signal,
+  );
+}
+
 export function usePublishedTemplates(section: 'studio' | 'video' | 'image', enabled = true) {
   return useQuery({
     queryKey: ['published-templates', section],
     enabled,
     queryFn: async ({ signal }) => {
-      const page = (index: number) =>
-        read<IPagination<ITemplateCard>>(
-          `${path}?section=${section}&pageSize=100&pageIndex=${index}`,
-          signal,
-        );
+      const page = (index: number) => publishedTemplatePage(section, index, 100, signal);
       const first = await page(0);
       const rest = await Promise.all(
         Array.from({ length: Math.max(0, first.pages - 1) }, (_, i) => page(i + 1)),

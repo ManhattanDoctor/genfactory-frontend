@@ -5,6 +5,8 @@
   font-synthesis: none;
   font-weight: 400;
   --bg: #0b0b0c;
+  --gf-error-text: #ffaaa0;
+  --gf-empty-text: #9a9aa0;
   --surface: #151617;
   --raised: #202123;
   --line: #292a2c;
@@ -194,7 +196,7 @@ a svg {
   border: 1px solid rgba(255, 170, 160, 0.3);
   border-radius: 12px;
   background: rgba(255, 170, 160, 0.08);
-  color: #ffaaa0;
+  color: var(--gf-error-text);
   line-height: 1.65;
   white-space: pre-line;
 }
@@ -811,6 +813,15 @@ a svg {
   text-align: center;
   gap: 19px;
   padding: 35px;
+}
+p.empty-state,
+.work-history .empty-state > :is(h2, p) {
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 20px;
+  letter-spacing: normal;
+  color: var(--gf-empty-text);
 }
 .empty-state > svg {
   color: #868b76;
