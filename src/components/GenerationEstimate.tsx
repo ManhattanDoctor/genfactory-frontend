@@ -16,11 +16,21 @@ export function mediaEstimateRequest(
   referenceMode?: 'frames' | 'references',
 ): GenerationEstimateRequest | undefined {
   if (model.status === 'DISABLED' || (references.length && !prompt.trim())) return;
+  const gpt = /^openai\/gpt-image-2(?:\.[56]-(?:flare|sunburst))?$/.test(model.reference.model);
+  const mai = /^microsoft\/mai-image-2\.[67](?:-flash)?$/.test(model.reference.model);
+  const includePrompt =
+    model.reference.provider === 'OPEN_ROUTER_IMAGE' &&
+    (mai || (gpt && options.quality && options.quality !== 'auto')) &&
+    prompt.trim();
   const { frameImages, inputReferences, ...pricingOptions } = options;
   return {
     model: model.reference.provider,
     options: { ...pricingOptions, model: model.reference.model },
-    ...(references.length ? { task: { prompt, references, referenceMode } } : {}),
+    ...(references.length
+      ? { task: { prompt, references, referenceMode } }
+      : includePrompt
+        ? { task: { prompt } }
+        : {}),
   };
 }
 
