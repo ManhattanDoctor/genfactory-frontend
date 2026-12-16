@@ -100,7 +100,7 @@ export function Media(props: MediaProps): ReactElement {
     return <FilePlaceholder file={props.file} className={props.className} />;
   if (!tracked) return <MediaContent {...props} />;
   const retry = (): void => {
-    if (needsOriginal && detail.isError) void detail.refetch();
+    if (!file.isExternal && file.id !== undefined && file.userId !== undefined) void detail.refetch();
     setFailedFor('');
     setAttempt((value) => value + 1);
   };
@@ -124,7 +124,7 @@ export function Media(props: MediaProps): ReactElement {
         <MediaContent
           key={`${identity}:${attempt}`}
           {...props}
-          file={needsOriginal && detail.data ? detail.data : file}
+          file={(needsOriginal || attempt > 0) && detail.data ? detail.data : file}
           isPlaybackDisabled={props.isPlaybackDisabled || !visible}
           onUnavailable={() => {
             setReadyFor((current) => (current === identity ? '' : current));
@@ -465,7 +465,7 @@ export function MediaPreview({
         ) : (
           <Media
             key={mediaKey}
-            file={{ ...current, preview: mediaPreview }}
+            file={{ ...current, path: detail.data?.path || current.path, preview: mediaPreview }}
             controls
             onReady={mediaReady}
             autoPlay={autoPlay}

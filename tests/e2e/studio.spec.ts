@@ -3131,6 +3131,29 @@ test('ready previews are thumbnails while the dialog and download keep the origi
   );
 });
 
+test('full-size viewer recovers an expired original using the current file details', async ({ page }) => {
+  await mockApi(page);
+  const original = '/media/gallery-1.jpg?X-Amz-Signature=';
+  const item = {
+    ...file,
+    path: original + 'expired',
+    preview: { image: { status: 'READY', url: '/media/gallery-2.jpg' } },
+  };
+  await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([item]) }));
+  await page.route('**/api/file/' + file.id, (route) =>
+    route.fulfill({ json: { ...item, path: original + 'renewed' } }),
+  );
+  await page.route('**/gallery-1.jpg?X-Amz-Signature=expired', (route) => route.fulfill({ status: 403 }));
+  await page.goto('/library');
+  await page
+    .getByRole('button', { name: new RegExp(file.name) })
+    .first()
+    .click();
+  const image = page.getByRole('dialog').locator('img');
+  await expect(image).toHaveAttribute('src', /X-Amz-Signature=renewed$/);
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+});
+
 test('a failed preview can be retried beside its status and socket displays completion', async ({ page }) => {
   const state = await mockApi(page);
   let started = false;
