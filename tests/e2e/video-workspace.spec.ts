@@ -61,6 +61,26 @@ const pagination = (items: unknown[]) => ({
   pageSize: 24,
   pageIndex: 0,
 });
+const cards = JSON.parse(
+  readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
+).filter((item: { title: string }) =>
+  ['Studio product turn', 'Послание в объектив', 'Оживающая вышивка на кепке'].includes(item.title),
+);
+const prompts = JSON.parse(
+  readFileSync(new URL('../fixtures/legacy-templates/template-prompts/video.json', import.meta.url), 'utf8'),
+);
+async function selectDuration(page: Page, value: string) {
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const choice = page.getByRole('radio', { name: value, exact: true });
+  await choice.locator('..').click();
+  await expect(choice).toBeChecked();
+  await page.keyboard.press('Escape');
+}
+async function expectDuration(page: Page, value: string) {
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  await expect(page.getByRole('status', { name: 'Длительность видео' })).toHaveText(value);
+  await page.keyboard.press('Escape');
+}
 async function setup(page: Page, guest = false) {
   if (!guest) await mockSession(page, 'video-test');
   await page.routeWebSocket('**/socket.io/**', () => {});
@@ -80,6 +100,16 @@ async function setup(page: Page, guest = false) {
       url = new URL(req.url()),
       path = url.pathname;
     let body: any = {};
+    if (path === '/genfactory/api/template')
+      return route.fulfill({
+        json: pagination(cards.map((card: object, index: number) => ({ ...card, id: String(index + 1) }))),
+      });
+    if (path.startsWith('/genfactory/api/template/')) {
+      const id = path.split('/').pop()!;
+      const item = cards[Number(id) - 1];
+      if (!item) return route.fulfill({ status: 404, json: { message: 'Unknown template' } });
+      return route.fulfill({ json: { ...item, id, prompt: prompts[item.id] } });
+    }
     if (path === '/api/init') body = { user: { id: 7 }, balances: { RUB: '10000' } };
     else if (path === '/api/aimodels')
       body = catalogProvider(url) === 'OPEN_ROUTER_CONVERSATION' ? [agent] : catalog;
@@ -129,14 +159,9 @@ async function pickSource(page: Page, name = 'Чашка.png'): Promise<void> {
   const confirm = picker.getByRole('button', { name: /^Добавить \(\d+\)$/ });
   if (await confirm.isVisible()) await confirm.click();
 }
-async function applyVideoTemplate(page: Page, index: number): Promise<void> {
-  await page
-    .locator('.ds-template-card')
-    .nth(index)
-    .getByRole('button', { name: /^Использовать шаблон:/ })
-    .click();
-  await expect(page.getByRole('group', { name: 'Параметры шаблона' })).toBeVisible();
-  await page.getByRole('button', { name: 'Добавить кадр', exact: true }).click();
+async function applyVideoTemplate(page: Page): Promise<void> {
+  await page.getByRole('button', { name: 'Использовать шаблон Studio product turn', exact: true }).click();
+  await page.getByRole('button', { name: 'Добавить фото 1', exact: true }).click();
   await pickSource(page);
 }
 
@@ -182,8 +207,8 @@ test('video canvas shows designer templates, guest composer and responsive geome
   await page.route('https://sso.example.test/**', (route) => route.fulfill({ body: 'Mock sign-in' }));
   await page.goto('/video');
   await expect(page.locator('.video-workspace')).toBeVisible();
-  await expect(page.locator('.ds-template-card')).toHaveCount(56);
-  await page.getByRole('button', { name: 'Использовать шаблон: Studio product turn', exact: true }).click();
+  await expect(page.getByRole('button', { name: /^Использовать шаблон / })).toHaveCount(cards.length);
+  await page.getByRole('button', { name: 'Использовать шаблон Studio product turn', exact: true }).click();
   await expect(page).toHaveURL(/sso\.example\.test.*openid-connect\/auth/);
   expect(state.creates).toHaveLength(0);
   expect(state.tasks).toHaveLength(0);
@@ -192,7 +217,7 @@ test('video canvas shows designer templates, guest composer and responsive geome
 test('video template fields update the prompt inline and survive reload', async ({ page }) => {
   const state = await setup(page);
   await page.goto('/video');
-  const apply = page.getByRole('button', { name: 'Использовать шаблон: Studio product turn', exact: true });
+  const apply = page.getByRole('button', { name: 'Использовать шаблон Studio product turn', exact: true });
   await apply.click();
   const fields = page.getByRole('group', { name: 'Параметры шаблона' });
   const prompt = page.locator('#vd-draft');
@@ -219,8 +244,9 @@ test('video template fields update the prompt inline and survive reload', async 
   await send.click();
   await expect.poll(() => state.tasks.length).toBe(1);
   expect(state.tasks[0].task.prompt).toContain('Морской берег');
+  await page.getByRole('tab', { name: 'Шаблоны' }).click();
   await apply.click();
-  await fields.getByRole('button', { name: 'Сбросить шаблон' }).click();
+  await page.getByRole('button', { name: 'Сбросить шаблон' }).click();
   await expect(prompt).toHaveValue('');
   await expect(fields).toHaveCount(0);
 });
@@ -231,26 +257,25 @@ test('video sends template, first frame and real settings through VIDEO and rest
   const state = await setup(page);
   await page.goto('/video');
   await expect(page.getByRole('button', { name: 'Звук', exact: true })).toHaveCount(0);
-  await expect(page.locator('.video-model-limits')).toContainText('Со звуком');
-  await applyVideoTemplate(page, 0);
+  await applyVideoTemplate(page);
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  for (const name of ['720p', 'Набор сцен'])
+    await page.getByRole('radio', { name, exact: true }).locator('..').click();
+  const duration = page.getByRole('status', { name: 'Длительность видео' });
+  const seconds = parseInt(await duration.innerText(), 10);
+  for (let i = seconds; i > 4; i--)
+    await page.getByRole('button', { name: 'Уменьшить длительность' }).click();
+  await expect(duration).toHaveText('4 с');
+  await page.keyboard.press('Escape');
   const templateText = await page.locator('#vd-draft').inputValue();
-  await expect(page.getByRole('button', { name: 'Стороны', exact: true })).toHaveText('По исходному кадру');
-  await expect(page.getByRole('button', { name: 'Стороны', exact: true })).toBeDisabled();
-  await page.getByRole('button', { name: 'Разрешение', exact: true }).click();
-  await page.getByRole('option', { name: '720p', exact: true }).click();
-  await page.getByRole('button', { name: 'Длительность', exact: true }).click();
-  await page.getByRole('option', { name: '4 с', exact: true }).click();
-  await page.getByRole('button', { name: 'Структура ролика', exact: true }).click();
-  await page.getByRole('option', { name: 'Набор сцен', exact: true }).click();
+  expect(templateText).toContain('4-second');
   await page.locator('#vd-draft').fill(templateText + '\nПокажи чашку с разных сторон');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('genfactory.draft.v1.7.video:new:all')))
     .toContain('Покажи чашку');
   await page.reload();
   await expect(page.locator('#vd-draft')).toHaveValue(templateText + '\nПокажи чашку с разных сторон');
-  await expect(page.getByRole('button', { name: 'Длительность', exact: true })).toHaveText('4 с');
-  await expect(page.getByRole('button', { name: 'Разрешение', exact: true })).toHaveText('720p');
-  await expect(page.getByRole('button', { name: 'Структура ролика', exact: true })).toHaveText('Набор сцен');
+  await expectDuration(page, '4 с');
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect(page.locator('.video-result')).toHaveCount(1);
   expect(state.tasks).toHaveLength(1);
@@ -272,15 +297,8 @@ test('video sends template, first frame and real settings through VIDEO and rest
   await expect(page.locator('#vd-draft')).toHaveValue(/Покажи чашку с разных сторон[\s\S]*Ролик не подошёл/);
   await expect(page.getByRole('button', { name: 'Убрать Чашка.png', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Убрать Чашка.mp4', exact: true })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Разрешение', exact: true })).toHaveText('720p');
+  await expectDuration(page, '4 с');
   expect(state.tasks).toHaveLength(1);
-  await page.locator('.video-result-open, .video-result .image-result-open').click();
-  await expect(page.getByRole('dialog', { name: 'Чашка.mp4' }).locator('video')).toHaveAttribute(
-    'controls',
-    '',
-  );
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
 for (const width of [390, 1440])
@@ -289,20 +307,15 @@ for (const width of [390, 1440])
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/video');
     await page.getByRole('button', { name: 'Модель', exact: true }).click();
-    const menu = await page.getByRole('listbox', { name: 'Модель', exact: true }).boundingBox();
+    const menu = await page.getByRole('listbox', { name: 'Модель' }).boundingBox();
     expect(menu!.x).toBeGreaterThanOrEqual(0);
     expect(menu!.x + menu!.width).toBeLessThanOrEqual(width);
     await page.keyboard.press('Escape');
-    for (const name of ['Стороны', 'Разрешение', 'Длительность', 'Структура ролика']) {
-      await page.getByRole('button', { name, exact: true }).click();
-      const list = page.getByRole('listbox', { name, exact: true });
-      const box = await list.boundingBox();
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(width);
-      await expect(list.locator('.image-menu-note')).toBeVisible();
-      await list.getByRole('option').first().click();
-      await expect(page.getByRole('button', { name, exact: true })).toBeFocused();
-    }
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+    const settings = page.getByRole('dialog', { name: 'Настройки', exact: true });
+    await expect(settings).toBeInViewport();
+    await expect(settings.getByRole('group', { name: 'Длительность' })).toBeVisible();
+    await page.keyboard.press('Escape');
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
@@ -339,9 +352,10 @@ test('video model search appears from six models and stays opaque while scrollin
   await trigger.click();
   await expect(picker.getByRole('option')).toHaveCount(6);
   await expect(search).toBeVisible();
-  await expect(header).toHaveCSS('background-color', 'rgb(18, 18, 22)');
-  await picker.evaluate((element) => (element.scrollTop = element.scrollHeight));
-  expect(await picker.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
+  await expect(header).toHaveCSS('background-color', 'rgb(28, 28, 32)');
+  const results = picker.locator('.gf-model-results');
+  await results.evaluate((element) => (element.scrollTop = element.scrollHeight));
+  expect(await results.evaluate((element) => element.scrollTop)).toBeGreaterThan(0);
   await expect(search).toBeInViewport();
   await search.fill(models[0].reference.model);
   await expect(picker.getByRole('option')).toHaveCount(1);
@@ -403,33 +417,39 @@ test('video download failure allows manual download retry and viewer failure doe
 }) => {
   const state = await setup(page);
   await page.goto('/video');
+  await expect(page.getByRole('button', { name: 'Настройки', exact: true })).toBeEnabled();
   await page.locator('#vd-draft').fill('Чашка');
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect(page.locator('.video-result')).toHaveCount(1);
-  await page.route('**/api/file/13/content', (route) =>
+  await page.route('**/api/file/13/download', (route) =>
     route.fulfill({ status: 503, json: { message: 'Unavailable' } }),
   );
-  const download = page.getByRole('button', { name: 'Скачать Чашка.mp4', exact: true });
+  const actions = page.getByLabel('Действия с «Чашка.mp4»', { exact: true });
+  const download = page.getByRole('button', { name: 'Скачать файл', exact: true });
   // The loaded thumbnail determines the card height and overlay button positions.
   await expect(page.locator('.video-result .image-result-open img')).toHaveJSProperty('complete', true);
   await expect(page.locator('.video-result .image-result-open img')).not.toHaveJSProperty('naturalWidth', 0);
   await page.locator('.video-result .image-result-open').focus();
   await page.locator('.video-result').hover();
+  await actions.click();
   await download.click();
-  await expect(page.getByText('Не удалось скачать файл. Попробуйте ещё раз.', { exact: true })).toBeVisible();
-  await expect(download).toBeEnabled();
-  await page.route('**/api/file/13/content', (route) =>
+  await expect(page.getByRole('alert')).toContainText('Сервис временно недоступен');
+  await expect(actions).toBeEnabled();
+  await page.route('**/api/file/13/download', (route) =>
+    route.fulfill({ json: { url: new URL('/original.mp4', page.url()).href } }),
+  );
+  await page.route('**/original.mp4', (route) =>
     route.fulfill({
+      headers: { 'Content-Disposition': "attachment; filename*=UTF-8''" + encodeURIComponent('Чашка.mp4') },
       contentType: 'video/mp4',
       body: readFileSync(new URL('../fixtures/preview.mp4', import.meta.url)),
     }),
   );
   const saved = page.waitForEvent('download');
+  await actions.click();
   await download.click();
   expect((await saved).suggestedFilename()).toBe('Чашка.mp4');
-  await expect(page.getByText('Не удалось скачать файл. Попробуйте ещё раз.', { exact: true })).toHaveCount(
-    0,
-  );
+  await expect(page.getByRole('alert').filter({ hasText: 'Сервис временно недоступен' })).toHaveCount(0);
   await page.route('**/media/prototype/content/video/previews/01.mp4', (route) => route.abort());
   const open = page.locator('.video-result .image-result-open');
   await open.focus();
@@ -536,8 +556,7 @@ test('Wan uses both catalog-supported frames in order and restores them for a re
     .toContain('Конечный кадр.png');
   await page.reload();
   await expect(page.getByRole('button', { name: 'Убрать Конечный кадр.png', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Стороны', exact: true })).toHaveText('По исходному кадру');
-  await expect(page.getByRole('button', { name: 'Стороны', exact: true })).toBeDisabled();
+  await expect(page.getByRole('button', { name: 'Убрать Чашка.png', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect(page.locator('.video-result')).toHaveCount(1);
   expect(state.tasks).toHaveLength(1);
@@ -583,40 +602,39 @@ test('a video model limited to one frame still blocks the second attachment', as
 test('applying an updated video template selects Wan and sends its new prompt', async ({ page }) => {
   const state = await setup(page);
   await page.goto('/video');
-  await page.getByRole('button', { name: 'Длительность', exact: true }).click();
-  await page.getByRole('option', { name: '6 с', exact: true }).click();
-  await page.getByRole('button', { name: 'Использовать шаблон: Послание в объектив', exact: true }).click();
+  await selectDuration(page, '6 с');
+  await page.getByRole('button', { name: 'Использовать шаблон Послание в объектив', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('#vd-draft')).toHaveValue(/Герой - тот, кто на загруженном фото/);
   await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('Wan');
-  await expect(page.getByRole('button', { name: 'Длительность', exact: true })).toHaveText('6 с');
-  await expect(page.getByRole('button', { name: 'Собрать видео', exact: true })).toBeDisabled();
+  await expectDuration(page, '6 с');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('genfactory.draft.v1.7.video:new:all')))
     .toContain('videoTemplateMinimum');
   await page.reload();
   await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('Wan');
-  await expect(page.getByRole('button', { name: 'Длительность', exact: true })).toHaveText('6 с');
-  await expect(page.getByRole('button', { name: 'Собрать видео', exact: true })).toBeDisabled();
+  await expectDuration(page, '6 с');
+  await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Добавить фото 1' })).toBeFocused();
+  expect(state.tasks).toHaveLength(0);
   await page.getByRole('button', { name: 'Добавить фото 1', exact: true }).click();
   await pickSource(page);
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect.poll(() => state.tasks.length).toBe(1);
   expect(state.tasks[0].options.model).toBe('alibaba/wan-3.0');
   expect(state.tasks[0].options.duration).toBe(6);
-  expect(state.tasks[0].task.prompt).toContain('The subject from the uploaded photo');
+  expect(state.tasks[0].task.prompt).toContain('Герой - тот, кто на загруженном фото');
 });
 
 test('a template recommendation preserves the selected seconds when switching to Wan', async ({ page }) => {
   await setup(page);
   await page.goto('/video');
-  await page.getByRole('button', { name: 'Длительность', exact: true }).click();
-  await page.getByRole('option', { name: '6 с', exact: true }).click();
+  await selectDuration(page, '6 с');
   await page
-    .getByRole('button', { name: 'Использовать шаблон: Оживающая вышивка на кепке', exact: true })
+    .getByRole('button', { name: 'Использовать шаблон Оживающая вышивка на кепке', exact: true })
     .click();
   await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('Wan');
-  await expect(page.getByRole('button', { name: 'Длительность', exact: true })).toHaveText('6 с');
+  await expectDuration(page, '6 с');
 });
 
 test('generated video keeps its poster during slow hover playback and releases the player on leave', async ({
@@ -626,7 +644,7 @@ test('generated video keeps its poster during slow hover playback and releases t
   const preview = {
     ...result,
     preview: {
-      image: { status: 'READY', url: '/media/templates/2026-11-13/video/17.jpg', width: 480, height: 270 },
+      image: { status: 'READY', url: '/media/gallery-1.jpg', width: 480, height: 270 },
       video: { status: 'READY', url: '/hover-preview.mp4' },
     },
   };
@@ -643,6 +661,7 @@ test('generated video keeps its poster during slow hover playback and releases t
     });
   });
   await page.goto('/video');
+  await page.getByRole('tab', { name: 'Генерации' }).click();
   const card = page.locator('.video-result').first();
   const poster = card.locator('.media-video-poster');
   await expect(poster).toBeVisible();
@@ -743,35 +762,24 @@ test('video template composer aligns attachments, photo slots and prompt', async
 test('resetting a video template clears the attached photo from the draft', async ({ page }) => {
   await setup(page);
   await page.goto('/video');
-  await applyVideoTemplate(page, 0);
+  await applyVideoTemplate(page);
   const field = page.locator('.img-dock .cw-field');
   await expect(field.getByRole('button', { name: 'Убрать Чашка.png' })).toBeVisible();
   await field.getByRole('button', { name: 'Сбросить шаблон' }).click();
   await expect(field.locator('.composer-attachment')).toHaveCount(0);
   await page.reload();
-  await expect(field.locator('.video-model-limits')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Добавить кадр' })).toBeEnabled();
   await expect(field.locator('.composer-attachment')).toHaveCount(0);
-});
-
-test('video model limits follow attachment changes without a template', async ({ page }) => {
-  await setup(page);
-  await page.goto('/video');
-  const limits = page.locator('.video-model-limits');
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 844 });
-    await expect(limits).toBeVisible();
-    await expect(limits).toHaveCSS('white-space', 'nowrap');
-    await expect(limits).toHaveCSS('text-overflow', 'ellipsis');
-    await page.getByRole('button', { name: 'Добавить кадр', exact: true }).click();
-    await pickSource(page);
-    await expect(limits).toHaveCount(0);
-    await page.getByRole('button', { name: 'Убрать Чашка.png', exact: true }).click();
-    await expect(limits).toBeVisible();
-  }
 });
 
 test('designer video template matches its composer settings through submission', async ({ page }) => {
   const state = await setup(page);
+  await page.route('**' + result.path, (route) =>
+    route.fulfill({
+      contentType: 'video/mp4',
+      path: new URL('../fixtures/preview.mp4', import.meta.url).pathname,
+    }),
+  );
   const card = {
     id: '301',
     kind: 'video',
@@ -798,7 +806,7 @@ test('designer video template matches its composer settings through submission',
     .getByText('6 с', { exact: true })
     .click();
   await page.keyboard.press('Escape');
-  await expect(prompt).toHaveValue(/Собери экшен 6 с:/);
+  await expect(prompt).toHaveValue('Собери экшен: герой прыгает в парке.');
   await prompt.fill((await prompt.inputValue()) + ' Вечерний свет.');
   await page.getByRole('button', { name: 'Добавить фото 1', exact: true }).click();
   await pickSource(page);

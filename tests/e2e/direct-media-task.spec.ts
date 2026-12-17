@@ -409,12 +409,10 @@ test('the newest generated video appears first while existing media stay mounted
       },
     });
   await page.goto('/video');
+  await page.getByRole('tab', { name: 'Генерации' }).click();
   const results = page.locator('.video-result');
   await expect(results).toHaveCount(2);
   const existingVideo = await results.first().locator('video').elementHandle();
-  const template = page.locator('.ds-template-card video').first();
-  await expect(template).toBeVisible();
-  const existingTemplate = await template.elementHandle();
   await page.locator('#vd-draft').fill('Новый ролик');
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect.poll(() => state.tasks.length).toBe(1);
@@ -429,10 +427,9 @@ test('the newest generated video appears first while existing media stay mounted
   expect(Math.abs(first!.x - grid!.x)).toBeLessThan(1);
   expect(Math.abs(first!.y - grid!.y)).toBeLessThan(1);
   expect(await existingVideo!.evaluate((element) => element.isConnected)).toBe(true);
-  expect(await existingTemplate!.evaluate((element) => element.isConnected)).toBe(true);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
-    await expect(page.locator('.masonry-cards')).toHaveAttribute('data-columns', width === 390 ? '2' : '4');
+    await expect(page.locator('.masonry-cards')).toHaveAttribute('data-columns', width === 390 ? '2' : '5');
     const newest = await results.first().boundingBox();
     const wall = await page.locator('.masonry-cards').boundingBox();
     expect(Math.abs(newest!.x - wall!.x)).toBeLessThan(1);
@@ -441,21 +438,6 @@ test('the newest generated video appears first while existing media stay mounted
     await page.screenshot({ path: test.info().outputPath(`newest-video-${width}.png`) });
   }
   expect(state.tasks).toHaveLength(1);
-});
-
-test('video gallery keeps existing cards in their columns on submit', async ({ page }) => {
-  const state = await setup(page, true, true);
-  await page.goto('/video');
-  const card = page.locator('.ds-template-card').first();
-  await expect(card).toBeVisible();
-  const before = await card.boundingBox();
-  await page.locator('#vd-draft').fill('Проверка положения карточек');
-  await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
-  await expect.poll(() => state.tasks.length).toBe(1);
-  await expect(page.locator('.image-result-pending')).toHaveCount(1);
-  const during = await card.boundingBox();
-  state.release();
-  expect(during!.x).toBe(before!.x);
 });
 
 test('clearing old notices keeps future completion visible', async ({ page }) => {
@@ -538,10 +520,10 @@ test('Seedance sends four selected photos without truncation', async ({ page }) 
       createdDate: '2026-11-11T10:00:00Z',
     });
   await page.goto('/video');
-  for (const id of [14, 8, 23, 6]) {
-    await page.getByRole('button', { name: 'Добавить кадр', exact: true }).click();
-    await page.getByRole('dialog', { name: 'Библиотека' }).getByText(`Фото ${id}`, { exact: true }).click();
-  }
+  await page.getByRole('button', { name: 'Добавить кадр', exact: true }).click();
+  const picker = page.getByRole('dialog', { name: 'Библиотека' });
+  for (const id of [14, 8, 23, 6]) await picker.getByText(`Фото ${id}`, { exact: true }).click();
+  await picker.getByRole('button', { name: 'Добавить (4)', exact: true }).click();
   await expect(page.locator('.img-files .composer-attachment')).toHaveCount(4);
   await page
     .getByRole('textbox', { name: 'Идея ролика', exact: true })

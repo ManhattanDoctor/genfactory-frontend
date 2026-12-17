@@ -2,15 +2,8 @@ name: GENFACTORY - RELEASE (genfactory.gnosisai.ru)
 on: [workflow_dispatch]
 permissions:
   contents: read
-  actions: read
   packages: write
 jobs:
-  build:
-    uses: ./.github/workflows/genfactory-build.yml
-    secrets: inherit
   deploy:
-    needs: build
     uses: ./.github/workflows/genfactory-deploy.yml
-    with:
-      digest: ${{ needs.build.outputs.digest }}
     secrets: inherit

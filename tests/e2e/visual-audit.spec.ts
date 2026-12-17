@@ -43,6 +43,7 @@ async function setup(page: Page) {
     const r = route.request(),
       url = new URL(r.url()),
       p = url.pathname;
+    if (p === '/api/task/estimate') return route.fulfill({ json: { status: 'UNAVAILABLE' } });
     if (!['GET', 'HEAD', 'OPTIONS'].includes(r.method())) writes.push(r.method() + ' ' + p);
     let body: any = {};
     if (p === '/genfactory/api/session')
@@ -184,10 +185,38 @@ test('sidebar dividers follow the row insets and the scrollbar reaches the edge'
   }
 });
 
+async function mockTemplates(page: Page) {
+  const cards = ['image', 'video'].map((kind, index) => ({
+    id: String(index + 1),
+    kind,
+    title: 'Чашка',
+    src: index ? '/loop.mp4' : file.path,
+    references: { min: 0 },
+  }));
+  await page.route('**/loop.mp4', (route) =>
+    route.fulfill({
+      contentType: 'video/mp4',
+      path: new URL('../fixtures/preview.mp4', import.meta.url).pathname,
+    }),
+  );
+  await page.route('**/genfactory/api/template?*', (route) =>
+    route.fulfill({
+      json: pageOf(
+        cards.filter((card) => card.kind === new URL(route.request().url()).searchParams.get('section')),
+      ),
+    }),
+  );
+  await page.route('**/genfactory/api/template/*', (route) =>
+    route.fulfill({
+      json: { ...cards[Number(route.request().url().split('/').pop()) - 1], prompt: 'Чашка на столе' },
+    }),
+  );
+}
 test('image and video templates populate the composer and reset without sending a request', async ({
   page,
 }) => {
   const writes = await setup(page);
+  await mockTemplates(page);
   for (const route of ['/image', '/video']) {
     await page.goto(route);
     await page
@@ -321,28 +350,9 @@ test('model names are unbranded and alphabetical, favorites keep their priority'
   await menu.getByRole('button', { name: 'В избранные: ' + picked, exact: true }).click();
   await expect(menu.getByRole('option').first()).toHaveAttribute('aria-label', picked);
 });
-test('content templates can be filtered by favorites and hide empty decorative controls', async ({
-  page,
-}) => {
-  await setup(page);
-  await page.goto('/chat');
-  await page.getByRole('button', { name: 'Развернуть панель', exact: true }).click();
-  const cards = page.locator('#cw-gallery article');
-  await expect(cards.nth(2)).toBeVisible();
-  const title = await cards.nth(2).locator('.studio-template-caption').innerText();
-  await cards
-    .nth(2)
-    .getByRole('button', { name: /В избранное:/ })
-    .click();
-  await page.getByRole('button', { name: 'Избранные шаблоны' }).click();
-  await expect(cards.first().locator('.studio-template-caption')).toHaveText(title);
-  await expect(page.getByText('Поле внизу.', { exact: false })).toHaveCount(0);
-  await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
-  await expect(page.getByText('Дизайн-система', { exact: true })).toHaveCount(0);
-});
-
 test('visible video previews loop with motion allowed', async ({ page }) => {
   await setup(page);
+  await mockTemplates(page);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/video');
   const clip = page.locator('.design-feed [data-kind="template"] video').first();
@@ -356,12 +366,20 @@ test('visible video previews loop with motion allowed', async ({ page }) => {
       { timeout: 20000 },
     )
     .toBe(true);
-  const looped = await clip.evaluate(async (v: HTMLVideoElement) => {
-    v.playbackRate = 4;
-    v.currentTime = Math.max(0, v.duration - 0.2);
-    await v.play();
-    await new Promise((resolve) => setTimeout(resolve, 600));
-    return v.loop && v.currentTime < v.duration - 0.2 && !v.paused;
+  await clip.evaluate(async (video: HTMLVideoElement) => {
+    video.currentTime = video.duration - 0.1;
+    await video.play();
   });
-  expect(looped).toBe(true);
+  await expect
+    .poll(() =>
+      clip.evaluate(
+        (video: HTMLVideoElement) =>
+          video.loop &&
+          !video.paused &&
+          video.played.length > 0 &&
+          video.played.start(0) < 0.1 &&
+          video.played.end(video.played.length - 1) >= video.duration - 0.05,
+      ),
+    )
+    .toBe(true);
 });

@@ -1388,6 +1388,7 @@ dialog.modal:is(.folder-create-dialog, .file-move-dialog, .template-create-dialo
     padding: 10px 16px;
   }
   .gf-section-main .image-workspace {
+    height: calc(var(--media-viewport-height, 100dvh) + var(--media-viewport-top, 0px) - var(--header));
     --feed-inline-space: 10px;
   }
   .gf-section-main .design-feed {

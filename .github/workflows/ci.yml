@@ -44,16 +44,24 @@ jobs:
       - name: ${{ inputs.full_regression && 'Full browser regression' || 'Browser smoke checks' }}
         run: ${{ inputs.full_regression && 'npm run test:e2e:full' || 'npm run test:e2e:smoke' }}
       - run: npm run test:sw
-      - name: Check mobile Studio in WebKit
-        timeout-minutes: 5
+      - name: Check WebKit
+        timeout-minutes: 20
+        env:
+          FULL_REGRESSION: ${{ inputs.full_regression }}
         run: |
           version=$(node -p "require('./package-lock.json').packages['node_modules/@playwright/test'].version")
-          docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" \
-            -e CI=true -v "$PWD:/workspace" -w /workspace \
-            "mcr.microsoft.com/playwright:v${version}-noble" \
-            ./node_modules/.bin/playwright test --config playwright.mobile-webkit.config.ts
+          run_webkit() {
+            docker run --rm --network host --ipc host --user "$(id -u):$(id -g)" \
+              -e CI=true -v "$PWD:/workspace" -w /workspace \
+              "mcr.microsoft.com/playwright:v${version}-noble" \
+              ./node_modules/.bin/playwright test --forbid-only --config "$1"
+          }
+          run_webkit playwright.mobile-webkit.config.ts
+          if [[ "$FULL_REGRESSION" == true ]]; then
+            run_webkit playwright.oauth-webkit.config.ts
+          fi
       - name: Check deployment scripts
-        run: bash -n scripts/deploy.sh scripts/container-smoke.sh && sh -n docker/genfactory/15-check-api.sh
+        run: bash -n scripts/deploy.sh && bash -n scripts/container-smoke.sh && sh -n docker/genfactory/15-check-api.sh
       - name: Build runtime image
         run: docker build -f docker/genfactory/Dockerfile -t genfactory-check .
       - name: Check nginx configuration

@@ -49,7 +49,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-Обычный `npm run test:e2e` запускает только основные сценарии с меткой `@smoke`. Полный набор галерей, шаблонов и интерфейсных регрессий запускается отдельно: `npm run test:e2e:full`. Для изменения авторизации используйте `npm run test:auth`; для service worker — `npm run test:sw`. Полный прогон CI включается явно параметром `full_regression`.
+Обычный `npm run test:e2e` запускает только основные сценарии с меткой `@smoke`. Полный набор галерей, шаблонов и интерфейсных регрессий запускается отдельно: `npm run test:e2e:full`. Для изменения авторизации используйте `npm run test:auth`; для service worker — `npm run test:sw`. При push и в pull request выполняется smoke. В BUILD, DEPLOY по digest и RELEASE автоматически запускается полный прогон CI, включая WebKit и service worker. Для отдельного ручного запуска CI доступен параметр `full_regression`.
 
 При отправке ветки проверки запускаются один раз. Метка `astra-*` фиксирует ревью. Для smoke и service worker CI использует Chrome из образа runner, для полного регресса устанавливает Chromium версии Playwright. Локально Vite следит за изменениями через события файловой системы. Для томов без таких событий включите `CHOKIDAR_USEPOLLING=true`. Медиа из `public/media` входят в отдельный слой Docker, который можно переиспользовать при изменениях интерфейса.
 

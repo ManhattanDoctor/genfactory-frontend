@@ -61,6 +61,7 @@ async function setup(page: Page, guest = false) {
       url = new URL(req.url()),
       path = url.pathname;
     let body: any = {};
+    if (path === '/genfactory/api/template') return route.fulfill({ json: pagination([]) });
     if (path === '/api/init') body = { user: { id: 7 }, balances: { RUB: '10000' } };
     else if (path === '/api/aimodels')
       body =
@@ -115,8 +116,6 @@ test('banana uses the designer empty canvas and catalog settings, preserves its 
   await expect(page.locator('.banana-brand')).toBeVisible();
   await expect(page.locator('.ds-template-card')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Модель', exact: true })).toHaveText('Nano Banana 2');
-  await expect(page.getByRole('button', { name: 'Размер', exact: true })).toHaveText('1K');
-  await expect(page.getByRole('button', { name: 'Стороны', exact: true })).toHaveText('1:1');
   await page.locator('#nb-draft').fill('Красная чашка на белом фоне');
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
   await expect(page).toHaveURL(/\/image\?studio=banana$/);
@@ -144,11 +143,11 @@ for (const width of [390, 1440])
     await page.goto('/image?studio=banana');
     await page.getByRole('button', { name: 'Модель', exact: true }).click();
     await page.getByRole('option', { name: 'Nano Banana', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Размер', exact: true })).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Размер', exact: true })).toHaveText('Не задаётся');
-    await page.getByRole('button', { name: 'Стороны', exact: true }).click();
-    const list = page.getByRole('listbox', { name: 'Стороны', exact: true });
-    await expect(list.getByRole('option', { name: '1:8', exact: true })).toBeDisabled();
+    await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+    const list = page.getByRole('dialog', { name: 'Настройки', exact: true });
+    await expect(list).toBeVisible();
+    await expect(list.getByRole('group', { name: 'Разрешение' })).toHaveCount(0);
+    await expect(list.getByRole('radio', { name: '1:8', exact: true })).toHaveCount(0);
     const box = await list.boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);

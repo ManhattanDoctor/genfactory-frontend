@@ -12,7 +12,7 @@ export function canUseUpdateWorker(production: boolean, location: Pick<Location,
     !['[::1]', '::1', '0.0.0.0'].includes(host)
   );
 }
-export function watchAppUpdate(onAvailable: () => void, onReload: () => void) {
+export function watchAppUpdate(onAvailable: (available: boolean) => void, onReload: () => void) {
   let registration: ServiceWorkerRegistration | undefined;
   let stopped = false;
   let activationTimer: ReturnType<typeof setTimeout> | undefined;
@@ -21,20 +21,29 @@ export function watchAppUpdate(onAvailable: () => void, onReload: () => void) {
     activationTimer = undefined;
     onReload();
   };
+  // A fresh tab can already run the waiting build while an older tab keeps the controller alive.
+  const currentWorker = () => {
+    if (!registration || registration.installing || !navigator.serviceWorker.controller) return;
+    return registration.waiting ?? registration.active;
+  };
+  const inspect = () => {
+    if (!stopped) currentWorker()?.postMessage({ type: 'GENFACTORY_VERSION' });
+  };
   const controllerChanged = () => {
     if (activationTimer !== undefined) reload();
-    else navigator.serviceWorker.controller?.postMessage({ type: 'GENFACTORY_VERSION' });
+    else inspect();
   };
   const version = (event: MessageEvent) => {
-    if (event.data?.type === 'GENFACTORY_VERSION' && event.data.version !== __APP_BUILD_ID__) onAvailable();
+    if (event.data?.type !== 'GENFACTORY_VERSION' || event.source !== currentWorker()) return;
+    if (typeof event.data.version === 'string' && event.data.version)
+      onAvailable(event.data.version !== __APP_BUILD_ID__);
   };
   const check = () => {
     if (document.visibilityState !== 'visible' || !navigator.onLine) return;
-    void registration?.update().catch(() => {});
-    navigator.serviceWorker.controller?.postMessage({ type: 'GENFACTORY_VERSION' });
-  };
-  const inspect = () => {
-    if (registration?.waiting && navigator.serviceWorker.controller) onAvailable();
+    void registration
+      ?.update()
+      .then(inspect)
+      .catch(() => {});
   };
   const updateFound = () => {
     const worker = registration?.installing;
@@ -54,7 +63,6 @@ export function watchAppUpdate(onAvailable: () => void, onReload: () => void) {
       registration = value;
       registration.addEventListener('updatefound', updateFound);
       updateFound();
-      inspect();
       check();
     })
     .catch(() => {});

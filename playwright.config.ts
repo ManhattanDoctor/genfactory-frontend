@@ -1,7 +1,11 @@
 import { defineConfig, devices } from '@playwright/test';
 export default defineConfig({
+  forbidOnly: !!process.env.CI,
   testDir: './tests/e2e',
-  fullyParallel: false,
+  fullyParallel: true,
+  workers: 2,
+  timeout: 60000,
+  expect: { timeout: 10000 },
   use: {
     channel: process.env.PLAYWRIGHT_CHROME_CHANNEL,
     baseURL: 'http://127.0.0.1:5173',

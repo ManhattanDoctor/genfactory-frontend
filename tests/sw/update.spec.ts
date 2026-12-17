@@ -126,6 +126,39 @@ test('the same Git revision keeps the existing worker without an update notice',
   await expect(page.getByRole('button', { name: 'Обновить приложение' })).toHaveCount(0);
 });
 
+test('a fresh tab ignores the old controller when reconnecting with a waiting worker', async ({
+  page,
+  context,
+}) => {
+  await setup(page);
+  await release(page);
+  const fresh = await context.newPage();
+  await fresh.setViewportSize({ width: 390, height: 844 });
+  await setup(fresh, false, '/chat');
+  await expect(fresh.getByLabel('Запрос', { exact: true })).toBeVisible();
+  const versions = await fresh.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    const controller = navigator.serviceWorker.controller!;
+    const waiting = registration.waiting!;
+    return new Promise<string[]>((resolve) => {
+      const versions = new Map<MessageEventSource, string>();
+      const receive = (event: MessageEvent) => {
+        if (event.data?.type !== 'GENFACTORY_VERSION' || !event.source) return;
+        versions.set(event.source, event.data.version);
+        if (!versions.has(controller) || !versions.has(waiting)) return;
+        navigator.serviceWorker.removeEventListener('message', receive);
+        resolve([versions.get(controller)!, versions.get(waiting)!]);
+      };
+      navigator.serviceWorker.addEventListener('message', receive);
+      window.dispatchEvent(new Event('online'));
+      controller.postMessage({ type: 'GENFACTORY_VERSION' });
+    });
+  });
+  expect(versions).toEqual([buildId, 'release-two']);
+  await expect(fresh.getByRole('button', { name: 'Обновить приложение' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Обновить приложение' })).toBeVisible();
+});
+
 test('production worker updates on demand, preserves draft and never resends a request', async ({ page }) => {
   const writes = await setup(page);
   await page.getByLabel('Вопрос', { exact: true }).fill('Сохранить этот черновик после обновления');

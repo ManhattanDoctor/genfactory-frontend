@@ -2,43 +2,26 @@ name: GENFACTORY - BUILD
 on:
   workflow_dispatch:
   workflow_call:
+    inputs:
+      expected_digest:
+        type: string
     outputs:
       digest:
         description: Published container digest
         value: ${{ jobs.build.outputs.digest }}
 permissions:
   contents: read
-  actions: read
   packages: write
 concurrency:
   group: image-build-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  existing-checks:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 32
-    outputs:
-      verified: ${{ steps.checks.outputs.verified }}
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          sparse-checkout: scripts/reuse-ci.cjs
-          sparse-checkout-cone-mode: false
-      - uses: actions/github-script@v7
-        id: checks
-        with:
-          script: |
-            const reuseCi = require('./scripts/reuse-ci.cjs');
-            await reuseCi({ github, context, core });
   checks:
-    needs: existing-checks
-    if: needs.existing-checks.outputs.verified != 'true'
     uses: ./.github/workflows/ci.yml
+    with:
+      full_regression: true
   build:
-    needs: [existing-checks, checks]
-    if: >-
-      ${{ !cancelled() && needs.existing-checks.result == 'success' &&
-          (needs.existing-checks.outputs.verified == 'true' || needs.checks.result == 'success') }}
+    needs: checks
     runs-on: ubuntu-24.04
     outputs:
       digest: ${{ steps.existing.outputs.digest || steps.image.outputs.digest }}
@@ -77,6 +60,7 @@ jobs:
       - name: Reuse the image already built for this commit
         id: existing
         env:
+          EXPECTED_DIGEST: ${{ inputs.expected_digest }}
           GHCR_TOKEN: ${{ github.token }}
           IMAGE: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend
         run: python3 .github/scripts/registry.py lookup

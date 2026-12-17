@@ -112,7 +112,7 @@ export function useContentConversation(): ContentConversation {
     retry: false,
     queryFn: ({ signal }) => api.conversation(id!, signal),
   });
-  const messages = useQuery(studioMessagesQuery(auth.user?.id, id, 0));
+  const messages = useQuery(studioMessagesQuery(auth.user?.id, detail.isSuccess ? id : undefined, 0));
   const agents = useQuery({
     queryKey: ['conversation-models', auth.user?.id],
     enabled: !!auth.user,

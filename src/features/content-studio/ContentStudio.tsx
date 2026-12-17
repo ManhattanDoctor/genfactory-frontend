@@ -296,7 +296,6 @@ export function ContentStudio(): ReactElement {
     setComposerTemplate(prepared.slots.length ? prepared : undefined);
     setTemplateStartsFresh(true);
     setDraft(prompt);
-    textarea.current?.focus();
     setPicked([]);
     setWriter(false);
     setRestoredGeneration(undefined);

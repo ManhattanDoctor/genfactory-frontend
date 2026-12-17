@@ -60,12 +60,15 @@ class Registry:
 
 def main():
     action = sys.argv[1]
-    registry = Registry(os.environ['IMAGE'], read_only=action == 'inspect')
+    registry = Registry(os.environ['IMAGE'], read_only=action in ('lookup', 'inspect', 'verify'))
     revision = os.environ['GITHUB_SHA']
     if not re.fullmatch('[a-f0-9]{40}', revision):
         raise ValueError('Invalid commit')
     if action == 'lookup':
         existing = registry.lookup(revision)
+        expected = os.getenv('EXPECTED_DIGEST')
+        if expected and existing != expected:
+            raise RuntimeError('Requested digest does not match the selected commit')
         with open(os.environ['GITHUB_OUTPUT'], 'a') as output:
             print('digest=' + (existing or ''), file=output)
         if existing:
@@ -80,6 +83,10 @@ def main():
     digest = os.environ['DIGEST']
     if not re.fullmatch('sha256:[a-f0-9]{64}', digest):
         raise ValueError('Invalid digest')
+    if registry.read(revision)[0] != digest:
+        raise RuntimeError('Image digest does not match the selected commit')
+    if action == 'verify':
+        return
     if action not in ('demo', 'latest'):
         raise ValueError('Unknown action')
     if action == 'demo':

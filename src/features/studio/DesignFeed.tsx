@@ -158,7 +158,7 @@ export function DesignFeed({
         {loadingTemplates && tab !== 'generations' && content.length === 0 && (
           <LoadingIndicator centered label="Загружаем шаблоны" />
         )}
-        <Masonry {...layout} ordered={tab !== 'generations'}>
+        <Masonry {...layout} ordered>
           {content}
         </Masonry>
       </div>

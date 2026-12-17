@@ -63,6 +63,7 @@ async function setup(page: Page, guest = false) {
       url = new URL(req.url()),
       path = url.pathname;
     let body: any = {};
+    if (path === '/genfactory/api/template') return route.fulfill({ json: pagination([]) });
     if (path === '/api/init') body = { user: { id: 7 }, balances: { RUB: '10000' } };
     else if (path === '/api/aimodels')
       body =
@@ -117,15 +118,17 @@ test('seedance preserves selected settings, start frame and route through send a
   await expect(page.locator('.seedance-brand')).toBeVisible();
   await expect(page.locator('.ds-template-card')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Модель', exact: true })).toHaveText('Seedance 2.5');
-  await expect(page.getByRole('button', { name: 'Длительность', exact: true })).toHaveText('8 с');
-  await page.getByRole('button', { name: 'Добавить стартовый кадр' }).click();
-  await page
-    .getByRole('dialog')
-    .getByRole('button', { name: 'Чашка.png Чашка.png 05.11.2026', exact: true })
-    .click();
+  await page.getByRole('button', { name: /^Добавить (кадр|фото или видео)$/ }).click();
+  const picker = page.getByRole('dialog', { name: 'Библиотека' });
+  await picker.getByText('Чашка.png', { exact: true }).click();
+  const confirm = picker.getByRole('button', { name: 'Добавить (1)' });
+  if (await confirm.isVisible()) await confirm.click();
   await page.locator('#sd-draft').fill('Медленный поворот чашки');
-  await page.getByRole('button', { name: 'Длительность', exact: true }).click();
-  await page.getByRole('option', { name: '4 с', exact: true }).click();
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const shorter = page.getByRole('button', { name: 'Уменьшить длительность' });
+  for (let i = 0; i < 4; i++) await shorter.click();
+  await expect(page.getByLabel('Длительность видео')).toHaveText('4 с');
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect(page).toHaveURL(/\/video\?studio=seedance$/);
   await expect(page.locator('.image-result')).toHaveCount(1);
@@ -150,9 +153,12 @@ for (const width of [390, 1440])
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/video?studio=seedance');
     await expect(page.locator('.seedance-brand')).toBeVisible();
-    for (const name of ['Модель', 'Стороны', 'Длительность', 'Звук', 'Структура ролика']) {
+    for (const name of ['Модель', 'Настройки']) {
       await page.getByRole('button', { name, exact: true }).click();
-      const list = page.getByRole('listbox', { name, exact: true });
+      const list =
+        width === 390 && name === 'Модель'
+          ? page.getByRole('dialog', { name: 'Выбор модели' })
+          : page.getByRole(name === 'Модель' ? 'listbox' : 'dialog', { name, exact: true });
       await expect(list).toBeVisible();
       const box = await list.boundingBox();
       expect(box!.x).toBeGreaterThanOrEqual(0);

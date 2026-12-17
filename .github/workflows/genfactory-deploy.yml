@@ -7,10 +7,6 @@ on:
         required: true
         type: string
   workflow_call:
-    inputs:
-      digest:
-        required: true
-        type: string
 permissions:
   contents: read
   packages: write
@@ -18,18 +14,30 @@ concurrency:
   group: genfactory-production-deploy
   cancel-in-progress: false
 jobs:
+  build:
+    uses: ./.github/workflows/genfactory-build.yml
+    with:
+      expected_digest: ${{ inputs.digest }}
   deploy:
+    needs: build
     permissions:
       contents: read
       packages: read
     runs-on: ubuntu-24.04
-    environment: production  # Historical GitHub environment for genfactory.gnosisai.ru
+    environment: production # Historical GitHub environment for genfactory.gnosisai.ru
     steps:
       - uses: actions/checkout@v4
         with:
           sparse-checkout: |
             scripts/deploy.sh
+            .github/scripts/registry.py
           sparse-checkout-cone-mode: false
+      - name: Verify image digest for this commit
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          IMAGE: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: python3 .github/scripts/registry.py verify
       - name: Update Docker container over SSH
         env:
           SSH_KEY: ${{ secrets.SSH_KEY }}
@@ -39,7 +47,7 @@ jobs:
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           REGISTRY_USER: ${{ github.repository_owner }}
           REPOSITORY: ${{ github.repository }}
-          DIGEST: ${{ inputs.digest }}
+          DIGEST: ${{ needs.build.outputs.digest }}
           SHOWCASE_URL: ${{ vars.DEMO_SHOWCASE_URL }}
           FRONTEND_PORT: ${{ vars.FRONTEND_PORT || '8081' }}
           GENFACTORY_API_URL: ${{ vars.GENFACTORY_API_URL || 'https://genfactory-api.gnosisai.ru' }}
@@ -77,9 +85,14 @@ jobs:
           image="ghcr.io/${REPOSITORY,,}/genfactory-frontend@$DIGEST"
           ssh "${ssh_opts[@]}" "$target" "DOCKER_CONFIG='$remote_dir/auth' bash '$remote_dir/deploy.sh' '$image' '$FRONTEND_PORT' '$GENFACTORY_API_URL' '$SHOWCASE_URL'"
           check_config https://genfactory.gnosisai.ru
+          curl -fsS --retry 3 --max-time 10 "$GENFACTORY_API_URL/health/ready" | jq -e '.status == "ok"'
           curl -fsS --retry 5 --max-time 10 https://genfactory.gnosisai.ru/healthz | grep -Fxq ok
+      - name: Check public service worker revision
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 3 --max-time 10 https://genfactory.gnosisai.ru/genfactory-sw.js | grep -Fx "const VERSION = \"$GITHUB_SHA\";"
   tag:
-    needs: deploy
+    needs: [build, deploy]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -89,5 +102,5 @@ jobs:
         env:
           GHCR_TOKEN: ${{ github.token }}
           IMAGE: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend
-          DIGEST: ${{ inputs.digest }}
+          DIGEST: ${{ needs.build.outputs.digest }}
         run: python3 .github/scripts/registry.py demo

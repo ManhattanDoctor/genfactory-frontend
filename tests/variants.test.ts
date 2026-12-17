@@ -13,7 +13,10 @@ describe('variant provenance', () => {
     const groups = variantGroups(
       [
         message(1, 'ASSISTANT', '', [file]),
-        message(2, 'USER', 'Создай изображение с помощью IMAGE.\nЗапрос'),
+        {
+          ...message(2, 'USER', 'Запрос'),
+          settings: { tools: [], instructions: 'Создай изображение с помощью IMAGE.\nИспользуй вложения.' },
+        },
         message(3, 'ASSISTANT', '', [{ ...file, id: 13 }]),
       ],
       7,

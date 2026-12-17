@@ -42,7 +42,7 @@ export function AppUpdateNotice(): ReactElement | null {
       }
       location.reload();
     };
-    updater.current = watchAppUpdate(() => setAvailable(true), reload);
+    updater.current = watchAppUpdate(setAvailable, reload);
     return () => {
       unsubscribe();
       window.removeEventListener('genfactory:pending-writes', synchronize);

@@ -31,7 +31,6 @@ async function setup(page: Page) {
     messages: [] as any[],
     socket: undefined as WebSocketRoute | undefined,
     writes: [] as string[],
-    taskReads: 0,
   };
   await mockSession(page, 'active-tasks-test');
   await page.routeWebSocket('**/socket.io/**', (socket) => {
@@ -68,6 +67,8 @@ async function setup(page: Page) {
     const request = route.request(),
       url = new URL(request.url()),
       path = url.pathname;
+    if (request.method() === 'POST' && path === '/api/task/estimate')
+      return route.fulfill({ json: { status: 'UNAVAILABLE' } });
     if (request.method() !== 'GET') state.writes.push(path);
     let body: any = {};
     if (path === '/genfactory/api/template') body = pageOf([]);
@@ -75,7 +76,6 @@ async function setup(page: Page) {
     else if (path === '/api/aimodels')
       body = catalog.filter((model: any) => model.reference.provider === catalogProvider(url));
     else if (path === '/api/task') {
-      state.taskReads++;
       body = state.active;
     } else if (path === '/api/conversation') body = pageOf(state.conversations);
     else if (/^\/api\/conversation\/\d+\/message$/.test(path)) body = pageOf(state.messages);
@@ -172,7 +172,7 @@ test('an active generation hides its source and shows the result only on complet
 
 test('a finished parent leaves its independently running child visible', async ({ page }) => {
   const { state, emit } = await setup(page);
-  const parent = task('parent', 'OPEN_AI_CONVERSATION');
+  const parent = task('parent', 'OPEN_AI_CONVERSATION', { session: 'conversation101' });
   const child = task('child', 'OPEN_ROUTER_VIDEO', { parentTaskId: 'parent' });
   state.active = [parent, child];
   state.conversations = [
@@ -553,9 +553,8 @@ test('completed video appears once through its conversation after the parent fin
   const jobs = await openJobs(page, 1);
   await expect.poll(() => !!state.socket).toBe(true);
   state.active = [parent];
-  const reads = state.taskReads;
   emit('TaskFinishedEvent', { id: child.id, item: child, result: 'COMPLETED', fileIds: [12] });
-  await expect.poll(() => state.taskReads).toBeGreaterThan(reads);
+  await jobs.getByRole('button', { name: 'Обновить статусы' }).click();
   await expect(jobs.locator('.jobs-grid .job-card')).toHaveCount(1);
   await expect(jobs.locator('.completed-job')).toHaveCount(0);
   state.active = [];

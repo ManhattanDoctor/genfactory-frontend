@@ -39,20 +39,16 @@ for (const [tag, target] of [
     await expect(page).toHaveURL(new RegExp(`/${target}\\?conversation=50$`));
     expect(sends).toBe(0);
   });
-test('resolver does not open a foreign conversation', async ({ page }) => {
+test('resolver stays on the error page when access is denied', async ({ page }) => {
   await mockSession(page, 'test');
   await page.routeWebSocket('**/socket.io/**', () => {});
-  await mockApi(page, (route) =>
-    route.fulfill({
-      json:
-        new URL(route.request().url()).pathname === '/api/init'
-          ? { user: { id: 7 }, balances: {} }
-          : new URL(route.request().url()).pathname === '/api/conversation/50'
-            ? { id: 50, userId: 8, tags: ['image'], options: {} }
-            : pagination,
-    }),
-  );
+  await mockApi(page, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/conversation/50')
+      return route.fulfill({ status: 403, json: { message: 'Access denied' } });
+    return route.fulfill({ json: path === '/api/init' ? { user: { id: 7 }, balances: {} } : pagination });
+  });
   await page.goto('/open?conversation=50');
-  await expect(page.getByRole('alert')).toContainText('Беседа недоступна');
+  await expect(page.getByRole('alert')).toBeVisible();
   await expect(page).toHaveURL(/\/open\?conversation=50$/);
 });

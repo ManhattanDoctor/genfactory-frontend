@@ -147,7 +147,7 @@ export function variantGroups(
   let current: (typeof groups)[number] | undefined;
   for (const m of chronological) {
     if (m.role === 'USER') {
-      const kind = requestKind(m.text);
+      const kind = requestKind(m.settings?.instructions ?? m.text);
       current = kind
         ? {
             request: m,

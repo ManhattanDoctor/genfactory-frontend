@@ -241,6 +241,7 @@ export function MediaWorkspace({
   const needsTemplateImages = missingPhotos > 0;
   const [notice, setNotice] = useState('');
   const conversationError = useConversationError(conversation);
+  const conversationNotice = contextError || (!video && conversationError);
   const [answerView, setAnswerView] = useState<string>();
   useEffect(() => setAnswerView(undefined), [conversation?.id]);
   const [preview, setPreview] = useState<IGnosisFile>();
@@ -345,26 +346,18 @@ export function MediaWorkspace({
       ? input
       : undefined;
   };
-  const nextPage = useRef<HTMLDivElement>(null);
+  const [nextPage, setNextPage] = useState<HTMLDivElement | null>(null);
   useEffect(() => {
-    const marker = nextPage.current;
-    if (!marker || !history.hasNextPage || history.isFetchingNextPage || history.error) return;
+    if (!nextPage || !history.hasNextPage || history.isFetchingNextPage || history.error) return;
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) void history.fetchNextPage();
       },
       { root: root.current?.querySelector('.img-wall'), rootMargin: '400px' },
     );
-    observer.observe(marker);
+    observer.observe(nextPage);
     return () => observer.disconnect();
-  }, [
-    history.hasNextPage,
-    history.isFetchingNextPage,
-    history.error,
-    files.length,
-    mobileImageWall,
-    showHistory,
-  ]);
+  }, [history.hasNextPage, history.isFetchingNextPage, history.error, nextPage]);
 
   const latestAnswer = latestMessage?.role === 'ASSISTANT' ? latestMessage : undefined;
   const text =
@@ -558,7 +551,7 @@ export function MediaWorkspace({
   const galleryCards: ReactElement[] = [
     ...(showHistory && history.hasNextPage
       ? [
-          <div key="next-page" ref={nextPage} className="image-history-loader">
+          <div key="next-page" ref={setNextPage} className="image-history-loader">
             {history.error ? (
               <button type="button" onClick={() => void history.fetchNextPage()}>
                 Загрузить ещё
@@ -658,9 +651,9 @@ export function MediaWorkspace({
             <span>{seedance ? 'Seedance Studio' : 'Nano Banana'}</span>
           </div>
         )}
-        {(contextError || messages.error || (!busy && (messages.data?.pages || 0) > 1)) && (
+        {(conversationNotice || messages.error || (!busy && (messages.data?.pages || 0) > 1)) && (
           <div className="image-conversation-note">
-            {contextError && <p role="alert">{contextError}</p>}
+            {conversationNotice && <p role="alert">{conversationNotice}</p>}
             {messages.error && (
               <p role="alert">
                 Не удалось загрузить результаты.{' '}

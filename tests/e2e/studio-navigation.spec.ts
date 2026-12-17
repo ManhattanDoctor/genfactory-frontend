@@ -34,6 +34,8 @@ async function setup(page: Page, signedIn = true) {
     const req = route.request(),
       url = new URL(req.url()),
       path = url.pathname;
+    if (req.method() === 'POST' && path === '/api/task/estimate')
+      return route.fulfill({ json: { status: 'UNAVAILABLE' } });
     if (req.method() !== 'GET') writes.push(path);
     let body: any = {};
     if (path === '/genfactory/api/template')

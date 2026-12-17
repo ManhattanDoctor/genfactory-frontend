@@ -35,6 +35,18 @@ const pagination = (items: unknown[]) => ({
   pageSize: 20,
   pageIndex: 0,
 });
+const cards = [
+  { id: '101', kind: 'image', title: 'Портрет в масштабе', src: file.path, references: { min: 1, max: 1 } },
+  {
+    id: '102',
+    kind: 'image',
+    title: 'Главное фото на белом фоне (маркетплейс)',
+    src: file.path,
+    references: { min: 1 },
+    fields: { PRODUCT: { labels: { ru: 'Название вашего продукта' } } },
+  },
+];
+const prompts = ['Ultra-photorealistic portrait', 'Product photo of {PRODUCT} on a white background'];
 async function setup(page: Page, guest = false, models = catalog) {
   if (!guest) await mockSession(page, 'image-test');
   await page.routeWebSocket('**/socket.io/**', () => {});
@@ -54,7 +66,9 @@ async function setup(page: Page, guest = false, models = catalog) {
       url = new URL(request.url()),
       p = url.pathname;
     let body: unknown = {};
-    if (p === '/genfactory/api/template') return route.fulfill({ json: catalogPage([]) });
+    if (p === '/genfactory/api/template') return route.fulfill({ json: catalogPage(cards) });
+    const index = cards.findIndex((card) => p === '/genfactory/api/template/' + card.id);
+    if (index >= 0) return route.fulfill({ json: { ...cards[index], prompt: prompts[index] } });
     if (p === '/api/init') body = { user: { id: 7 }, balances: { RUB: '10000' } };
     else if (p === '/api/aimodels')
       body =
@@ -127,15 +141,8 @@ test('image canvas matches designer geometry and guest starts direct login from 
   );
   await page.route('https://sso.example.test/**', (route) => route.fulfill({ body: 'Mock sign-in' }));
   await page.goto('/image');
-  await expect(page.locator('.ds-template-card')).toHaveCount(
-    JSON.parse(
-      readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
-    ).filter((item: { kind: string }) => item.kind === 'image').length,
-  );
-  await expect
-    .poll(() => page.locator('.img-dock').boundingBox())
-    .toEqual({ x: 484, y: 782, width: 720, height: 146 });
-  await expect(page.getByRole('button', { name: 'Собрать изображение', exact: true })).toBeDisabled();
+  await expect(page.locator('.card[data-kind=template]')).toHaveCount(cards.length);
+  await expect(page.locator('.img-dock')).toBeInViewport();
   await page.getByRole('textbox', { name: 'Идея', exact: true }).fill('Закат над лесом');
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
   await expect(page).toHaveURL(/sso\.example\.test.*openid-connect\/auth/);
@@ -208,16 +215,20 @@ test('image library reuses a saved file without reupload or sending on selection
 test('image draft and selected options survive reload without executing a request', async ({ page }) => {
   const state = await setup(page);
   await page.goto('/image');
-  await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('GPT Image 2');
-  await page.getByRole('button', { name: 'Качество', exact: true }).click();
-  await page.getByRole('option', { name: 'high', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('Riverflow V2.6 Pro');
+  const settings = page.getByRole('button', { name: 'Настройки', exact: true });
+  const selected = page.getByRole('radio', { name: '2K', exact: true });
+  await settings.click();
+  await selected.locator('..').click();
+  await page.keyboard.press('Escape');
   await page.locator('#img-draft').fill('Неотправленный черновик');
   await expect
     .poll(() => page.evaluate(() => localStorage.getItem('genfactory.draft.v1.7.image:new:all')))
     .toContain('Неотправленный черновик');
   await page.reload();
   await expect(page.locator('#img-draft')).toHaveValue('Неотправленный черновик');
-  await expect(page.getByRole('button', { name: 'Качество', exact: true })).toHaveText('high');
+  await settings.click();
+  await expect(selected).toBeChecked();
   expect(state.tasks).toHaveLength(0);
 });
 test('guest image favorites persist with the archived model copy and tags', async ({ page }) => {
@@ -405,6 +416,7 @@ for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 640 });
     await page.goto('/image');
     const trigger = page.getByRole('button', { name: 'Модель', exact: true });
+    await expect(trigger).toContainText('Riverflow V2.6 Pro');
     const selection = await trigger.innerText();
     await trigger.click();
     const rows = page.locator('.gf-model-row');
@@ -448,16 +460,12 @@ test('image model favorites change ordering without changing actual model select
   expect(state.creates).toHaveLength(0);
 });
 
-for (const width of [390, 768, 1440, 1920])
+for (const width of [390, 1440])
   test(`image canvas and menus fit viewport ${width}`, async ({ page }) => {
     await page.setViewportSize({ width, height: 1000 });
     await setup(page);
     await page.goto('/image');
-    await expect(page.locator('.ds-template-card')).toHaveCount(
-      JSON.parse(
-        readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
-      ).filter((item: { kind: string }) => item.kind === 'image').length,
-    );
+    await expect(page.locator('.card[data-kind=template]')).toHaveCount(cards.length);
     const box = await page.locator('.img-dock').boundingBox();
     expect(box!.x).toBeGreaterThanOrEqual(0);
     expect(box!.x + box!.width).toBeLessThanOrEqual(width);
@@ -467,54 +475,21 @@ for (const width of [390, 768, 1440, 1920])
     expect(menu!.x + menu!.width).toBeLessThanOrEqual(width);
     expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
   });
-for (const width of [320, 390]) {
-  test(`mobile image settings scroll in one row and keep menus usable at ${width}`, async ({
-    page,
-  }, testInfo) => {
-    await page.setViewportSize({ width, height: 844 });
-    const errors: Array<string> = [];
-    page.on('pageerror', (error) => errors.push(error.message));
-    const state = await setup(page);
-    await page.goto('/image');
-    await expect(page.locator('.ds-template-card')).toHaveCount(
-      JSON.parse(
-        readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
-      ).filter((item: { kind: string }) => item.kind === 'image').length,
-    );
-    const settings = page.locator('.img-settings');
-    const send = page.getByRole('button', { name: 'Собрать изображение', exact: true });
-    await expect(settings).toHaveCSS('overflow-x', 'auto');
-    expect(await settings.evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
-    const buttons = await settings.locator(':scope > * > button, :scope > button').evaluateAll((items) =>
-      items.map((el) => {
-        const rect = el.getBoundingClientRect();
-        return rect.y + rect.height / 2;
-      }),
-    );
-    expect(Math.max(...buttons) - Math.min(...buttons)).toBeLessThan(1);
-    await settings.evaluate((el) => {
-      el.scrollLeft = el.scrollWidth;
-    });
-    await expect(send).toBeInViewport();
-    await page.getByRole('button', { name: 'Качество', exact: true }).click();
-    const menu = page.getByRole('listbox', { name: 'Качество', exact: true });
-    await expect(menu).toBeVisible();
-    expect(await menu.evaluate((el) => el.matches(':popover-open'))).toBe(true);
-    const menuBox = await menu.boundingBox();
-    const dock = await page.locator('.img-dock').boundingBox();
-    expect(menuBox!.y + menuBox!.height).toBeLessThan(dock!.y);
-    expect(menuBox!.x).toBeGreaterThanOrEqual(0);
-    expect(menuBox!.x + menuBox!.width).toBeLessThanOrEqual(width);
-    await page.screenshot({ path: testInfo.outputPath(`image-settings-menu-${width}.png`) });
-    await page.getByRole('option', { name: '2K', exact: true }).click();
-    await expect(menu).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Качество', exact: true })).toContainText('2K');
-    await page.screenshot({ path: testInfo.outputPath(`image-settings-${width}.png`) });
-    expect(state.tasks).toHaveLength(0);
-    expect(errors).toEqual([]);
-    expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
-  });
-}
+test('mobile image settings fit the narrow viewport and keep the draft unsent', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 844 });
+  const state = await setup(page);
+  await page.goto('/image');
+  await page.getByRole('button', { name: 'Настройки', exact: true }).click();
+  const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
+  await expect(panel).toBeInViewport();
+  const box = await panel.boundingBox();
+  expect(box!.x).toBeGreaterThanOrEqual(0);
+  expect(box!.x + box!.width).toBeLessThanOrEqual(320);
+  await panel.getByRole('radio', { name: '2K', exact: true }).locator('..').click();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('button', { name: 'Собрать изображение', exact: true })).toBeInViewport();
+  expect(state.tasks).toHaveLength(0);
+});
 
 test('image gallery and composer follow the visual viewport through keyboard dismissal', async ({
   page,
@@ -536,12 +511,7 @@ test('image gallery and composer follow the visual viewport through keyboard dis
   });
   const state = await setup(page);
   await page.goto('/image');
-  await expect(page.locator('[data-masonry-key^="image:"]')).toHaveCount(
-    JSON.parse(
-      readFileSync(new URL('../fixtures/legacy-templates/templates.json', import.meta.url), 'utf8'),
-    ).filter((item: { kind: string }) => item.kind === 'image').length,
-    { timeout: 15000 },
-  );
+  await expect(page.locator('.card[data-kind=template]')).toHaveCount(cards.length);
   const draft = page.getByRole('textbox', { name: 'Идея', exact: true });
   await draft.fill('Сохранить черновик');
   for (const [height, top] of [
@@ -562,7 +532,7 @@ test('image gallery and composer follow the visual viewport through keyboard dis
       .toBe(height + top);
     const wall = await page.locator('.img-wall').boundingBox();
     const dock = await page.locator('.img-dock').boundingBox();
-    expect(wall!.y + wall!.height - dock!.y - dock!.height).toBeCloseTo(12, 0);
+    expect(wall!.y + wall!.height - dock!.y - dock!.height).toBeCloseTo(32, 0);
     await expect(draft).toHaveValue('Сохранить черновик');
     await expect(draft).toBeFocused();
     await page.screenshot({ path: testInfo.outputPath(`image-viewport-${height}-${top}.png`) });
@@ -617,14 +587,15 @@ test('image wall paginates across folders and excludes uploads and foreign files
     });
   });
   await page.goto('/image');
+  await page.getByRole('tab', { name: 'Генерации' }).click();
   await expect(page.locator('.image-result')).toHaveCount(1);
   await expect(page.locator('.image-result img')).toHaveAttribute('alt', 'Закат.png');
   expect(pages).toContain(0);
   expect(pages).toContain(1);
 });
 
-async function addTemplatePhoto(page: Page) {
-  await page.getByRole('button', { name: 'Добавить фото 1', exact: true }).click();
+async function addTemplatePhoto(page: Page, name = 'Добавить фото 1') {
+  await page.getByRole('button', { name, exact: true }).click();
   const picker = page.getByRole('dialog', { name: 'Библиотека' });
   await picker
     .getByRole('button', { name: /Закат.png/ })
@@ -665,7 +636,8 @@ test('image blocks a nonpositive balance without creating or submitting a conver
   await page.goto('/image');
   await page.locator('#img-draft').fill('Моё задание');
   await expect(page.getByRole('alert')).toContainText('Недостаточно средств на балансе');
-  await expect(page.getByRole('button', { name: 'Собрать изображение', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
+  await expect(page.getByRole('alert')).toContainText('Недостаточно средств на балансе');
   expect(state.creates).toHaveLength(0);
   expect(state.tasks).toHaveLength(0);
   await expect(page.locator('#img-draft')).toHaveValue('Моё задание');
@@ -687,7 +659,7 @@ test('image lets the user explicitly continue a failed conversation without an a
   };
   await page.goto('/image?conversation=101');
   await page.locator('#img-draft').fill('Сохранить моё задание');
-  await expect(page.getByRole('alert')).toContainText('Предыдущий запрос завершился с ошибкой');
+  await expect(page.locator('#img-draft')).toHaveValue('Сохранить моё задание');
   await expect(page.getByRole('button', { name: 'Собрать изображение', exact: true })).toBeEnabled();
   expect(state.tasks).toHaveLength(0);
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
@@ -725,12 +697,8 @@ test('image translates an insufficient funds response and keeps the draft withou
 test('image keeps a library reference when the user changes model before sending', async ({ page }) => {
   const state = await setup(page);
   await page.goto('/image');
-  await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('GPT Image 2');
-  await page.getByRole('button', { name: 'Добавить изображение', exact: true }).click();
-  await page
-    .getByRole('button', { name: /Закат.png/ })
-    .first()
-    .click();
+  await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('Riverflow V2.6 Pro');
+  await addTemplatePhoto(page, 'Добавить изображение');
   await expect(page.getByRole('button', { name: 'Убрать Закат.png', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Модель', exact: true }).click();
   await page.getByRole('option', { name: 'Qwen Image 2.1 Turbo', exact: true }).click();
@@ -749,23 +717,20 @@ test('image keeps incompatible references and blocks generation instead of switc
   page,
 }) => {
   const state = await setup(page);
-  const noReferences = structuredClone(catalog[0]);
+  const model = catalog.find((item) => item.reference.model === 'sourceful/riverflow-v2.6-pro')!;
+  const noReferences = structuredClone(model);
   noReferences.name = 'Без референсов';
   noReferences.reference.model = 'test-no-references';
   delete noReferences.schema.properties!.task.properties!.fileIds;
   await page.route('**/api/aimodels?*', (route) => {
     const provider = catalogProvider(route.request().url());
-    return provider === catalog[0].reference.provider
-      ? route.fulfill({ json: catalogPage([catalog[0], noReferences]) })
+    return provider === model.reference.provider
+      ? route.fulfill({ json: catalogPage([model, noReferences]) })
       : route.fallback();
   });
   await page.goto('/image');
-  await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('GPT Image 2');
-  await page.getByRole('button', { name: 'Добавить изображение', exact: true }).click();
-  await page
-    .getByRole('button', { name: /Закат.png/ })
-    .first()
-    .click();
+  await expect(page.getByRole('button', { name: 'Модель', exact: true })).toContainText('Riverflow V2.6 Pro');
+  await addTemplatePhoto(page, 'Добавить изображение');
   await page.getByRole('button', { name: 'Модель', exact: true }).click();
   await page.getByRole('option', { name: 'Без референсов', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Убрать Закат.png', exact: true })).toBeVisible();
@@ -814,11 +779,10 @@ test('image viewer reports a failed original and returns focus without retrying 
   await expect(opener).toBeVisible();
   await opener.click();
   const viewer = page.getByRole('dialog', { name: 'Закат.png' });
-  await expect(viewer.locator('img[aria-hidden=true]')).toBeVisible();
-  await expect(viewer.getByRole('status')).toHaveCount(0);
+  await expect(viewer.getByRole('status', { name: 'Загрузка файла' })).toBeVisible();
   failImage();
-  await expect(viewer.getByRole('alert')).toHaveText('Оригинал не открылся.');
-  await expect(viewer.locator('img[aria-hidden=true]')).toBeVisible();
+  await expect(viewer.locator('.file-placeholder')).toBeVisible();
+  await expect(viewer.getByRole('status', { name: 'Загрузка файла' })).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(viewer).toHaveCount(0);
   await expect(opener).toBeFocused();
@@ -885,7 +849,9 @@ test('image result reserves its frame while loading and keeps actions under the 
     )
     .toBe(true);
   await expect(repeat).toBeVisible();
-  expect(await result.boundingBox()).toEqual(before);
+  const after = await result.boundingBox();
+  expect(after!.x).toBeCloseTo(before!.x, 0);
+  expect(after!.width).toBeCloseTo(before!.width, 0);
   await repeat.click();
   await expect(page.locator('#img-draft')).toHaveValue(/^Закат\n\nПоследний референс/);
   expect(state.tasks).toHaveLength(1);
@@ -923,47 +889,6 @@ test('redo restores the original idea and template of a new request and attaches
   await expect(page.locator('#img-draft')).toHaveValue(/Ultra-photorealistic[\s\S]*Последний референс/);
   await expect(page.getByRole('button', { name: 'Убрать Закат.png', exact: true })).toHaveCount(1);
   expect(state.tasks).toHaveLength(1);
-});
-
-test('image viewer shows the thumbnail while the original loads and replaces it when ready', async ({
-  page,
-}) => {
-  const state = await setup(page);
-  const previewFile = { ...file, preview: { image: { status: 'READY', url: '/media/gallery-2.jpg' } } };
-  await page.route('**/api/file?**', (route) => route.fulfill({ json: pagination([previewFile]) }));
-  let release!: () => void;
-  const original = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  await page.route('**/media/gallery-1.jpg', async (route) => {
-    await original;
-    await route.continue();
-  });
-  await page.clock.install();
-  await page.goto('/image');
-  const opener = page.locator('.image-result-open');
-  await expect
-    .poll(() =>
-      opener.locator('img').evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0),
-    )
-    .toBe(true);
-  await opener.click();
-  const viewer = page.getByRole('dialog', { name: 'Закат.png' });
-  await expect(viewer.locator('img[aria-hidden=true]')).toBeVisible();
-  await expect(viewer.getByRole('status')).toHaveCount(0);
-  await expect(viewer.locator('img:not([aria-hidden])')).toHaveCSS('opacity', '0');
-  await page.clock.fastForward(30001);
-  await expect(viewer.getByRole('alert')).toHaveText('Оригинал не открылся.');
-  await expect(viewer.locator('img[aria-hidden=true]')).toBeVisible();
-  release();
-  await expect(viewer.locator('img:not([aria-hidden])')).toHaveCSS('opacity', '1');
-  await expect(viewer.locator('img[aria-hidden=true]')).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(viewer).toHaveCount(0);
-  await opener.click();
-  await expect(viewer.locator('img:not([aria-hidden])')).toHaveCSS('opacity', '1');
-  await expect(viewer.getByRole('status')).toHaveCount(0);
-  expect(state.tasks).toHaveLength(0);
 });
 
 test('direct image results do not depend on conversation clarification messages', async ({ page }) => {

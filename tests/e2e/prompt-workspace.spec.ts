@@ -212,7 +212,7 @@ test('prompt restores draft inputs and permits return to Auto without sending', 
   await prepare(page);
   await page.locator('#gp-note').fill('Сохрани чашку');
   await page.getByRole('button', { name: 'Модель', exact: true }).click();
-  await page.getByRole('option', { name: 'GPT 5.6 Terra', exact: true }).click();
+  await page.getByRole('option', { name: 'Claude Opus 5.5', exact: true }).click();
   await page.getByRole('button', { name: 'Модель', exact: true }).click();
   await page.getByRole('option', { name: 'Авто', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Модель', exact: true })).toHaveText('Авто');

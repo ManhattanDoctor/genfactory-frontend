@@ -82,24 +82,21 @@ describe('production container deployment', () => {
     expect(create).toContain('SHOWCASE_URL=https://cdn.example.org/showcase');
     expect(create).toContain('GENFACTORY_API_URL=https://genfactory-backend.example.org');
   });
-  it('restores the old container when the replacement cannot start', () => {
-    const { result, state } = deploy(true);
-    expect(result.status).not.toBe(0);
-    expect(state.containers['genfactory-frontend']).toEqual({ image: 'previous', running: true });
-    expect(state.containers['genfactory-frontend-next']).toBeUndefined();
-    expect(state.containers['gnosisai-frontend']).toEqual({ image: 'gnosis', running: true });
-  });
-  it('restores the previous container if the new health check never passes', () => {
-    const { result, state } = deploy(false, image, true);
-    expect(result.status).not.toBe(0);
-    expect(state.containers['genfactory-frontend']).toEqual({ image: 'previous', running: true });
-    expect(state.containers['genfactory-frontend-next']).toBeUndefined();
-  }, 60_000);
-  it('rolls back when the discovery endpoint serves the SPA', () => {
-    const { result, state } = deploy(false, image, false, true);
-    expect(result.status).not.toBe(0);
-    expect(state.containers['genfactory-frontend']).toEqual({ image: 'previous', running: true });
-  });
+  it.each([
+    { failure: 'startup', start: true, health: false, config: false },
+    { failure: 'health check', start: false, health: true, config: false },
+    { failure: 'runtime config', start: false, health: false, config: true },
+  ])(
+    'restores the previous image after a $failure failure',
+    ({ start, health, config }) => {
+      const { result, state } = deploy(start, image, health, config);
+      expect(result.status).not.toBe(0);
+      expect(state.containers['genfactory-frontend']).toEqual({ image: 'previous', running: true });
+      expect(state.containers['genfactory-frontend-next']).toBeUndefined();
+      expect(state.containers['gnosisai-frontend']).toEqual({ image: 'gnosis', running: true });
+    },
+    60_000,
+  );
   it('rejects an unpinned image before invoking Docker', () => {
     const { result, state } = deploy(false, 'ghcr.io/example/genfactory:latest');
     expect(result.status).not.toBe(0);
