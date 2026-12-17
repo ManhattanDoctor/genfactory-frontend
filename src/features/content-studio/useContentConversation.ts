@@ -171,8 +171,12 @@ export function useContentConversation(): ContentConversation {
     const sid = auth.session;
     const userId = auth.user.id;
     const currentScope = active;
-    const current = () => getSession() === sid && scope.current?.token === currentScope;
     let sent = false;
+    // BrowserRouter updates history before React commits the new route, even for the same URL.
+    const current = () =>
+      getSession() === sid &&
+      scope.current?.token === currentScope &&
+      (sent || (window.history.state?.key ?? 'default') === location.key);
     try {
       let conversation = detail.data;
       if (conversation) {
