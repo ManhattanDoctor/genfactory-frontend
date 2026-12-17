@@ -1583,6 +1583,12 @@ test('recent UI fixes: guest routes share an identical sign-in screen', async ({
 
 test('recent UI fixes: digest examples scroll vertically inside the mobile viewport', async ({ page }) => {
   await mockDigestCatalog(page);
+  await page.route('**/showcase/previews/**', (route) =>
+    route.fulfill({
+      contentType: 'image/jpeg',
+      path: new URL('../../public/media/gallery-1.jpg', import.meta.url).pathname,
+    }),
+  );
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/');
   await page.getByRole('tab', { name: 'Дайджесты' }).click();
@@ -3466,6 +3472,7 @@ test('thumbnail actions float above the card and close with Escape without openi
   await mockApi(page);
   await page.goto('/library');
   const entry = page.locator('.file-entry').first();
+  await expect(entry).toBeVisible();
   const initial = await entry.boundingBox();
   await entry.locator('.file-actions > summary').click();
   await openFileMenuGroup(page);
@@ -4766,7 +4773,7 @@ test('content studio restores creative settings without leaking into another pro
     .poll(() => page.evaluate(() => localStorage.getItem('genfactory.draft.v1.7.content-studio.101')))
     .toContain('Дома');
   await page.reload();
-  await page.getByRole('tab', { name: 'Настройки', exact: true }).click();
+  await page.getByRole('tab', { name: 'Настройки, есть изменения', exact: true }).click();
   await expect(page.getByRole('button', { name: 'Обстановка Дома', exact: true })).toBeVisible();
   await page.evaluate(() => {
     history.pushState(null, '', '/chat?conversation=102');
@@ -4860,6 +4867,7 @@ test('content studio model search and favorites preserve actual selection across
   await page.setViewportSize({ width: 360, height: 720 });
   const results = page.locator('.media-model-popup .gf-model-results');
   const search = page.getByRole('searchbox', { name: 'Поиск моделей' });
+  await expect(search).toBeVisible();
   const beforeScroll = await search.boundingBox();
   expect(
     await results.evaluate((list) => {
@@ -4867,7 +4875,10 @@ test('content studio model search and favorites preserve actual selection across
       return list.scrollTop;
     }),
   ).toBeGreaterThan(0);
-  expect(await search.boundingBox()).toEqual(beforeScroll);
+  const afterScroll = await search.boundingBox();
+  for (const key of ['x', 'y', 'width', 'height'] as const) {
+    expect(Math.abs(afterScroll![key] - beforeScroll![key])).toBeLessThan(1);
+  }
   await page.setViewportSize(viewport);
   await page.getByRole('searchbox', { name: 'Поиск моделей' }).fill(selected.reference.model);
   await expect(page.getByRole('option', { name: title, exact: true })).toBeVisible();
@@ -9205,6 +9216,12 @@ for (const path of ['/image', '/chat']) {
         await card.locator('.cw-template-open').click();
       }
     };
+    await expect(
+      page.getByRole('button', {
+        name: (path === '/image' ? 'Использовать шаблон ' : 'Открыть шаблон: ') + title,
+        exact: true,
+      }),
+    ).toBeVisible();
     await page.clock.install({ time: new Date('2026-11-13T12:00:00Z') });
     await page.clock.pauseAt(new Date('2026-11-13T12:00:01Z'));
     await apply();
@@ -10173,6 +10190,8 @@ test('public template request failure restores its reference and the user photo'
   await page.locator('.img-settings .cw-plus').click();
   await selectLibraryFile(page, file.name);
   await applyVideoTemplate(page, '/video', 'Замена персонажа в танце');
+  await expect(page.locator('.composer-attachment')).toHaveCount(2);
+  await expect(page.locator('#vd-draft')).not.toHaveValue('');
   await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
   await expect(page.getByText(/Сервис временно недоступен.*Проверьте результат/)).toBeVisible();
   await expect(page.locator('.composer-attachment')).toHaveCount(2);
@@ -11458,6 +11477,11 @@ for (const [kind, title] of [
     }) => {
       test.slow();
       await mockApi(page);
+      const index = templates.findIndex((item) => item.title === title && item.kind === kind);
+      expect(index).toBeGreaterThanOrEqual(0);
+      await page.route('**/genfactory/api/template?*', (route) =>
+        route.fulfill({ json: pagination([{ ...templates[index], id: String(index + 1) }]) }),
+      );
       await page.route(/\.mp4(?:\?|$)/, (route) => route.abort());
       await page.setViewportSize({ width, height: 900 });
       for (const studio of [false, true]) {

@@ -422,18 +422,23 @@ test('the newest generated video appears first while existing media stay mounted
     'aria-label',
     'Открыть Результат.mp4',
   );
-  const first = await results.first().boundingBox();
-  const grid = await page.locator('.masonry-cards').boundingBox();
-  expect(Math.abs(first!.x - grid!.x)).toBeLessThan(1);
-  expect(Math.abs(first!.y - grid!.y)).toBeLessThan(1);
+  const expectFirstPosition = async () => {
+    await expect
+      .poll(() =>
+        results.first().evaluate((element) => {
+          const first = element.getBoundingClientRect();
+          const grid = element.closest('.masonry-cards')!.getBoundingClientRect();
+          return Math.max(Math.abs(first.x - grid.x), Math.abs(first.y - grid.y));
+        }),
+      )
+      .toBeLessThan(1);
+  };
+  await expectFirstPosition();
   expect(await existingVideo!.evaluate((element) => element.isConnected)).toBe(true);
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect(page.locator('.masonry-cards')).toHaveAttribute('data-columns', width === 390 ? '2' : '5');
-    const newest = await results.first().boundingBox();
-    const wall = await page.locator('.masonry-cards').boundingBox();
-    expect(Math.abs(newest!.x - wall!.x)).toBeLessThan(1);
-    expect(Math.abs(newest!.y - wall!.y)).toBeLessThan(1);
+    await expectFirstPosition();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
     await page.screenshot({ path: test.info().outputPath(`newest-video-${width}.png`) });
   }

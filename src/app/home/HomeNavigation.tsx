@@ -1,6 +1,6 @@
 import { MessageAction } from '../../components/MessageAction';
 import { templateIdFromPath, templateListPath } from '../templateRoute';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ActiveJobs } from '../../components/ActiveJobs';
 import { useAuth } from '../../features/auth/AuthProvider';
@@ -31,8 +31,19 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
     return () => query.removeEventListener('change', change);
   }, []);
   useEffect(() => setOpen(false), [pathname]);
-  const toggle = (
+  const menuToggle = useRef<HTMLButtonElement>(null);
+  const headerToggle = useRef<HTMLButtonElement>(null);
+  const restoreFocus = useRef(false);
+  useLayoutEffect(() => {
+    if (mobile && open) menuToggle.current?.focus({ preventScroll: true });
+    else if (restoreFocus.current) {
+      restoreFocus.current = false;
+      headerToggle.current?.focus({ preventScroll: true });
+    }
+  }, [mobile, open]);
+  const toggle = (inMenu: boolean) => (
     <button
+      ref={inMenu ? menuToggle : headerToggle}
       className="gf-sidebar-toggle"
       aria-expanded={mobile ? open : !collapsed}
       aria-label={
@@ -68,7 +79,10 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
     <div
       className="gf-home"
       onKeyDown={(e) => {
-        if (e.key === 'Escape') setOpen(false);
+        if (e.key === 'Escape' && open && !e.defaultPrevented) {
+          restoreFocus.current = true;
+          setOpen(false);
+        }
       }}
     >
       <a href="#main" className="skip-link">
@@ -89,7 +103,7 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
           inert={mobile && !open}
         >
           <div className="gf-sidebar-top">
-            {toggle}
+            {toggle(true)}
             <Link
               to="/"
               className="gf-sidebar-brand"
@@ -183,7 +197,7 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
         </aside>
         <div className="gf-main" aria-hidden={mobile && open} inert={mobile && open}>
           <div className="gf-mobile-bar">
-            {mobile && toggle}
+            {mobile && toggle(false)}
             <span className="gf-mobile-title">{title}</span>
             {pathname === '/chat' && <span id="studio-mobile-actions" />}
           </div>
