@@ -3025,7 +3025,7 @@ test('history cards keep readable spacing and fit mobile during rename', async (
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     await page.goto('/history');
-    const card = page.locator('.history-card');
+    const card = page.locator('article.history-card');
     await expect(card).toBeVisible();
     await expect(page.getByRole('heading', { name: 'История', exact: true })).toHaveCount(0);
     await expect(page.getByText(/ПУТЬ ОТ ИДЕИ|Ваши беседы сохраняются|Беседа сохранена/)).toHaveCount(0);
