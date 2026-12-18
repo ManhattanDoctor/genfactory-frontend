@@ -265,6 +265,7 @@ for (const administrator of [true, false]) {
     await expect(page.locator('#balance-history .transaction-row').last()).toContainText(
       'Инициатор: Пользователь № 99',
     );
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await page.getByRole('tab', { name: 'Операции' }).click();
