@@ -1,3 +1,4 @@
+import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { showNotification } from '../../components/Notification';
 import { isLibraryFile } from '../../lib/files';
 import { LoadingButtonLabel } from '../../components/LoadingIndicator';
@@ -272,7 +273,9 @@ function PromptEditor(): ReactElement {
     queryFn: () => null,
     enabled: false,
   });
+  const generationClosed = useGenerationClosed();
   const submit = async () => {
+    if (generationClosed) return;
     if (!auth.user || !auth.session) {
       void auth.signIn();
       return;
@@ -683,6 +686,7 @@ function PromptEditor(): ReactElement {
             type="submit"
             aria-label="Собрать промпт"
             disabled={
+              generationClosed ||
               busy ||
               !files.length ||
               !input.aspects.length ||

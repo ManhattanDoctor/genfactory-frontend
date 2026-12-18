@@ -156,3 +156,39 @@ export async function restoreDraftFiles(
   );
   return { files, missing: ids.length - files.length };
 }
+
+// A guest has no account draft. Keep only the text in this tab while generation is paused.
+export function useGuestDraftOnReload(
+  guest: boolean,
+  closed: boolean,
+  entryKey: string,
+  draft: string,
+): string | undefined {
+  const key = 'genfactory.maintenance.guestDraft';
+  const [restored] = useState(() => {
+    try {
+      const item = JSON.parse(sessionStorage.getItem(key) || 'null');
+      if (guest && item?.entryKey === entryKey && typeof item.draft === 'string') return item.draft as string;
+    } catch {
+      // Storage can be disabled or corrupt.
+    }
+  });
+  useEffect(() => {
+    try {
+      sessionStorage.removeItem(key);
+    } catch {
+      return;
+    }
+    if (!guest || !closed || !draft) return;
+    const save = () => {
+      try {
+        sessionStorage.setItem(key, JSON.stringify({ entryKey, draft }));
+      } catch {
+        // Storage is optional.
+      }
+    };
+    window.addEventListener('pagehide', save);
+    return () => window.removeEventListener('pagehide', save);
+  }, [guest, closed, draft, entryKey]);
+  return restored;
+}

@@ -1,3 +1,4 @@
+import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { formatNumber } from '../../lib/formatNumber';
 import { openPersonalTopUp } from '../../lib/topUp';
 import { SectionHeading } from '../../components/SectionHeading';
@@ -789,7 +790,9 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             options.frameImages.every((frame, index) => frame.url === references[index].path),
         )
       : undefined;
+  const generationClosed = useGenerationClosed();
   const submit = async (onStarted?: () => void): Promise<void> => {
+    if (generationClosed) return;
     if (!auth.user || !auth.session) {
       void auth.signIn();
       return;
@@ -1231,7 +1234,8 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         busy={busy || uploading}
         missingPhotos={missingPhotos}
         unavailable={
-          !!auth.user && ((!!imageBlockedReason && !personalBalanceEmpty) || !!videoIssue || !model)
+          generationClosed ||
+          (!!auth.user && ((!!imageBlockedReason && !personalBalanceEmpty) || !!videoIssue || !model))
         }
         retryCatalog={catalogError ? () => void catalog.refetch() : undefined}
         promptInput={promptInput}
@@ -1897,6 +1901,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             <button
               className="button primary generate-button"
               disabled={
+                generationClosed ||
                 busy ||
                 uploading ||
                 (!!auth.user &&

@@ -1,7 +1,7 @@
 import { getGnosisApiUrl } from '../../lib/runtimeConfig';
 import type { QueryClient } from '@tanstack/react-query';
 import type { TransportSocket } from '@ts-core/socket-client';
-import type { ILogger } from '@ts-core/common';
+import { realtimeLogger as logger } from './realtimeLogger';
 import { getSession, sessionService } from '../../lib/api';
 import { disposeRefresh, getQueryRefreshService } from './queryRefresh';
 import type { IRealtimeEvent, QueryRefreshService } from './QueryRefreshService';
@@ -116,21 +116,6 @@ export class RealtimeService {
     const { TransportSocket, TransportSocketClient } = await RealtimeService.loadTransport();
     if (!this.isCurrent(generation)) return;
     const apiBase = new URL(await getGnosisApiUrl(), location.origin);
-    const logger: ILogger = {
-      log: () => {},
-      warn: (message) =>
-        console.warn(
-          '[Realtime]',
-          String(message?.message || message).replace(/Bearer\s+\S+/gi, 'Bearer [redacted]'),
-        ),
-      error: (message) =>
-        console.error(
-          '[Realtime]',
-          String(message?.message || message).replace(/Bearer\s+\S+/gi, 'Bearer [redacted]'),
-        ),
-      debug: () => {},
-      verbose: () => {},
-    };
     await sessionService.access(this.session);
     if (!this.isCurrent(generation)) return;
     const connection = new TransportSocketClient(logger, {

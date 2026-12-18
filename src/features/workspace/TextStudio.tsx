@@ -1,3 +1,4 @@
+import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { MessageAction } from '../../components/MessageAction';
 import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
@@ -315,7 +316,9 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
       }
     }
   };
+  const generationClosed = useGenerationClosed();
   const submit = async () => {
+    if (generationClosed) return;
     if (!auth.user || !auth.session) {
       void auth.signIn();
       return;
@@ -500,7 +503,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
           prompt={prompt}
           files={files}
           busy={busy || uploading}
-          disabled={!!auth.user && (!model || (!!rawId && !conversation))}
+          disabled={generationClosed || (!!auth.user && (!model || (!!rawId && !conversation)))}
           error={
             error ||
             detail.error?.message ||
@@ -786,6 +789,7 @@ function TextEditor({ mode }: { mode: TextMode }): ReactElement {
             <button
               className="button primary generate-button"
               disabled={
+                generationClosed ||
                 busy ||
                 uploading ||
                 (!!auth.user &&

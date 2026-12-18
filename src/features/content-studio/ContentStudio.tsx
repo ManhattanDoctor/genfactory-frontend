@@ -1,3 +1,4 @@
+import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { conversationTopUpEvent, openPersonalTopUp } from '../../lib/topUp';
 import { useDraftReferences } from './useDraftReferences';
 import { IconTabs } from '../../components/IconTabs';
@@ -83,7 +84,7 @@ import { createPortal } from 'react-dom';
 import { ArrowUp, Plus, X, Menu, LayoutGrid, Sun, ChevronLeft, ChevronRight } from 'lucide-react';
 import { LibraryPicker } from '../../components/LibraryPicker';
 import { useAuth } from '../auth/AuthProvider';
-import { useDraft } from '../workspace/drafts';
+import { useDraft, useGuestDraftOnReload } from '../workspace/drafts';
 import { usePreferences } from '../workspace/preferences';
 import { defaultAssistant } from '../catalog/defaultAssistant';
 import { findTemplateModel, modelKey, modelTitle } from '../catalog/presentation';
@@ -188,6 +189,7 @@ export function ContentStudio(): ReactElement {
   });
   const [tag, setTag] = useState('');
   const [favoritesOnly, setFavoritesOnly] = useState(false);
+  const generationClosed = useGenerationClosed();
   const [draft, setDraft] = useState((location.state as { prompt?: string } | null)?.prompt || '');
   const [writer, setWriter] = useState<boolean>(SCRIPT_WRITER_ENABLED);
   const [brand, setBrand] = useState(false);
@@ -630,6 +632,12 @@ export function ContentStudio(): ReactElement {
     ],
   );
   const initialStudioValue = useRef({ ...studioValue, draft: '' });
+  const guestPrompt = useGuestDraftOnReload(
+    !user && !session && !work.id,
+    generationClosed,
+    location.key,
+    draft,
+  );
 
   const studioDraft = useDraft(`content-studio.${work.id ?? 'new'}`, studioValue, true);
   async function changeGenerationSettings(
@@ -775,6 +783,7 @@ export function ContentStudio(): ReactElement {
         );
       if (stored) restored.current = work.id;
     }
+    if (!readyScope && pageReload.current && guestPrompt !== undefined) setDraft(guestPrompt);
     if (!work.id && !stored) studioDraft.clear();
     if (ownCreation) restored.current = work.id;
     createdConversation.current = undefined;
@@ -1068,6 +1077,7 @@ export function ContentStudio(): ReactElement {
   }
 
   async function submit(): Promise<void> {
+    if (generationClosed) return;
     if (!user || !session) {
       void signIn();
       return;
@@ -2008,6 +2018,7 @@ export function ContentStudio(): ReactElement {
                         busy || (work.busy && !draft.trim() && !picked.length && !attachments.length)
                       }
                       disabled={
+                        generationClosed ||
                         busy ||
                         missingFields ||
                         (needsTemplateImages && !currentTemplate) ||

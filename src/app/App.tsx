@@ -5,7 +5,7 @@ import { LoadingIndicator } from '../components/LoadingIndicator';
 import { templateIdFromPath, templateListPath } from './templateRoute';
 import type { ReactElement } from 'react';
 import { OpenConversation } from './OpenConversation';
-import { AppUpdateNotice } from '../components/AppUpdateNotice';
+import { MaintenanceNotice } from '../components/MaintenanceNotice';
 import { topUpEvent, type SelectTeamPayer } from '../lib/topUp';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
@@ -215,7 +215,7 @@ export function App(): ReactElement {
   const needsAccount = privatePaths.has(sectionPath) || (sectionPath === '/chat' && !!auth.session);
   const page = needsAccount && !auth.user ? <SignInRequired title={title} /> : content;
   return (
-    <>
+    <MaintenanceNotice>
       <HomeShell title={title}>
         <Suspense
           key={sectionPath}
@@ -246,7 +246,6 @@ export function App(): ReactElement {
           onClose={() => setPayment(undefined)}
         />
       )}
-      <AppUpdateNotice />
-    </>
+    </MaintenanceNotice>
   );
 }

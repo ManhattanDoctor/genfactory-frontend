@@ -1,3 +1,4 @@
+import type { IConfigGetDtoResponse } from '../../.gnosis-client/api/config';
 import type {
   PaymentTransactionStatistics,
   IVideoEstimateStatistics,
@@ -94,6 +95,7 @@ export async function request<T>(
       const data = (await res.json().catch(() => null)) || {};
       if (res.status === 401 && sid === getSession())
         window.dispatchEvent(new Event('genfactory:unauthorized'));
+      if (data.code === 'GENERATION_DRAINING') window.dispatchEvent(new Event('genfactory:maintenance'));
       const message = apiErrorMessage(data, res.status);
       const unknownOutcome =
         (res.status === 408 || res.status >= 500) &&
@@ -198,6 +200,8 @@ async function uploadFile(
     notifyWrites();
   }
 }
+let pendingConfig: Promise<IConfigGetDtoResponse> | undefined;
+
 export const api = {
   artifacts: (params: IArtifactListRequest, signal?: AbortSignal): Promise<IPagination<IArtifact>> => {
     const query = new URLSearchParams({
@@ -293,11 +297,13 @@ export const api = {
     ),
   init: () => request<IInitResponse>('/init', { signal: AbortSignal.timeout(15_000) }),
   config: () =>
-    request<{ keycloak: { url: string; realm: string; clientId: string } }>(
+    (pendingConfig ??= request<IConfigGetDtoResponse>(
       '/config',
-      { signal: AbortSignal.timeout(10_000) },
+      { signal: AbortSignal.timeout(10_000), cache: 'no-store' },
       null,
-    ),
+    ).finally(() => {
+      pendingConfig = undefined;
+    })),
   login: (code: string, redirectUri: string) =>
     request<{ token: import('@ts-core/openid-common').IOpenIdTokenRefreshable }>(
       '/login',

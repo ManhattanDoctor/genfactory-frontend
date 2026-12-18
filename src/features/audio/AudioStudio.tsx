@@ -1,3 +1,4 @@
+import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { MessageAction } from '../../components/MessageAction';
 import { formatNumber } from '../../lib/formatNumber';
 import { SectionHeading } from '../../components/SectionHeading';
@@ -187,7 +188,9 @@ function AudioEditor(): ReactElement {
       }
     }
   };
+  const generationClosed = useGenerationClosed();
   const submit = async () => {
+    if (generationClosed) return;
     if (!auth.user || !auth.session) {
       void auth.signIn();
       return;
@@ -548,6 +551,7 @@ function AudioEditor(): ReactElement {
           <button
             className="button primary generate-button"
             disabled={
+              generationClosed ||
               busy ||
               uploading ||
               (!!auth.user &&

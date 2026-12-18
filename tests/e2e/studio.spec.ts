@@ -11674,3 +11674,79 @@ test('library toolbar alignment across viewport sizes', async ({ page }) => {
   await brand.hover();
   await expect(brand).toHaveCSS('color', 'rgb(221, 249, 74)');
 });
+
+test('maintenance pauses generation without losing or sending the draft', async ({ page }) => {
+  const state = await mockApi(page);
+  let status = 'scheduled';
+  let configs = 0;
+  let channel: WebSocketRoute | undefined;
+  let authenticated: WebSocketRoute | undefined;
+  const startsAt = new Date(Date.now() + 60_000).toISOString();
+  const publish = () =>
+    channel?.send('42/maintenance,' + JSON.stringify(['MaintenanceChangedEvent', { status, startsAt }]));
+  await page.route('/api/config', (route) => {
+    configs++;
+    return status === 'offline'
+      ? route.fulfill({ status: 503, json: {} })
+      : route.fulfill({ json: { maintenance: { status, startsAt } } });
+  });
+  await page.routeWebSocket('**/socket.io/**', (socket) => {
+    socket.send(
+      '0' +
+        JSON.stringify({
+          sid: 'engine',
+          upgrades: [],
+          pingInterval: 25000,
+          pingTimeout: 20000,
+          maxPayload: 1000000,
+        }),
+    );
+    socket.onMessage((message) => {
+      if (String(message).startsWith('40/maintenance,')) {
+        channel = socket;
+        socket.send('40/maintenance,' + JSON.stringify({ sid: 'events' }));
+        if (status !== 'offline') publish();
+      } else if (String(message).startsWith('40/gnosisai,')) {
+        authenticated = socket;
+        socket.send('40/gnosisai,' + JSON.stringify({ sid: 'auth' }));
+        socket.send('42/gnosisai,' + JSON.stringify(['transportSocketConnected']));
+      }
+    });
+  });
+  await page.goto('/chat');
+  const draft = page.locator('#cw-draft');
+  const prompt = 'Снять утренний туман над озером';
+  const send = page.getByRole('button', { name: 'Отправить запрос', exact: true });
+  await draft.fill(prompt);
+  await expect(page.getByText(/начнётся обновление/)).toBeVisible();
+  await expect(send).toBeEnabled();
+  const notice = page.getByRole('status', { name: 'Обновление сервиса' });
+  await notice.getByRole('button', { name: 'Закрыть' }).click();
+  await expect(notice).toBeHidden();
+  await expect.poll(() => !!channel).toBe(true);
+  await expect.poll(() => !!authenticated).toBe(true);
+  expect(channel === authenticated).toBe(true);
+  status = 'maintenance';
+  publish();
+  await expect(notice).toBeVisible();
+  await expect(send).toBeDisabled();
+  await draft.press('Enter');
+  await expect(draft).toHaveValue(prompt);
+  expect(configs).toBe(1);
+  status = 'offline';
+  await channel!.close();
+  channel = undefined;
+  const dialog = page.getByRole('dialog', { name: 'Обновляем сервис' });
+  await expect(dialog).toBeVisible();
+  await page.reload();
+  await expect(dialog).toBeVisible();
+  await expect.poll(() => !!channel).toBe(true);
+  status = 'available';
+  publish();
+  await expect.poll(() => configs).toBe(2);
+  await expect(dialog).toBeHidden();
+  await expect(send).toBeEnabled();
+  await expect(draft).toHaveValue(prompt);
+  expect(state.creates).toHaveLength(0);
+  expect(state.sends).toHaveLength(0);
+});
