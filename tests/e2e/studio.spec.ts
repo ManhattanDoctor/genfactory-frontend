@@ -8104,6 +8104,7 @@ test('content studio runs separate conversations concurrently and protects pendi
 }) => {
   const state = await mockApi(page);
   state.conversations.push(savedConversation(101), savedConversation(102));
+  const send = page.getByRole('button', { name: 'Отправить запрос', exact: true });
   const entered = new Set<number>();
   const releases = new Map<number, () => void>();
   await page.route(/\/api\/conversation\/\d+\/message(?:\?.*)?$/, async (route) => {
@@ -8122,12 +8123,14 @@ test('content studio runs separate conversations concurrently and protects pendi
   try {
     await page.goto('/chat?conversation=101');
     await page.locator('#cw-draft').fill('First pending request');
-    await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+    await send.click();
     await expect.poll(() => entered.has(101)).toBe(true);
+    const messages = page.waitForResponse('**/api/conversation/102/message?*');
     await go('/chat?conversation=102');
+    await messages;
     await expect(page.locator('#cw-draft')).toBeEnabled();
     await page.locator('#cw-draft').fill('Second pending request');
-    await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+    await send.click();
     await expect.poll(() => entered.has(102)).toBe(true);
     const completed = page.waitForResponse(
       (response) =>
@@ -8138,14 +8141,15 @@ test('content studio runs separate conversations concurrently and protects pendi
     await expect(page.locator('#cw-draft')).toBeEnabled();
     await expect(page.locator('.content-feedback.error')).toHaveCount(0);
     await go('/chat');
+    await expect(send).toHaveAttribute('aria-busy', 'false');
     await expect(page.locator('#cw-draft')).toBeEnabled();
     await page.locator('#cw-draft').fill('Third independent request');
-    await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+    await send.click();
     await expect.poll(() => entered.has(103)).toBe(true);
     await go('/chat?conversation=102');
     await expect(page.locator('#cw-draft')).toBeEnabled();
     await page.locator('#cw-draft').fill('Next draft in the pending conversation');
-    await expect(page.getByRole('button', { name: 'Отправить запрос', exact: true })).toBeEnabled();
+    await expect(send).toBeEnabled();
     expect([...entered]).toEqual([101, 102, 103]);
   } finally {
     releases.forEach((release) => release());
