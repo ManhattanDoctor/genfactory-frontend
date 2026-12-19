@@ -21,6 +21,8 @@ interface Details {
     duration: number;
     aspect: number;
     succeeded: number;
+    failed: number;
+    incomplete: number;
   }[];
 }
 
@@ -107,18 +109,34 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
                     </dd>
                   )}
                 </div>
-                <div>
-                  <dt>Расхождения по длительности</dt>
-                  <dd>
-                    {row.duration} из {row.succeeded}
-                  </dd>
-                </div>
-                <div>
-                  <dt>Расхождения по пропорциям</dt>
-                  <dd>
-                    {row.aspect} из {row.succeeded}
-                  </dd>
-                </div>
+                {row.failed > 0 && (
+                  <div>
+                    <dt>Ошибки генерации</dt>
+                    <dd>{row.failed}</dd>
+                  </div>
+                )}
+                {row.incomplete > 0 && (
+                  <div>
+                    <dt>Файлы без полных измерений</dt>
+                    <dd>{row.incomplete}</dd>
+                  </div>
+                )}
+                {row.succeeded > 0 && (row.duration > 0 || row.aspect > 0) && (
+                  <>
+                    <div>
+                      <dt>Расхождения по длительности</dt>
+                      <dd>
+                        {row.duration} из {row.succeeded}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Расхождения по пропорциям</dt>
+                      <dd>
+                        {row.aspect} из {row.succeeded}
+                      </dd>
+                    </div>
+                  </>
+                )}
               </dl>
             ))}
           </>

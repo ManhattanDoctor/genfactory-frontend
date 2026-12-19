@@ -211,7 +211,26 @@ for (const width of [390, 1440]) {
             ...(path.endsWith('/42')
               ? {
                   message: '🔴 Отклонения видео\nГотово — 5, ошибок — 1',
-                  outcomes: [{ source: '305', version: 7, duration: 1, aspect: 2, succeeded: 5 }],
+                  outcomes: [
+                    {
+                      source: '305',
+                      version: 7,
+                      duration: 1,
+                      aspect: 2,
+                      succeeded: 5,
+                      failed: 0,
+                      incomplete: 1,
+                    },
+                    {
+                      source: '322',
+                      version: 3,
+                      duration: 0,
+                      aspect: 0,
+                      succeeded: 0,
+                      failed: 1,
+                      incomplete: 0,
+                    },
+                  ],
                 }
               : {
                   message: '🔴 Задержка зачисления',
@@ -231,6 +250,9 @@ for (const width of [390, 1440]) {
       '/admin/templates/305',
     );
     await expect(page.getByText('№305 · версия 7')).toBeVisible();
+    await expect(page.getByText('Ошибки генерации')).toBeVisible();
+    await expect(page.getByText('Файлы без полных измерений')).toBeVisible();
+    await expect(page.getByText('0 из 0')).toHaveCount(0);
     await check();
     await page.goto('/admin/statistics?notification=43');
     await expect(page.getByText(/Заказ fa0c2731/)).toBeVisible();
