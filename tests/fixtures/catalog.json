@@ -1115,6 +1115,7 @@
           "const": "OPEN_ROUTER_VIDEO"
         },
         "options": {
+          "x-videoInput": { "autoRatio": true, "frameRatio": "source" },
           "type": "object",
           "properties": {
             "model": {
