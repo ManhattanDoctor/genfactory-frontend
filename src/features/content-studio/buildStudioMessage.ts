@@ -1,3 +1,4 @@
+import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { FileReferenceType, type IFileReference } from '../../lib/types';
 import type { TemplatePublicReference } from './templatePublicReference';
 import type {
@@ -12,7 +13,6 @@ import { qualityKeyFor, sizeRatio } from './controls';
 import { fields } from './studioConfig';
 import type { IAttachment, StudioMode } from './studioTypes';
 import type { useStudioModels } from './useStudioModels';
-import { videoReferenceMode } from '../catalog/videoInputs';
 import { mediaOptions } from './request';
 import { modelKey } from '../catalog/presentation';
 import { textInstructions } from '../workspace/prompt';
@@ -73,8 +73,7 @@ export function studioMediaInput(
   const preservedSize = typeof originalSize === 'string' && sizeRatio(originalSize) === effectiveRatio;
   const referenceMode =
     mode === 'video'
-      ? videoReferenceMode(
-          model,
+      ? new VideoInputPolicy(model).mode(
           fileCount,
           sourceAttachments.some((file) => !!file.slot),
         )

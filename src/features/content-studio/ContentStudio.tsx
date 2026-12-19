@@ -1,3 +1,4 @@
+import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { conversationTopUpEvent, openPersonalTopUp } from '../../lib/topUp';
 import { useDraftReferences } from './useDraftReferences';
@@ -73,8 +74,6 @@ import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import { referenceLimit, supportsReferences, isSchemaValue } from '../catalog/schema';
 import { templateFrame, type ITemplate, type ITemplateCard, type ITemplateVideoReference } from './materials';
 import {
-  videoPhotoHint,
-  videoReferenceMode,
   supportsVideoReferences,
   videoReferenceError,
   validateVideoReferenceMetadata,
@@ -420,13 +419,13 @@ export function ContentStudio(): ReactElement {
   const photoHint =
     mode === 'video' && !writer && model
       ? attachments.some((item) => item.type.startsWith('image/'))
-        ? videoPhotoHint(model)
+        ? new VideoInputPolicy(model).photoHint()
         : !attachments.length &&
             !publicReference &&
             work.thread.messages.data?.items.some((message) =>
               message.files?.some((file) => file.type === 'IMAGE'),
             )
-          ? videoPhotoHint(model, true)
+          ? new VideoInputPolicy(model).photoHint(true)
           : undefined
       : undefined;
   useEffect(() => {
@@ -980,7 +979,7 @@ export function ContentStudio(): ReactElement {
           ? generation.referenceMode ||
               (Array.isArray(generation.options.frameImages) && generation.options.frameImages.length
                 ? 'frames'
-                : videoReferenceMode(selected, sources.length))
+                : new VideoInputPolicy(selected).mode(sources.length))
           : undefined,
       );
       if (!current()) return;

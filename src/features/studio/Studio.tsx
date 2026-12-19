@@ -1,3 +1,4 @@
+import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { formatNumber } from '../../lib/formatNumber';
 import { openPersonalTopUp } from '../../lib/topUp';
@@ -24,8 +25,6 @@ import { ObjectUtil } from '@ts-core/common';
 import type { ReactElement } from 'react';
 import {
   videoInputOptions,
-  videoReferenceMode,
-  supportsWanRatio,
   supportsVideoReferences,
   videoReferenceError,
   validateVideoReferenceMetadata,
@@ -38,7 +37,6 @@ import {
 } from '../../lib/image-upload';
 import { defaultMediaModels, modelTitle } from '../catalog/presentation';
 import { useRetainedModel } from '../catalog/useRetainedModel';
-import { followsReferenceRatio } from '../catalog/schema';
 import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import { bananaDefaults, bananaTitle } from './bananaSettings';
 import { MediaWorkspace } from './MediaWorkspace';
@@ -772,12 +770,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const cleanOptions = Object.fromEntries(
     Object.entries(options).filter(([name, v]) => visibleOptions.has(name) && v !== undefined && v !== ''),
   );
-  if (
-    followsReferenceRatio(model, videoReferences.length) ||
-    (supportsWanRatio(model) && cleanOptions.aspectRatio === 'auto')
-  )
-    delete cleanOptions.aspectRatio;
-
+  const videoPolicy = new VideoInputPolicy(model);
   const fileReferences = [
     ...(publicReference
       ? [{ type: FileReferenceType.URL, url: publicReference.path, mime: publicReference.mime }]
@@ -786,8 +779,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   ];
   const activeReferenceMode =
     kind === 'video' && model
-      ? videoReferenceMode(
-          model,
+      ? videoPolicy.mode(
           videoReferences.length,
           !publicReference &&
             references.length > 0 &&
@@ -796,6 +788,11 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             options.frameImages.every((frame, index) => frame.url === references[index].path),
         )
       : undefined;
+  if (
+    kind === 'video' &&
+    videoPolicy.omitRatio(cleanOptions.aspectRatio, videoReferences.length, activeReferenceMode)
+  )
+    delete cleanOptions.aspectRatio;
   const generationClosed = useGenerationClosed();
   const submit = async (onStarted?: () => void): Promise<void> => {
     if (generationClosed) return;
@@ -882,12 +879,9 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         videoInputOptions(model, videoReferences, body.task.referenceMode as 'frames' | 'references'),
         body.options,
       );
-      if (
-        body.options.inputReferences &&
-        model.reference.model === 'google/veo-3.1' &&
-        body.options.duration !== 8
-      ) {
-        setError('Для референсов Veo выберите длительность 8 секунд.');
+      const durationError = videoPolicy.durationError(body.options);
+      if (durationError) {
+        setError(durationError);
         return;
       }
     }
@@ -1027,7 +1021,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           const updated = await api.editFileOutput(latest.id, fileOutput.value, sid);
           client.setQueryData(['conversation', userId, latest.id], updated);
         }
-        if (followsReferenceRatio(model, references.length)) {
+        if (videoPolicy.followsFrameRatio(references.length, activeReferenceMode)) {
           await api.editConversation(
             latest,
             {
@@ -1217,6 +1211,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           setImageTemplateId(value);
         }}
         references={references}
+        referenceMode={activeReferenceMode}
         templateReference={publicReference}
         onRemoveTemplateReference={() => {
           draft.changed();

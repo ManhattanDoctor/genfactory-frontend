@@ -1,37 +1,7 @@
+import { VideoInputPolicy, type VideoReferenceMode } from './VideoInputPolicy';
 import { formatNumber } from '../../lib/formatNumber';
 import type { IModelDescription, IGnosisFile } from '../../lib/types';
 
-export type VideoReferenceMode = 'frames' | 'references';
-export function supportsWanRatio(model?: IModelDescription): boolean {
-  return (
-    model?.reference.provider === 'OPEN_ROUTER_VIDEO' &&
-    model.reference.model === 'alibaba/wan-3.0' &&
-    !!model.schema.properties?.options?.properties?.inputReferences
-  );
-}
-
-export function videoReferenceMode(
-  model: IModelDescription,
-  count: number,
-  frames = false,
-): VideoReferenceMode {
-  const properties = model.schema.properties?.options?.properties;
-  // В диалоге агент может взять фото из истории даже без нового вложения.
-  const canUseHistory = model.reference.provider === 'OPEN_ROUTER_VIDEO';
-  return !frames && (count > 0 || canUseHistory) && properties?.inputReferences ? 'references' : 'frames';
-}
-
-export function videoPhotoHint(model?: IModelDescription, fromHistory = false): string | undefined {
-  if (model?.reference.provider !== 'OPEN_ROUTER_VIDEO') return;
-  if (model.reference.model === 'x-ai/grok-imagine-video-1.5-lite')
-    return fromHistory
-      ? 'Если Grok использует фото из истории, формат ролика будет зависеть от фото.'
-      : 'Grok берёт пропорции начального кадра. Для другого формата выберите фото нужных пропорций или смените модель.';
-  if (model.reference.model === 'runway/gen-4.5')
-    return fromHistory
-      ? 'Если Runway использует фото из истории, края кадра могут быть обрезаны.'
-      : 'Runway может обрезать края фото под выбранный формат.';
-}
 export function videoInputOptions(
   model: IModelDescription,
   files: Array<Pick<IGnosisFile, 'path' | 'type' | 'mime' | 'size'>>,
@@ -66,7 +36,7 @@ export function supportsVideoReferences(model?: IModelDescription): boolean {
 export function videoReferenceError(
   model: IModelDescription,
   files: Array<Pick<IGnosisFile, 'type' | 'mime' | 'size'>>,
-  mode: VideoReferenceMode = videoReferenceMode(model, files.length),
+  mode: VideoReferenceMode = new VideoInputPolicy(model).mode(files.length),
 ): string | undefined {
   const schema =
     model.schema.properties?.options?.properties?.[mode === 'references' ? 'inputReferences' : 'frameImages'];

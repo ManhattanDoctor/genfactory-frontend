@@ -1,3 +1,4 @@
+import { VideoInputPolicy, type VideoReferenceMode } from '../catalog/VideoInputPolicy';
 import { formatNumber } from '../../lib/formatNumber';
 import { observeComposerPanelRoom } from '../../components/observeComposerPanelRoom';
 import { showNotification } from '../../components/Notification';
@@ -27,13 +28,13 @@ import { useTemplateSelection } from '../content-studio/useTemplateSelection';
 import { UploadButtonContent } from '../../components/UploadButtonContent';
 import type { IUploadProgress } from '../../lib/api';
 import { Skeleton } from '../../components/Skeleton';
-import { supportsVideoReferences, videoPhotoHint } from '../catalog/videoInputs';
+import { supportsVideoReferences } from '../catalog/videoInputs';
 import { templateVariables, templateTimingError, updateFeedDuration } from '../content-studio/templateRecipe';
 import { ComposerAttachment, ComposerAttachmentRow } from '../../components/ComposerAttachment';
 import { GenerationElapsed } from '../../components/GenerationElapsed';
 import { ModelPickerList } from '../catalog/ModelPickerList';
 import { useComposerMenu } from '../../components/useComposerMenu';
-import { followsReferenceRatio, referenceLimit } from '../catalog/schema';
+import { referenceLimit } from '../catalog/schema';
 import './banana-workspace.css';
 import './seedance-workspace.css';
 import '../catalog/model-favorites.css';
@@ -90,6 +91,7 @@ export function MediaWorkspace({
   onTemplateText,
   onTemplate,
   references,
+  referenceMode,
   templateReference,
   onRemoveTemplateReference,
   conversation,
@@ -131,6 +133,7 @@ export function MediaWorkspace({
   onTemplateText: (value: string) => void;
   onTemplate: (value: string) => void;
   references: IGnosisFile[];
+  referenceMode?: VideoReferenceMode;
   templateReference?: TemplatePublicReference;
   onRemoveTemplateReference?: () => void;
   conversation?: IConversation;
@@ -384,10 +387,11 @@ export function MediaWorkspace({
   }, []);
   const fields = model?.schema.properties?.options?.properties || {};
   const sizes = ratioSizes(model);
-  const referenceRatio = followsReferenceRatio(model, references.length);
+  const videoPolicy = new VideoInputPolicy(model);
+  const referenceRatio = videoPolicy.followsFrameRatio(references.length, referenceMode);
   const ratio = referenceRatio ? '' : String(options.aspectRatio || sizeRatio(String(options.size || '')));
   const photoCount = references.filter((file) => file.type === 'IMAGE').length;
-  const photoHint = video && photoCount ? videoPhotoHint(model) : undefined;
+  const photoHint = video && photoCount ? videoPolicy.photoHint() : undefined;
   const [templateGlowActive, setTemplateGlowActive] = useState(false);
   const templateGlowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(templateGlowTimer.current), []);

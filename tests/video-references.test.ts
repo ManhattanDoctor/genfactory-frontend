@@ -1,10 +1,6 @@
-import { followsReferenceRatio } from '../src/features/catalog/schema';
+import { VideoInputPolicy } from '../src/features/catalog/VideoInputPolicy';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  videoInputOptions,
-  videoReferenceMode,
-  validateVideoReferenceMetadata,
-} from '../src/features/catalog/videoInputs';
+import { videoInputOptions, validateVideoReferenceMetadata } from '../src/features/catalog/videoInputs';
 import { createMessageBody } from '../src/features/studio/conversations';
 import type { IModelDescription, IGnosisFile } from '../src/lib/types';
 const seedance: IModelDescription = {
@@ -28,7 +24,7 @@ const files = [4, 1, 9, 2].map((id) => ({
 })) as IGnosisFile[];
 describe('video selected references', () => {
   it('sends all four Seedance images in order through reference mode', () => {
-    const mode = videoReferenceMode(seedance, files.length);
+    const mode = new VideoInputPolicy(seedance).mode(files.length);
     expect(mode).toBe('references');
     const options = videoInputOptions(seedance, files, mode);
     expect(options).toEqual({ inputReferences: files.map((file) => ({ url: file.path, type: 'image' })) });
@@ -53,7 +49,7 @@ describe('video selected references', () => {
     });
   });
   it('keeps explicit start/end frames separate', () => {
-    const mode = videoReferenceMode(seedance, 2, true);
+    const mode = new VideoInputPolicy(seedance).mode(2, true);
     expect(mode).toBe('frames');
     expect(
       videoInputOptions(seedance, files.slice(0, 2), mode).frameImages?.map((file) => file.type),
@@ -65,19 +61,22 @@ describe('video selected references', () => {
       ...seedance,
       schema: { properties: { options: { properties: { frameImages: { type: 'array', maxItems: 1 } } } } },
     } as IModelDescription;
-    expect(() => videoInputOptions(single, files, videoReferenceMode(single, files.length))).toThrow();
+    expect(() => videoInputOptions(single, files, new VideoInputPolicy(single).mode(files.length))).toThrow();
   });
 });
 
 it('Wan treats history and ordinary photos as references and only explicit slots as frames', () => {
-  const wan = { ...seedance, reference: { provider: 'OPEN_ROUTER_VIDEO', model: 'alibaba/wan-3.0' } };
-  expect(followsReferenceRatio(wan, 1, 'frames')).toBe(true);
-  expect(videoReferenceMode(wan, 0)).toBe('references');
-  expect(videoReferenceMode(wan, 1)).toBe('references');
-  expect(videoReferenceMode(wan, 1, true)).toBe('frames');
-  expect(videoReferenceMode(wan, 2, true)).toBe('frames');
-  expect(followsReferenceRatio(wan, 4)).toBe(false);
-  expect(followsReferenceRatio(wan, 2, 'frames')).toBe(true);
+  const wan = structuredClone(seedance);
+  wan.reference.model = 'alibaba/wan-3.0';
+  wan.schema.properties!.options!['x-videoInput'] = { autoRatio: true, frameRatio: 'source' };
+  const policy = new VideoInputPolicy(wan);
+  expect(policy.followsFrameRatio(1, 'frames')).toBe(true);
+  expect(policy.mode(0)).toBe('references');
+  expect(policy.mode(1)).toBe('references');
+  expect(policy.mode(1, true)).toBe('frames');
+  expect(policy.mode(2, true)).toBe('frames');
+  expect(policy.followsFrameRatio(4)).toBe(false);
+  expect(policy.followsFrameRatio(2, 'frames')).toBe(true);
 });
 
 const mixedModel: IModelDescription = {
@@ -128,7 +127,7 @@ it('accepts one Grok first-frame image without reference mode support', () => {
     ...seedance,
     schema: { properties: { options: { properties: { frameImages: { type: 'array', maxItems: 1 } } } } },
   } as IModelDescription;
-  expect(videoInputOptions(grok, files.slice(0, 1), videoReferenceMode(grok, 1)).frameImages).toEqual([
+  expect(videoInputOptions(grok, files.slice(0, 1), new VideoInputPolicy(grok).mode(1)).frameImages).toEqual([
     { url: files[0].path, type: 'first_frame' },
   ]);
 });
@@ -186,8 +185,36 @@ it.each(['bytedance/seedance-2.5', 'google/veo-3.1'])(
   '%s keeps ordinary photos from history as references',
   (id) => {
     const model = { ...seedance, reference: { provider: 'OPEN_ROUTER_VIDEO', model: id } };
-    expect(videoReferenceMode(model, 0)).toBe('references');
-    expect(videoReferenceMode(model, 1)).toBe('references');
-    expect(videoReferenceMode(model, 1, true)).toBe('frames');
+    expect(new VideoInputPolicy(model).mode(0)).toBe('references');
+    expect(new VideoInputPolicy(model).mode(1)).toBe('references');
+    expect(new VideoInputPolicy(model).mode(1, true)).toBe('frames');
   },
 );
+
+it('uses catalog rules for an unfamiliar video model without changing its duration', () => {
+  const model = structuredClone(seedance);
+  model.reference.model = 'test/new-video-model';
+  model.schema.properties!.options!['x-videoInput'] = {
+    autoRatio: true,
+    frameRatio: 'source',
+    referenceDurations: [5, 9],
+  };
+  const policy = new VideoInputPolicy(model);
+  expect(policy.supportsAutoRatio).toBe(true);
+  expect(policy.omitRatio('auto', 1)).toBe(true);
+  expect(policy.omitRatio('16:9', 1, 'references')).toBe(false);
+  expect(policy.omitRatio('16:9', 1, 'frames')).toBe(true);
+  const options = { inputReferences: [{ type: 'image' }], duration: 8 };
+  expect(policy.durationError(options)).toContain('5 или 9');
+  expect(options.duration).toBe(8);
+  expect(policy.durationError({ ...options, duration: 5 })).toBeUndefined();
+  expect(policy.durationError({ frameImages: [{}], duration: 4 })).toBeUndefined();
+  expect(policy.durationError({ inputReferences: [], duration: 4 })).toBeUndefined();
+});
+
+it('does not advertise automatic ratios or a crop warning without a catalog rule', () => {
+  const policy = new VideoInputPolicy(seedance);
+  expect(policy.supportsAutoRatio).toBe(false);
+  expect(policy.photoHint()).toBeUndefined();
+  expect(policy.durationError({ inputReferences: [{}], duration: 3 })).toBeUndefined();
+});

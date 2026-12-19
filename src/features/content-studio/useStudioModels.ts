@@ -1,9 +1,9 @@
+import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { catalogQuery } from '../catalog/catalogQuery';
 import { api } from '../../lib/api';
 import type { IConversation, IModelDescription, ISchema } from '../../lib/types';
 import { useRetainedModel } from '../catalog/useRetainedModel';
-import { followsReferenceRatio } from '../catalog/schema';
 import { defaultAssistant } from '../catalog/defaultAssistant';
 import { defaultMediaModels, modelKey } from '../catalog/presentation';
 import { modelQuality, choices, modelRatios, sizeRatio, suggestedRatios } from './controls';
@@ -131,8 +131,7 @@ export function useStudioModels({
       ? originalSize
       : undefined;
   const ratioOptions = model ? modelRatios(model, modelSize) : suggestedRatios;
-  const referenceRatio = followsReferenceRatio(
-    model,
+  const referenceRatio = new VideoInputPolicy(model).followsFrameRatio(
     attachments.length,
     attachments.some((file) => !!file.slot) ? 'frames' : undefined,
   );

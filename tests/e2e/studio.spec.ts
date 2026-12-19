@@ -9707,6 +9707,7 @@ async function templateVideoSetup(page: Page) {
     items: { type: 'integer' },
     maxItems: 15,
   };
+  wan.schema.properties!.options!['x-videoInput'] = { autoRatio: true, frameRatio: 'source' };
   wan.schema.properties!.options!.properties!.inputReferences = {
     type: 'array',
     maxItems: 15,
@@ -11842,8 +11843,8 @@ test('Wan honors an explicitly selected start frame in Studio', async ({ page })
 });
 
 for (const [modelId, hint] of [
-  ['runway/gen-4.5', 'Runway может обрезать края фото'],
-  ['x-ai/grok-imagine-video-1.5-lite', 'Grok берёт пропорции начального кадра'],
+  ['runway/gen-4.5', 'Модель может обрезать края фото'],
+  ['x-ai/grok-imagine-video-1.5-lite', 'Модель берёт пропорции начального кадра'],
 ] as const) {
   for (const path of ['/chat', '/video']) {
     test(`photo format notice on ${path} for ${modelId}`, async ({ page }, testInfo) => {
@@ -11853,6 +11854,9 @@ for (const [modelId, hint] of [
       );
       model.name = modelId;
       model.reference.model = modelId;
+      model.schema.properties!.options!['x-videoInput'] = {
+        frameRatio: modelId === 'runway/gen-4.5' ? 'crop' : 'source',
+      };
       model.schema.properties!.options!.properties!.model = {
         type: 'string',
         enum: [modelId],

@@ -100,19 +100,3 @@ export function referenceMinimum(model?: IModelDescription): number {
     return Math.max(1, options.properties?.frameImages?.minItems ?? 1);
   return 0;
 }
-
-/** Grok Lite and Wan follow the first frame's aspect ratio in the verified integration. */
-export function followsReferenceRatio(
-  model: IModelDescription | undefined,
-  count: number,
-  mode?: 'frames' | 'references',
-): boolean {
-  return (
-    count > 0 &&
-    model?.reference.provider === 'OPEN_ROUTER_VIDEO' &&
-    (model.reference.model === 'x-ai/grok-imagine-video-1.5-lite' ||
-      (model.reference.model === 'alibaba/wan-3.0' &&
-        mode !== 'references' &&
-        (mode === 'frames' || !model.schema.properties?.options?.properties?.inputReferences)))
-  );
-}

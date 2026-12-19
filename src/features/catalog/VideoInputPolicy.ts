@@ -1,0 +1,52 @@
+import type { IModelDescription, ISchema } from '../../lib/types';
+
+export type VideoReferenceMode = 'frames' | 'references';
+
+export class VideoInputPolicy {
+  private readonly options?: ISchema;
+  private readonly rules: NonNullable<ISchema['x-videoInput']>;
+
+  constructor(private readonly model?: IModelDescription) {
+    this.options = model?.schema.properties?.options;
+    this.rules = this.options?.['x-videoInput'] ?? {};
+  }
+
+  get supportsAutoRatio(): boolean {
+    return !!this.rules.autoRatio && !!this.options?.properties?.inputReferences;
+  }
+
+  mode(count: number, explicitFrames = false): VideoReferenceMode {
+    // Без нового вложения агент может выбрать изображение из истории диалога.
+    const canUseHistory = this.model?.reference.provider === 'OPEN_ROUTER_VIDEO';
+    return !explicitFrames && (count > 0 || canUseHistory) && this.options?.properties?.inputReferences
+      ? 'references'
+      : 'frames';
+  }
+
+  followsFrameRatio(count: number, mode = this.mode(count)): boolean {
+    return count > 0 && mode === 'frames' && this.rules.frameRatio === 'source';
+  }
+
+  omitRatio(value: unknown, count: number, mode?: VideoReferenceMode): boolean {
+    return (value === 'auto' && this.supportsAutoRatio) || this.followsFrameRatio(count, mode);
+  }
+
+  durationError(options: Record<string, unknown>): string | undefined {
+    const durations = this.rules.referenceDurations;
+    if (!Array.isArray(options.inputReferences) || !options.inputReferences.length || !durations?.length)
+      return;
+    if (!durations.includes(Number(options.duration)))
+      return `Для видео с референсами выберите длительность ${durations.join(' или ')} с.`;
+  }
+
+  photoHint(fromHistory = false): string | undefined {
+    if (this.rules.frameRatio === 'source' && !this.options?.properties?.inputReferences)
+      return fromHistory
+        ? 'Если модель использует фото из истории, формат ролика будет зависеть от фото.'
+        : 'Модель берёт пропорции начального кадра. Для другого формата выберите фото нужных пропорций или смените модель.';
+    if (this.rules.frameRatio === 'crop')
+      return fromHistory
+        ? 'Если модель использует фото из истории, края кадра могут быть обрезаны.'
+        : 'Модель может обрезать края фото под выбранный формат.';
+  }
+}

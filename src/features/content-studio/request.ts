@@ -1,11 +1,7 @@
+import { VideoInputPolicy, type VideoReferenceMode } from '../catalog/VideoInputPolicy';
 import '../../lib/transport-polyfills';
 import { ObjectUtil } from '@ts-core/common';
-import {
-  supportsWanRatio,
-  videoInputOptions,
-  videoReferenceMode,
-  type VideoReferenceMode,
-} from '../catalog/videoInputs';
+import { videoInputOptions } from '../catalog/videoInputs';
 import { ratioSizes } from './controls';
 import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import {
@@ -16,7 +12,6 @@ import {
   type MediaKind,
 } from '../../lib/types';
 import {
-  followsReferenceRatio,
   defaults,
   referenceLimit,
   referenceMinimum,
@@ -45,12 +40,8 @@ export function resolveMediaOptions(
       throw new Error('Эта модель не поддерживает настройку звука.');
   }
   if (
-    (options.aspectRatio === 'auto' && supportsWanRatio(model)) ||
-    followsReferenceRatio(
-      model,
-      fileCount,
-      referenceMode || (kind === 'video' ? videoReferenceMode(model, fileCount) : undefined),
-    )
+    kind === 'video' &&
+    new VideoInputPolicy(model).omitRatio(options.aspectRatio, fileCount, referenceMode)
   )
     delete options.aspectRatio;
   return kind === 'image' ? normalizeImageFileOptions(schema, options) : options;
@@ -82,13 +73,15 @@ export function mediaOptions(
       if (file.id === undefined) throw new Error('Для изображения выберите файл из библиотеки.');
       return { type: FileReferenceType.FILE, id: file.id };
     });
-  if (files.length && kind === 'video')
+  if (files.length && kind === 'video') {
+    const policy = new VideoInputPolicy(model);
     ObjectUtil.copyPartial(
-      videoInputOptions(model, files, referenceMode || videoReferenceMode(model, files.length)),
+      videoInputOptions(model, files, referenceMode || policy.mode(files.length)),
       request.options,
     );
-  if (request.options.inputReferences && model.reference.model === 'google/veo-3.1' && options.duration !== 8)
-    throw new Error('Для референсов Veo выберите длительность 8 секунд.');
+    const durationError = policy.durationError(request.options);
+    if (durationError) throw new Error(durationError);
+  }
   const errors = validateRequest(model, request);
   if (errors.length) throw new Error(`Настройки не подходят выбранной модели. ${errors.join(' ')}`);
   return options;

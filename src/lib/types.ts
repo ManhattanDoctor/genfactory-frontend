@@ -12,6 +12,11 @@ export interface IFileReference {
 
 export type MediaKind = 'image' | 'video';
 export interface ISchema {
+  'x-videoInput'?: {
+    autoRatio?: boolean;
+    frameRatio?: 'source' | 'crop';
+    referenceDurations?: number[];
+  };
   'x-referenceLimits'?: Record<
     string,
     {
