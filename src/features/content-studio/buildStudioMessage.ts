@@ -1,3 +1,4 @@
+import { VideoGenerationIntent } from './VideoGenerationIntent';
 import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { FileReferenceType, type IFileReference } from '../../lib/types';
 import type { TemplatePublicReference } from './templatePublicReference';
@@ -195,7 +196,17 @@ export async function buildStudioMessage({
       },
       media.length,
     );
-    const options = mediaOptions(model, mode, prompt, media, values, referenceMode);
+    const intent =
+      mode === 'video'
+        ? new VideoGenerationIntent(
+            controls.modelProperties.duration ? duration : undefined,
+            controls.ratioOptions.length ? controls.effectiveRatio : undefined,
+            new VideoInputPolicy(model).omitRatio(controls.effectiveRatio, media.length, referenceMode),
+          )
+        : undefined;
+    const selected: Record<string, unknown> = { ...values };
+    if (intent && (selected.aspectRatio || controls.referenceRatio)) delete selected.size;
+    const options = mediaOptions(model, mode, prompt, media, selected, referenceMode);
     const tool = toolSettings(mode, model, options);
     if (tool.settings && model.reference.provider === 'OPEN_ROUTER_VIDEO' && referenceMode)
       tool.settings.referenceMode = referenceMode;
@@ -210,6 +221,10 @@ export async function buildStudioMessage({
       referenceMode,
       true,
     );
+    const mismatch = intent?.error(
+      body.settings.tools?.find((item) => item.uid === tool.uid)?.settings?.options,
+    );
+    if (mismatch) throw new Error(mismatch);
     body.references = references;
     body.settings.instructions = [
       body.settings.instructions,

@@ -1,3 +1,4 @@
+import { VideoGenerationIntent } from '../src/features/content-studio/VideoGenerationIntent';
 import { VideoInputPolicy } from '../src/features/catalog/VideoInputPolicy';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { videoInputOptions, validateVideoReferenceMetadata } from '../src/features/catalog/videoInputs';
@@ -217,4 +218,17 @@ it('does not advertise automatic ratios or a crop warning without a catalog rule
   expect(policy.supportsAutoRatio).toBe(false);
   expect(policy.photoHint()).toBeUndefined();
   expect(policy.durationError({ inputReferences: [{}], duration: 3 })).toBeUndefined();
+});
+
+describe('video selection at submission', () => {
+  it('rejects duration and aspect changes independently and respects manual overrides', () => {
+    const selection = new VideoGenerationIntent(30, '16:9', false);
+    expect(selection.error({ duration: 8, aspectRatio: '16:9' })).toContain('Длительность');
+    expect(selection.error({ duration: 30, aspectRatio: '16:9', size: '720x1280' })).toContain('Формат');
+    expect(selection.error({ duration: 30, size: '1280x720' })).toBeUndefined();
+    expect(new VideoGenerationIntent(8, 'auto', true).error({ duration: 8 })).toBeUndefined();
+    expect(new VideoGenerationIntent(8, 'auto', true).error({ duration: 8, aspectRatio: '9:16' })).toContain(
+      'Формат',
+    );
+  });
 });

@@ -216,3 +216,15 @@ it('explains the required duration for Veo photo references', () => {
     apiErrorMessage({ code: 'VIDEO_REFERENCE_INVALID', details: 'VIDEO_REFERENCE_VEO_DURATION' }, 400),
   ).toContain('8 секунд');
 });
+
+it('explains which video parameters changed before submission', () => {
+  const message = apiErrorMessage(
+    {
+      code: 'AI_MODEL_PARAMETERS_INVALID',
+      details: { issues: [{ field: 'videoIntent.duration' }, { field: 'videoIntent.aspectRatio' }] },
+    },
+    400,
+  );
+  expect(message).toContain('Генерация не запущена');
+  expect(message).toContain('длительность, формат');
+});

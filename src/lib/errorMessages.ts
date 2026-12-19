@@ -113,9 +113,19 @@ const validationFieldNames = new Map<string, string>([
   ['task.fileIds', 'количество референсов'],
 ]);
 
+const videoIntentFields = new Map([
+  ['videoIntent.duration', 'длительность'],
+  ['videoIntent.aspectRatio', 'формат'],
+  ['videoIntent.model', 'модель'],
+  ['videoIntent.referenceMode', 'режим вложений'],
+]);
+
 function modelValidationMessage(details: unknown): string {
   const issues = details && typeof details === 'object' && 'issues' in details ? details.issues : undefined;
   if (!Array.isArray(issues)) return 'Проверьте настройки выбранной модели.';
+  const changed = issues.map((issue) => videoIntentFields.get(issue?.field)).filter(Boolean);
+  if (changed.length)
+    return `Генерация не запущена. Запрос не совпадает с выбранными настройками (${changed.join(', ')}).`;
   const messages = issues.slice(0, 3).flatMap((issue: unknown) => {
     if (!issue || typeof issue !== 'object') return [];
     const { field, allowedValues, minimum, maximum } = issue as {

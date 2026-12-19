@@ -1,3 +1,4 @@
+import { VideoGenerationIntent } from '../content-studio/VideoGenerationIntent';
 import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { formatNumber } from '../../lib/formatNumber';
@@ -793,6 +794,14 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     videoPolicy.omitRatio(cleanOptions.aspectRatio, videoReferences.length, activeReferenceMode)
   )
     delete cleanOptions.aspectRatio;
+  const videoIntent =
+    kind === 'video'
+      ? new VideoGenerationIntent(
+          options.duration,
+          options.size || options.aspectRatio,
+          videoPolicy.omitRatio(options.aspectRatio, videoReferences.length, activeReferenceMode),
+        )
+      : undefined;
   const generationClosed = useGenerationClosed();
   const submit = async (onStarted?: () => void): Promise<void> => {
     if (generationClosed) return;
@@ -938,6 +947,8 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           if (publicReference) taskBody.task.referenceMode = 'references';
           delete taskBody.options.frameImages;
           delete taskBody.options.inputReferences;
+          const mismatch = videoIntent?.error(taskBody.options);
+          if (mismatch) throw new Error(mismatch);
         }
         const submittedEditor = editorSnapshot.current;
         const clearedEditor = JSON.stringify({
@@ -1053,6 +1064,8 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       }
       if (!mounted.current || getSession() !== sid || scopeRef.current !== activeScope) return;
       const tool = toolSettings(kind, model, cleanOptions);
+      const mismatch = videoIntent?.error(tool.settings?.options);
+      if (mismatch) throw new Error(mismatch);
       let id = conversationId;
       if (!id) {
         setCreating(true);
