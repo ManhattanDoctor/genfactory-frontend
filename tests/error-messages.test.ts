@@ -210,3 +210,9 @@ it('shows distinct messages for service interruptions and a generic message for 
     ),
   ).toBe(serviceError);
 });
+
+it('explains the required duration for Veo photo references', () => {
+  expect(
+    apiErrorMessage({ code: 'VIDEO_REFERENCE_INVALID', details: 'VIDEO_REFERENCE_VEO_DURATION' }, 400),
+  ).toContain('8 секунд');
+});

@@ -73,6 +73,7 @@ import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import { referenceLimit, supportsReferences, isSchemaValue } from '../catalog/schema';
 import { templateFrame, type ITemplate, type ITemplateCard, type ITemplateVideoReference } from './materials';
 import {
+  videoPhotoHint,
   videoReferenceMode,
   supportsVideoReferences,
   videoReferenceError,
@@ -416,6 +417,18 @@ export function ContentStudio(): ReactElement {
     effectiveSound,
   } = controls;
   const duration = durationOverride || controls.defaults.duration;
+  const photoHint =
+    mode === 'video' && !writer && model
+      ? attachments.some((item) => item.type.startsWith('image/'))
+        ? videoPhotoHint(model)
+        : !attachments.length &&
+            !publicReference &&
+            work.thread.messages.data?.items.some((message) =>
+              message.files?.some((file) => file.type === 'IMAGE'),
+            )
+          ? videoPhotoHint(model, true)
+          : undefined
+      : undefined;
   useEffect(() => {
     if (mode === 'video') setDraft((value) => syncTemplateDuration(value, duration));
   }, [mode, duration]);
@@ -2038,6 +2051,11 @@ export function ContentStudio(): ReactElement {
                   (work.error && !(work.isExecutionError && work.conversation?.status === 'ERROR'))) && (
                   <p className="content-feedback error" role="alert">
                     {referenceError || work.error}
+                  </p>
+                )}
+                {photoHint && !referenceError && !work.error && (
+                  <p className="content-feedback" role="status">
+                    {photoHint}
                   </p>
                 )}
                 {preparingFrame && (

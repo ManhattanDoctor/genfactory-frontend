@@ -11840,3 +11840,69 @@ test('Wan honors an explicitly selected start frame in Studio', async ({ page })
   expect(settings.tools[0].settings.options).not.toHaveProperty('aspectRatio');
   expect(settings.instructions).toContain('Режим видеореференсов: frames.');
 });
+
+for (const [modelId, hint] of [
+  ['runway/gen-4.5', 'Runway может обрезать края фото'],
+  ['x-ai/grok-imagine-video-1.5-lite', 'Grok берёт пропорции начального кадра'],
+] as const) {
+  for (const path of ['/chat', '/video']) {
+    test(`photo format notice on ${path} for ${modelId}`, async ({ page }, testInfo) => {
+      const state = await mockApi(page);
+      const model = structuredClone(
+        catalog.find((m) => m.reference.model === 'x-ai/grok-imagine-video-1.5-lite')!,
+      );
+      model.name = modelId;
+      model.reference.model = modelId;
+      model.schema.properties!.options!.properties!.model = {
+        type: 'string',
+        enum: [modelId],
+        default: modelId,
+      };
+      await page.route('**/api/aimodels?*', (route) =>
+        route.fulfill({
+          json: catalogResponse(
+            route.request().url(),
+            catalogProvider(new URL(route.request().url())) === 'OPEN_ROUTER_CONVERSATION'
+              ? [agent]
+              : [model],
+          ),
+        }),
+      );
+      if (path === '/chat') {
+        const conversation = savedConversation();
+        conversation.options.tools = [
+          {
+            uid: 'VIDEO',
+            settings: { model: model.reference, options: { duration: 8 }, isLockSelection: true },
+          },
+        ];
+        state.conversations.push(conversation);
+      }
+      await page.goto(path === '/chat' ? '/chat?conversation=101' : '/video');
+      await expect(page.locator('.image-aspect-trigger').first()).toBeVisible({ timeout: 30000 });
+      await expect(page.getByText(hint, { exact: false })).toHaveCount(0);
+      await page
+        .getByRole('button', {
+          name: path === '/chat' ? 'Добавить файл' : 'Добавить кадр',
+          exact: true,
+        })
+        .click();
+      await selectLibraryFile(page, 'Test result');
+      const notice = page.getByText(hint, { exact: false });
+      for (const width of [1440, 390]) {
+        await page.setViewportSize({ width, height: 900 });
+        await expect(notice).toBeInViewport();
+        await expect(
+          page.getByRole('button', {
+            name: path === '/chat' ? 'Отправить запрос' : 'Собрать видео',
+            exact: true,
+          }),
+        ).toBeInViewport();
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await page.screenshot({ path: testInfo.outputPath('photo-' + width + '.png') });
+      }
+      expect(state.sends).toHaveLength(0);
+      expect(state.tasks).toHaveLength(0);
+    });
+  }
+}

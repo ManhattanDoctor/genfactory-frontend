@@ -181,6 +181,7 @@ export function apiErrorMessage(data: unknown, status: number): string {
     FILE_REFERENCE_DUPLICATE: 'Один референс выбран несколько раз.',
     FILE_REFERENCE_URL_INVALID: 'Укажите корректную HTTP или HTTPS ссылку.',
     FILE_REFERENCE_MIME_UNKNOWN: 'Не удалось определить формат референса по ссылке.',
+    VIDEO_REFERENCE_VEO_DURATION: 'Для референсов Veo выберите длительность 8 секунд.',
     VIDEO_REFERENCE_MODE_INVALID: 'Выберите доступный режим референсов.',
     VIDEO_REFERENCE_MODES_MIXED: 'Не смешивайте опорные кадры и обычные референсы.',
     VIDEO_REFERENCE_TYPE_UNSUPPORTED: 'Модель или режим не поддерживает этот тип вложения.',

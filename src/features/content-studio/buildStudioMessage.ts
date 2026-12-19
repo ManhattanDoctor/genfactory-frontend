@@ -12,7 +12,7 @@ import { qualityKeyFor, sizeRatio } from './controls';
 import { fields } from './studioConfig';
 import type { IAttachment, StudioMode } from './studioTypes';
 import type { useStudioModels } from './useStudioModels';
-import { supportsWanRatio, videoReferenceMode } from '../catalog/videoInputs';
+import { videoReferenceMode } from '../catalog/videoInputs';
 import { mediaOptions } from './request';
 import { modelKey } from '../catalog/presentation';
 import { textInstructions } from '../workspace/prompt';
@@ -73,8 +73,7 @@ export function studioMediaInput(
   const preservedSize = typeof originalSize === 'string' && sizeRatio(originalSize) === effectiveRatio;
   const referenceMode =
     mode === 'video'
-      ? (!supportsWanRatio(model) && restoredGeneration?.referenceMode) ||
-        videoReferenceMode(
+      ? videoReferenceMode(
           model,
           fileCount,
           sourceAttachments.some((file) => !!file.slot),
@@ -199,7 +198,7 @@ export async function buildStudioMessage({
     );
     const options = mediaOptions(model, mode, prompt, media, values, referenceMode);
     const tool = toolSettings(mode, model, options);
-    if (tool.settings && supportsWanRatio(model) && referenceMode)
+    if (tool.settings && model.reference.provider === 'OPEN_ROUTER_VIDEO' && referenceMode)
       tool.settings.referenceMode = referenceMode;
     tools = [tool];
     body = createMessageBody(

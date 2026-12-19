@@ -15,9 +15,22 @@ export function videoReferenceMode(
   count: number,
   frames = false,
 ): VideoReferenceMode {
-  if (supportsWanRatio(model)) return frames ? 'frames' : 'references';
   const properties = model.schema.properties?.options?.properties;
-  return !frames && count > 0 && properties?.inputReferences ? 'references' : 'frames';
+  // В диалоге агент может взять фото из истории даже без нового вложения.
+  const canUseHistory = model.reference.provider === 'OPEN_ROUTER_VIDEO';
+  return !frames && (count > 0 || canUseHistory) && properties?.inputReferences ? 'references' : 'frames';
+}
+
+export function videoPhotoHint(model?: IModelDescription, fromHistory = false): string | undefined {
+  if (model?.reference.provider !== 'OPEN_ROUTER_VIDEO') return;
+  if (model.reference.model === 'x-ai/grok-imagine-video-1.5-lite')
+    return fromHistory
+      ? 'Если Grok использует фото из истории, формат ролика будет зависеть от фото.'
+      : 'Grok берёт пропорции начального кадра. Для другого формата выберите фото нужных пропорций или смените модель.';
+  if (model.reference.model === 'runway/gen-4.5')
+    return fromHistory
+      ? 'Если Runway использует фото из истории, края кадра могут быть обрезаны.'
+      : 'Runway может обрезать края фото под выбранный формат.';
 }
 export function videoInputOptions(
   model: IModelDescription,

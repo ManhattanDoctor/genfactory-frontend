@@ -27,7 +27,7 @@ import { useTemplateSelection } from '../content-studio/useTemplateSelection';
 import { UploadButtonContent } from '../../components/UploadButtonContent';
 import type { IUploadProgress } from '../../lib/api';
 import { Skeleton } from '../../components/Skeleton';
-import { supportsVideoReferences } from '../catalog/videoInputs';
+import { supportsVideoReferences, videoPhotoHint } from '../catalog/videoInputs';
 import { templateVariables, templateTimingError, updateFeedDuration } from '../content-studio/templateRecipe';
 import { ComposerAttachment, ComposerAttachmentRow } from '../../components/ComposerAttachment';
 import { GenerationElapsed } from '../../components/GenerationElapsed';
@@ -387,6 +387,7 @@ export function MediaWorkspace({
   const referenceRatio = followsReferenceRatio(model, references.length);
   const ratio = referenceRatio ? '' : String(options.aspectRatio || sizeRatio(String(options.size || '')));
   const photoCount = references.filter((file) => file.type === 'IMAGE').length;
+  const photoHint = video && photoCount ? videoPhotoHint(model) : undefined;
   const [templateGlowActive, setTemplateGlowActive] = useState(false);
   const templateGlowTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(templateGlowTimer.current), []);
@@ -930,6 +931,11 @@ export function MediaWorkspace({
             )}
           </button>
         </div>
+        {photoHint && !error && !notice && !prefs.error && !history.error && (
+          <p className="img-guard" role="status">
+            {photoHint}
+          </p>
+        )}
         {(error || notice || prefs.error || history.error) && (
           <p className="img-guard" role="alert">
             {error ||

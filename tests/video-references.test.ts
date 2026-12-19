@@ -181,3 +181,13 @@ describe('video metadata limits before a paid request', () => {
     expect(released).toHaveBeenCalledWith('src');
   });
 });
+
+it.each(['bytedance/seedance-2.5', 'google/veo-3.1'])(
+  '%s keeps ordinary photos from history as references',
+  (id) => {
+    const model = { ...seedance, reference: { provider: 'OPEN_ROUTER_VIDEO', model: id } };
+    expect(videoReferenceMode(model, 0)).toBe('references');
+    expect(videoReferenceMode(model, 1)).toBe('references');
+    expect(videoReferenceMode(model, 1, true)).toBe('frames');
+  },
+);
