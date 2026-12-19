@@ -41,6 +41,16 @@ jobs:
           else
             npx playwright install --with-deps --only-shell chromium
           fi
+      - name: Verify the candidate build against the current demo video catalog
+        if: inputs.full_regression || startsWith(github.ref, 'refs/heads/release/')
+        timeout-minutes: 7
+        run: |
+          set -euo pipefail
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 4173 --strictPort &
+          preview=$!
+          trap 'kill "$preview" 2>/dev/null || true' EXIT
+          curl -fsS --retry 8 --retry-connrefused --retry-delay 1 --max-time 5 http://127.0.0.1:4173/video -o /dev/null
+          LOCAL_CATALOG_UI=1 npm run audit:catalog
       - name: ${{ inputs.full_regression && 'Full browser regression' || 'Browser smoke checks' }}
         run: ${{ inputs.full_regression && 'npm run test:e2e:full' || 'npm run test:e2e:smoke' }}
       - run: npm run test:sw
