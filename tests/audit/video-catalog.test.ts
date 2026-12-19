@@ -1,3 +1,4 @@
+import { videoBaselines } from '../fixtures/videoBaselines';
 import { expect, test } from 'vitest';
 import { chromium } from '@playwright/test';
 import type { ITemplate, ITemplateCard } from '../../src/features/content-studio/materials';
@@ -80,6 +81,12 @@ test('published video templates keep their identity, timeline, model and referen
     expect(total).toBeGreaterThan(0);
     expect(cards).toHaveLength(total);
     expect(new Set(cards.map((card) => card.id)).size).toBe(total);
+    for (const { prompt, ...baseline } of videoBaselines) {
+      expect(
+        cards.find((card) => card.id === baseline.id),
+        baseline.title,
+      ).toMatchObject(baseline);
+    }
     for (const card of cards) {
       const label = 'Template ' + card.id;
       expect(card.id).toMatch(/^[1-9]\d*$/);
@@ -91,6 +98,11 @@ test('published video templates keep their identity, timeline, model and referen
         slot.getByRole('button', { name: 'Использовать шаблон ' + card.title, exact: true }).press('Enter'),
       ]);
       const item: ITemplate = await response.json();
+      const baseline = videoBaselines.find((entry) => entry.id === card.id);
+      if (baseline) {
+        expect(item, label).toMatchObject(baseline);
+        expect(item.referenceVideoSrc, label).toBeFalsy();
+      }
       expect(item, label).toMatchObject({
         id: card.id,
         title: card.title,
@@ -120,6 +132,7 @@ test('published video templates keep their identity, timeline, model and referen
       expect(draft.videoTemplateMinimum, label).toBe(minimum);
       expect(draft.templateVideoReference?.reference?.url, label).toBe(item.referenceVideoSrc);
       expect(await page.locator('#vd-draft').inputValue(), label).toBe(expected.text.replace(/\r\n?/g, '\n'));
+      if (baseline) expect(await page.locator('#vd-draft').inputValue(), label).toBe(baseline.prompt);
       if (item.referenceVideoSrc) {
         const url = new URL(item.referenceVideoSrc);
         expect(url.protocol, label).toBe('https:');

@@ -1,3 +1,4 @@
+import { videoBaselines } from '../fixtures/videoBaselines';
 import { mockApi as interceptApi } from './apiRoutes';
 import { withStudioContext } from '../../src/features/content-studio/studioAgent';
 import { catalogProvider, catalogPage, catalogResponse } from './modelCatalog';
@@ -11953,4 +11954,76 @@ for (const width of [390, 1440]) {
       expect(state.sends).toHaveLength(0);
     });
   }
+}
+
+for (const path of ['/video', '/chat']) {
+  test(
+    `Formula 1 keeps the original script, 30 seconds and photo after a template switch on ${path}`,
+    { tag: '@smoke' },
+    async ({ page }) => {
+      const { state } = await templateVideoSetup(page);
+      const original = readFileSync(
+        new URL('../fixtures/formula-one-original.txt', import.meta.url),
+        'utf8',
+      ).trimEnd();
+      const [formula, freeze] = videoBaselines;
+      const items = [{ ...formula, prompt: original }, freeze].map((item) => ({
+        ...templates.find((template) => template.title === item.title),
+        ...item,
+        fields: {},
+        tags: [],
+      }));
+      await page.route('**/genfactory/api/template?*', (route) =>
+        route.fulfill({ json: pagination(items.map(({ prompt, ...card }) => card)) }),
+      );
+      for (const item of items) {
+        await page.route('**/genfactory/api/template/' + item.id, (route) => route.fulfill({ json: item }));
+      }
+      await page.goto(path);
+      const direct = path === '/video';
+      if (!direct) await page.getByRole('button', { name: 'Видео', exact: true }).first().click();
+      const draft = page.locator(direct ? '#vd-draft' : '#cw-draft');
+      await applyVideoTemplate(page, path, freeze.title);
+      await expect(draft).toHaveValue(freeze.prompt);
+      await applyVideoTemplate(page, path, formula.title);
+      await expect(draft).toHaveValue(original);
+      if (direct) await page.locator('.img-settings .cw-plus').click();
+      else await page.getByRole('button', { name: 'Добавить файл', exact: true }).click();
+      await selectLibraryFile(page, file.name);
+      await expect(page.locator('.composer-attachment')).toHaveCount(1);
+      await expect
+        .poll(() => page.evaluate(() => JSON.stringify(localStorage)))
+        .toContain('hesitation has a price');
+      await page.reload();
+      await expect(draft).toHaveValue(original);
+      await expect(page.locator('.composer-attachment')).toHaveCount(1);
+      await page
+        .getByRole('button', { name: direct ? 'Собрать видео' : 'Отправить запрос', exact: true })
+        .click();
+      await expect.poll(() => state.tasks.length + state.sends.length).toBe(1);
+      const reference = [{ type: 'FILE', id: file.id }];
+      if (direct) {
+        expect(state.tasks[0]).toMatchObject({
+          model: formula.model.provider,
+          options: { model: formula.model.model, duration: 30, aspectRatio: '16:9' },
+          task: { prompt: original, referenceMode: 'references', references: reference },
+        });
+        expect(state.tasks[0].task.references).toEqual(reference);
+      } else {
+        expect(state.sends[0].text).toBe(original);
+        expect(state.sends[0].references).toEqual(reference);
+        expect(state.sends[0].settings.tools).toContainEqual(
+          expect.objectContaining({
+            uid: 'VIDEO',
+            settings: expect.objectContaining({
+              model: formula.model,
+              isLockSelection: true,
+              referenceMode: 'references',
+              options: expect.objectContaining({ duration: 30, aspectRatio: '16:9' }),
+            }),
+          }),
+        );
+      }
+    },
+  );
 }
