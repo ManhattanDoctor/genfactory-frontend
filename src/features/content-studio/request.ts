@@ -1,6 +1,11 @@
 import '../../lib/transport-polyfills';
 import { ObjectUtil } from '@ts-core/common';
-import { videoInputOptions, videoReferenceMode, type VideoReferenceMode } from '../catalog/videoInputs';
+import {
+  supportsWanRatio,
+  videoInputOptions,
+  videoReferenceMode,
+  type VideoReferenceMode,
+} from '../catalog/videoInputs';
 import { ratioSizes } from './controls';
 import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import {
@@ -40,6 +45,7 @@ export function resolveMediaOptions(
       throw new Error('Эта модель не поддерживает настройку звука.');
   }
   if (
+    (options.aspectRatio === 'auto' && supportsWanRatio(model)) ||
     followsReferenceRatio(
       model,
       fileCount,

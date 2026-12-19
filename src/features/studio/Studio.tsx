@@ -25,6 +25,7 @@ import type { ReactElement } from 'react';
 import {
   videoInputOptions,
   videoReferenceMode,
+  supportsWanRatio,
   supportsVideoReferences,
   videoReferenceError,
   validateVideoReferenceMetadata,
@@ -771,7 +772,15 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const cleanOptions = Object.fromEntries(
     Object.entries(options).filter(([name, v]) => visibleOptions.has(name) && v !== undefined && v !== ''),
   );
-  if (model && followsReferenceRatio(model, videoReferences.length)) delete cleanOptions.aspectRatio;
+  const imageRatio =
+    typeof cleanOptions.aspectRatio === 'string' && videoReferences[0]?.type !== 'VIDEO'
+      ? cleanOptions.aspectRatio
+      : undefined;
+  if (
+    followsReferenceRatio(model, videoReferences.length) ||
+    (supportsWanRatio(model) && cleanOptions.aspectRatio === 'auto')
+  )
+    delete cleanOptions.aspectRatio;
 
   const fileReferences = [
     ...(publicReference
@@ -788,6 +797,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             Array.isArray(options.frameImages) &&
             options.frameImages.length === references.length &&
             options.frameImages.every((frame, index) => frame.url === references[index].path),
+          imageRatio,
         )
       : undefined;
   const generationClosed = useGenerationClosed();

@@ -11768,3 +11768,38 @@ test('maintenance pauses generation without losing or sending the draft', async 
   expect(state.creates).toHaveLength(0);
   expect(state.sends).toHaveLength(0);
 });
+
+for (const width of [1440, 390]) {
+  for (const ratio of ['16:9', 'auto']) {
+    test(`Wan history photo uses ${ratio} at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      const { state } = await templateVideoSetup(page);
+      const conversation = savedConversation();
+      const model = { provider: 'OPEN_ROUTER_VIDEO', model: 'alibaba/wan-3.0' };
+      conversation.options.tools = [
+        { uid: 'VIDEO', settings: { model, options: { aspectRatio: '9:16' }, isLockSelection: true } },
+      ];
+      state.conversations.push(conversation);
+      state.messages.set(101, [
+        { id: 1, role: 'USER', text: 'Оживи фото', files: [file], createdDate: file.createdDate },
+      ]);
+      await page.goto('/chat?conversation=101');
+      await expect(page.getByText('Оживи фото', { exact: true }).first()).toBeVisible({ timeout: 30000 });
+      await page.locator('.image-aspect-trigger').click();
+      await page.locator(`input[type=radio][value="${ratio}"]`).locator('..').click();
+      await page.keyboard.press('Escape');
+      await page.locator('#cw-draft').fill('Теперь с большим количеством противников');
+      await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+      await expect.poll(() => state.sends.length).toBe(1);
+      const { settings, references } = state.sends[0];
+      expect(references).toEqual([]);
+      expect(settings.tools[0]).toMatchObject({ uid: 'VIDEO', settings: { model, isLockSelection: true } });
+      const options = settings.tools[0].settings.options;
+      if (ratio === 'auto') expect(options).not.toHaveProperty('aspectRatio');
+      else expect(options.aspectRatio).toBe(ratio);
+      expect(settings.instructions).toContain(
+        `Режим видеореференсов: ${ratio === 'auto' ? 'frames' : 'references'}.`,
+      );
+    });
+  }
+}

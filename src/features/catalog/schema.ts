@@ -113,6 +113,6 @@ export function followsReferenceRatio(
     (model.reference.model === 'x-ai/grok-imagine-video-1.5-lite' ||
       (model.reference.model === 'alibaba/wan-3.0' &&
         mode !== 'references' &&
-        (mode === 'frames' || !model.schema.properties?.options?.properties?.inputReferences)))
+        ((count > 1 && mode === 'frames') || !model.schema.properties?.options?.properties?.inputReferences)))
   );
 }

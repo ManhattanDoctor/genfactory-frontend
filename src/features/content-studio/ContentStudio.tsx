@@ -1356,6 +1356,7 @@ export function ContentStudio(): ReactElement {
         extraOptions: modelOptions[modelKey(model)],
       },
       references.length,
+      publicReference?.type || attachments[0]?.saved?.type,
     );
     try {
       const options = resolveMediaOptions(model, mode, references.length, values, referenceMode);

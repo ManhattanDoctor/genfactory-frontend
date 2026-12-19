@@ -2,11 +2,22 @@ import { formatNumber } from '../../lib/formatNumber';
 import type { IModelDescription, IGnosisFile } from '../../lib/types';
 
 export type VideoReferenceMode = 'frames' | 'references';
+export function supportsWanRatio(model?: IModelDescription): boolean {
+  return (
+    model?.reference.provider === 'OPEN_ROUTER_VIDEO' &&
+    model.reference.model === 'alibaba/wan-3.0' &&
+    !!model.schema.properties?.options?.properties?.inputReferences
+  );
+}
+
 export function videoReferenceMode(
   model: IModelDescription,
   count: number,
   frames = false,
+  imageRatio?: string,
 ): VideoReferenceMode {
+  if (count <= 1 && imageRatio && supportsWanRatio(model))
+    return imageRatio === 'auto' ? 'frames' : 'references';
   const properties = model.schema.properties?.options?.properties;
   return !frames && count > 0 && properties?.inputReferences ? 'references' : 'frames';
 }

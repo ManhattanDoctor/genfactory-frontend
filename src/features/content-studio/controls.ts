@@ -1,3 +1,4 @@
+import { supportsWanRatio } from '../catalog/videoInputs';
 import { optionFields } from '../catalog/schema';
 import type { IModelDescription, ISchema, MediaKind } from '../../lib/types';
 
@@ -42,7 +43,11 @@ export function ratioSizes(model?: IModelDescription): Map<string, string> {
 
 export function modelRatios(model?: IModelDescription, savedSize?: unknown): string[] {
   const field = model?.schema.properties?.options?.properties?.aspectRatio;
-  if (field) return choices(field, suggestedRatios);
+  if (field) {
+    const ratios = choices(field, suggestedRatios);
+    if (supportsWanRatio(model) && !ratios.includes('auto')) ratios.push('auto');
+    return ratios;
+  }
   const sizes = ratioSizes(model);
   if (typeof savedSize === 'string' && model?.schema.properties?.options?.properties?.size)
     sizes.set(sizeRatio(savedSize), savedSize);

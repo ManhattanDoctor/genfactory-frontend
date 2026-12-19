@@ -69,8 +69,13 @@ describe('video selected references', () => {
   });
 });
 
-it('Wan references keep the chosen aspect ratio while frame conditioning follows the first image', () => {
+it('Wan switches a single photo to references for a fixed ratio and keeps explicit frame pairs', () => {
   const wan = { ...seedance, reference: { provider: 'OPEN_ROUTER_VIDEO', model: 'alibaba/wan-3.0' } };
+  expect(followsReferenceRatio(wan, 1, 'frames')).toBe(false);
+  expect(videoReferenceMode(wan, 1, true, '16:9')).toBe('references');
+  expect(videoReferenceMode(wan, 1, false, 'auto')).toBe('frames');
+  expect(videoReferenceMode(wan, 2, true, '16:9')).toBe('frames');
+  expect(videoReferenceMode(seedance, 1, true, '16:9')).toBe('frames');
   expect(followsReferenceRatio(wan, 4)).toBe(false);
   expect(followsReferenceRatio(wan, 2, 'frames')).toBe(true);
 });
