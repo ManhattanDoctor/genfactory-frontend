@@ -92,6 +92,10 @@ export interface IGnosisFile {
   origin?: {
     kind: 'UPLOAD' | 'GENERATION' | 'PROCESSING';
     generation?: IFileGeneration;
+    videoWarnings?: {
+      aspectRatio?: { expected: string; actual: string; sourceFrame?: boolean };
+      duration?: { expected: number; actual: number; supportedDurations?: number[] };
+    };
     operationId?: string;
     sourceFileIds?: number[];
     groupFallback?: boolean;

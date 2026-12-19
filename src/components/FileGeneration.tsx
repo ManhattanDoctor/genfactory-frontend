@@ -1,3 +1,4 @@
+import { VideoResultNotice } from './VideoResultNotice';
 import { formatNumber } from '../lib/formatNumber';
 import { showNotification } from './Notification';
 import { LoadingIndicator } from './LoadingIndicator';
@@ -128,6 +129,7 @@ export function GenerationDetails({
   ];
   return (
     <section ref={details} className="file-generation" aria-label="Параметры генерации">
+      <VideoResultNotice file={file} />
       <div className="file-generation-model">
         <span className="file-generation-label">Модель</span>
         <strong>{modelName}</strong>

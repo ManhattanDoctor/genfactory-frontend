@@ -11910,3 +11910,47 @@ for (const [modelId, hint] of [
     });
   }
 }
+
+for (const width of [390, 1440]) {
+  for (const route of ['video', 'chat']) {
+    test(`video result warnings in ${route} at ${width}px`, { tag: '@smoke' }, async ({ page }, testInfo) => {
+      await page.setViewportSize({ width, height: 900 });
+      const state = await mockApi(page);
+      state.conversations.push(savedConversation(95));
+      const result = {
+        ...file,
+        type: 'VIDEO',
+        mime: 'video/mp4',
+        path: '/test-video.mp4',
+        origin: {
+          kind: 'GENERATION' as const,
+          videoWarnings: {
+            aspectRatio: { expected: '16:9', actual: '9:16', sourceFrame: true },
+            duration: {
+              expected: 30,
+              actual: 8,
+              supportedDurations: Array.from({ length: 29 }, (_, i) => i + 2),
+            },
+          },
+        },
+      };
+      state.messages.set(95, [
+        { id: 315, role: 'USER', text: 'Создай видео', createdDate: file.createdDate },
+        { id: 316, role: 'ASSISTANT', text: 'Ролик готов', files: [result], createdDate: file.createdDate },
+      ]);
+      await page.goto(`/${route}?conversation=95`);
+      const notice = page.getByRole('status', { name: 'Отличия от настроек видео' });
+      await expect(notice).toBeVisible();
+      await expect(notice).toContainText('9:16 вместо 16:9');
+      await expect(notice).toContainText('пропорции первого кадра');
+      await expect(notice).toContainText('8 с вместо 30 с');
+      await expect(notice).toContainText('от 2 до 30 с');
+      await expect(notice).toContainText('Точная причина неизвестна');
+      await notice.scrollIntoViewIfNeeded();
+      await expect(notice).toBeInViewport();
+      expect(await notice.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+      await page.screenshot({ path: testInfo.outputPath('result.png') });
+      expect(state.sends).toHaveLength(0);
+    });
+  }
+}

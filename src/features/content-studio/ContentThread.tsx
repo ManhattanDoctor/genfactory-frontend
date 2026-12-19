@@ -1,3 +1,4 @@
+import { VideoResultNotice } from '../../components/VideoResultNotice';
 import { formatNumber } from '../../lib/formatNumber';
 import { needsPersonalTopUp } from '../../lib/errorMessages';
 import { openConversationTopUp } from '../../lib/topUp';
@@ -278,6 +279,9 @@ export function ContentThread({
                     </button>
                   ),
                 )}
+                {files.map((file) => (
+                  <VideoResultNotice key={file.id} file={file} />
+                ))}
                 {files.some((file) => file.origin?.groupFallback) && (
                   <p role="status">{GROUP_FALLBACK_NOTICE}</p>
                 )}

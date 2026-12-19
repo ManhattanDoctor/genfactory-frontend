@@ -1,3 +1,4 @@
+import { VideoResultNotice } from '../../components/VideoResultNotice';
 import { VideoInputPolicy, type VideoReferenceMode } from '../catalog/VideoInputPolicy';
 import { formatNumber } from '../../lib/formatNumber';
 import { observeComposerPanelRoom } from '../../components/observeComposerPanelRoom';
@@ -490,6 +491,7 @@ export function MediaWorkspace({
           >
             <Media file={file} />
           </button>
+          <VideoResultNotice file={file} />
           {file.origin?.groupFallback && <p role="status">{GROUP_FALLBACK_NOTICE}</p>}
           <FileActions file={file} repeatDisabled={busy} onRepeat={() => repeatFile(file)} />
         </article>
