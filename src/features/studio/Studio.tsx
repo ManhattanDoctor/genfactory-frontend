@@ -772,10 +772,6 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const cleanOptions = Object.fromEntries(
     Object.entries(options).filter(([name, v]) => visibleOptions.has(name) && v !== undefined && v !== ''),
   );
-  const imageRatio =
-    typeof cleanOptions.aspectRatio === 'string' && videoReferences[0]?.type !== 'VIDEO'
-      ? cleanOptions.aspectRatio
-      : undefined;
   if (
     followsReferenceRatio(model, videoReferences.length) ||
     (supportsWanRatio(model) && cleanOptions.aspectRatio === 'auto')
@@ -794,10 +790,10 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           model,
           videoReferences.length,
           !publicReference &&
+            references.length > 0 &&
             Array.isArray(options.frameImages) &&
             options.frameImages.length === references.length &&
             options.frameImages.every((frame, index) => frame.url === references[index].path),
-          imageRatio,
         )
       : undefined;
   const generationClosed = useGenerationClosed();

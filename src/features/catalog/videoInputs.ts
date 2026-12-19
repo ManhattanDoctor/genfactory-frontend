@@ -14,10 +14,8 @@ export function videoReferenceMode(
   model: IModelDescription,
   count: number,
   frames = false,
-  imageRatio?: string,
 ): VideoReferenceMode {
-  if (count <= 1 && imageRatio && supportsWanRatio(model))
-    return imageRatio === 'auto' ? 'frames' : 'references';
+  if (supportsWanRatio(model)) return frames ? 'frames' : 'references';
   const properties = model.schema.properties?.options?.properties;
   return !frames && count > 0 && properties?.inputReferences ? 'references' : 'frames';
 }

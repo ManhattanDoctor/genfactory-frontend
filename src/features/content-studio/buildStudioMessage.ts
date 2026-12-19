@@ -61,7 +61,6 @@ export function studioMediaInput(
     'model' | 'controls' | 'duration' | 'extraOptions' | 'restoredGeneration' | 'sourceAttachments'
   > & { mode: 'image' | 'video' },
   fileCount: number,
-  firstType?: string,
 ) {
   const { effectiveRatio, ratioOptions, effectiveQuality, modelProperties, audioValues, effectiveSound } =
     controls;
@@ -74,14 +73,12 @@ export function studioMediaInput(
   const preservedSize = typeof originalSize === 'string' && sizeRatio(originalSize) === effectiveRatio;
   const referenceMode =
     mode === 'video'
-      ? supportsWanRatio(model) && fileCount <= 1 && firstType !== 'VIDEO'
-        ? videoReferenceMode(model, fileCount, false, effectiveRatio)
-        : restoredGeneration?.referenceMode ||
-          videoReferenceMode(
-            model,
-            fileCount,
-            sourceAttachments.some((file) => !!file.slot),
-          )
+      ? (!supportsWanRatio(model) && restoredGeneration?.referenceMode) ||
+        videoReferenceMode(
+          model,
+          fileCount,
+          sourceAttachments.some((file) => !!file.slot),
+        )
       : undefined;
   const qualityKey = qualityKeyFor(model, mode);
   return {
@@ -199,10 +196,11 @@ export async function buildStudioMessage({
         sourceAttachments,
       },
       media.length,
-      media[0]?.type,
     );
     const options = mediaOptions(model, mode, prompt, media, values, referenceMode);
     const tool = toolSettings(mode, model, options);
+    if (tool.settings && supportsWanRatio(model) && referenceMode)
+      tool.settings.referenceMode = referenceMode;
     tools = [tool];
     body = createMessageBody(
       prompt,

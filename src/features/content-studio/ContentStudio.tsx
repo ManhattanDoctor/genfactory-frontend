@@ -1012,8 +1012,8 @@ export function ContentStudio(): ReactElement {
           type: source.mime,
           saved: source,
           ...(target === 'video' &&
-          Array.isArray(generation.options.frameImages) &&
-          generation.options.frameImages.length
+          (generation.referenceMode === 'frames' ||
+            (Array.isArray(generation.options.frameImages) && generation.options.frameImages.length))
             ? { slot: index === 0 ? ('start' as const) : ('end' as const) }
             : {}),
         })),
@@ -1356,7 +1356,6 @@ export function ContentStudio(): ReactElement {
         extraOptions: modelOptions[modelKey(model)],
       },
       references.length,
-      publicReference?.type || attachments[0]?.saved?.type,
     );
     try {
       const options = resolveMediaOptions(model, mode, references.length, values, referenceMode);
@@ -1830,7 +1829,6 @@ export function ContentStudio(): ReactElement {
                           url: file.path,
                           type: file.mime,
                           saved: file,
-                          ...(kind === 'video' && file.type === 'IMAGE' ? { slot: 'start' as const } : {}),
                         },
                       ]);
                       textarea.current?.focus();

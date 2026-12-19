@@ -11797,9 +11797,46 @@ for (const width of [1440, 390]) {
       const options = settings.tools[0].settings.options;
       if (ratio === 'auto') expect(options).not.toHaveProperty('aspectRatio');
       else expect(options.aspectRatio).toBe(ratio);
-      expect(settings.instructions).toContain(
-        `Режим видеореференсов: ${ratio === 'auto' ? 'frames' : 'references'}.`,
-      );
+      expect(settings.tools[0].settings.referenceMode).toBe('references');
+      expect(settings.instructions).toContain('Режим видеореференсов: references.');
     });
   }
 }
+
+test('Wan honors an explicitly selected start frame in Studio', async ({ page }) => {
+  const { state } = await templateVideoSetup(page);
+  const conversation = savedConversation();
+  conversation.options.tools = [
+    {
+      uid: 'VIDEO',
+      settings: {
+        model: { provider: 'OPEN_ROUTER_VIDEO', model: 'alibaba/wan-3.0' },
+        options: { aspectRatio: '16:9' },
+        isLockSelection: true,
+      },
+    },
+  ];
+  state.conversations.push(conversation);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto('/chat?conversation=101');
+  await expect(page.locator('.image-aspect-trigger')).toBeVisible({ timeout: 30000 });
+  await page.getByRole('button', { name: 'Шаблоны и настройки', exact: true }).click();
+  await page.getByRole('tab', { name: /^Настройки/ }).click();
+  await page.getByRole('button', { name: /Начальный кадр/ }).click();
+  await page.getByRole('button', { name: 'Выбрать начальный кадр', exact: true }).click();
+  await page.getByRole('button', { name: 'Из библиотеки', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Библиотека' })
+    .getByRole('heading', { name: 'Test result', exact: true })
+    .click();
+  await expect(page.getByRole('button', { name: /Начальный кадр Test result/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Закрыть шаблоны и настройки', exact: true }).click();
+  await page.locator('#cw-draft').fill('Оживи начальный кадр');
+  await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+  await expect.poll(() => state.sends.length).toBe(1);
+  const { settings, references } = state.sends[0];
+  expect(references).toEqual([{ type: 'FILE', id: file.id }]);
+  expect(settings.tools[0].settings.referenceMode).toBe('frames');
+  expect(settings.tools[0].settings.options).not.toHaveProperty('aspectRatio');
+  expect(settings.instructions).toContain('Режим видеореференсов: frames.');
+});

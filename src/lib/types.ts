@@ -200,6 +200,7 @@ export interface IToolConnection {
     model: IModelDescription['reference'];
     options?: Record<string, unknown>;
     isLockSelection?: boolean;
+    referenceMode?: 'frames' | 'references';
   };
 }
 export interface IToolDescription {
