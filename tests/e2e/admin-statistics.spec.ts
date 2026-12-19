@@ -181,3 +181,64 @@ for (const allowed of [false, true]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   });
 }
+
+for (const width of [390, 1440]) {
+  test('notification links open the exact event and order at width ' + width, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockSession(page, 'admin-note');
+    await page.routeWebSocket('**/socket.io/**', () => {});
+    let allowed = true;
+    let reads = 0;
+    await mockApi(page, (route) => {
+      const path = new URL(route.request().url()).pathname;
+      if (path === '/genfactory/api/session')
+        return route.fulfill({
+          json: {
+            user: { id: 8 },
+            balances: {},
+            groups: [],
+            resources: {
+              gnosis: allowed ? [{ name: 'payment-transaction', scopes: ['list'] }] : [],
+              genfactory: [{ name: 'template', scopes: ['edit'] }],
+            },
+          },
+        });
+      if (path.startsWith('/genfactory/api/admin/notification/')) {
+        reads++;
+        return route.fulfill({
+          json: {
+            createdDate: '2026-12-19T13:12:00Z',
+            ...(path.endsWith('/42')
+              ? {
+                  message: '🔴 Отклонения видео\nГотово — 5, ошибок — 1',
+                  outcomes: [{ source: '305', version: 7, duration: 1, aspect: 2, succeeded: 5 }],
+                }
+              : {
+                  message: '🔴 Задержка зачисления',
+                  orderId: 'fa0c2731-62a8-4ee3-bf98-a9dd66c45f91',
+                  creditedDate: '2026-12-19T13:16:00Z',
+                }),
+          },
+        });
+      }
+      return route.fulfill({ json: { items: [], pages: 0, total: 0 } });
+    });
+    const check = async () =>
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.goto('/admin/statistics?notification=42');
+    await expect(page.getByRole('link', { name: 'Открыть шаблон №305' })).toHaveAttribute(
+      'href',
+      '/admin/templates/305',
+    );
+    await expect(page.getByText('№305 · версия 7')).toBeVisible();
+    await check();
+    await page.goto('/admin/statistics?notification=43');
+    await expect(page.getByText(/Заказ fa0c2731/)).toBeVisible();
+    await expect(page.getByText(/16:16:00 МСК/)).toBeVisible();
+    await check();
+    allowed = false;
+    await page.goto('/admin/statistics?notification=44');
+    await expect(page.getByText('Нет доступа к аналитике.')).toBeVisible();
+    expect(reads).toBe(2);
+  });
+}

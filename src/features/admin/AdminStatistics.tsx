@@ -1,3 +1,5 @@
+import { NotificationDetails } from './NotificationDetails';
+import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useSearchOptions } from '../../components/useSearchOptions';
 import type { StatisticsGroup } from '../../../.gnosis-client/api/payment';
@@ -12,6 +14,13 @@ import '../account/account.css';
 type Report = 'all' | 'user' | 'group';
 
 export default function AdminStatistics({ session, userId }: { session: string; userId: number }) {
+  const [params] = useSearchParams();
+  const id = params.get('notification');
+  if (id !== null) return <NotificationDetails id={id} session={session} />;
+  return <Statistics session={session} userId={userId} />;
+}
+
+function Statistics({ session, userId }: { session: string; userId: number }) {
   const { hasPermission } = useAuth();
   const [report, setReport] = useState<Report>('all');
   const [input, setInput] = useState('');

@@ -908,3 +908,18 @@
     font-size: 16px;
   }
 }
+
+.account-page .notification-details {
+  display: grid;
+  gap: 16px;
+  overflow-wrap: anywhere;
+}
+.notification-details .button {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+}
+.notification-details .notification-lines {
+  white-space: pre-line;
+  line-height: 1.55;
+}
