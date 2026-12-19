@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "test": "vitest run",
+    "audit:catalog": "vitest run --config vitest.catalog.config.ts",
     "test:e2e": "playwright test --grep @smoke",
     "test:e2e:full": "playwright test",
     "typecheck": "tsc -b",

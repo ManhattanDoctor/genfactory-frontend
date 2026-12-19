@@ -40,7 +40,7 @@ interface StudioMessageOptions {
   picked: ITemplate[];
   settings: Record<string, string>;
   duration: number;
-  shape: string;
+  shape?: string;
   extraOptions?: Record<string, unknown>;
   brandRules: string;
   restoredGeneration?: IFileGeneration;
@@ -151,7 +151,7 @@ export async function buildStudioMessage({
           ...creative,
         ]
       : []),
-    ...(mode === 'video'
+    ...(mode === 'video' && shape
       ? [
           `Структура: ${shape}. Это настройка текущего запуска; она важнее структуры шаблона, готового сценария и предыдущих сообщений.`,
           shape === 'Один кадр'

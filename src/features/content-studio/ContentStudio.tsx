@@ -208,7 +208,7 @@ export function ContentStudio(): ReactElement {
   const [imageQuality, setImageQuality] = useState('');
   const [durationOverride, setDuration] = useState(0);
   const [sound, setSound] = useState('');
-  const [shape, setShape] = useState('Один кадр');
+  const [shape, setShape] = useState('');
   const [picked, setPicked] = useState<ITemplateCard[]>([]);
   const [attachments, setAttachments] = useState<IAttachment[]>([]);
   const [templateVideoReference, setTemplateVideoReference] = useState<ITemplateVideoReference>();
@@ -222,6 +222,7 @@ export function ContentStudio(): ReactElement {
   const [library, setLibrary] = useState<{ scope: string; slot?: 'start' | 'end' }>();
   const [appliedTemplate, setAppliedTemplate] = useState('');
   const [templateId, setTemplateId] = useState('');
+  const videoShape = shape || (templateId || picked.length ? undefined : 'Один кадр');
   const [composerTemplate, setComposerTemplate] = useState<ComposerTemplate>();
   const currentTemplate = useMemo(
     () => (templates as ITemplateCard[]).find((item) => item.id === templateId && item.kind === mode),
@@ -502,7 +503,7 @@ export function ContentStudio(): ReactElement {
     (mode === 'video' &&
       (((!model || !!modelProperties.duration) && duration !== controls.defaults.duration) ||
         (soundOptions.length > 0 && effectiveSound !== controls.defaults.sound) ||
-        shape !== 'Один кадр' ||
+        !!shape ||
         attachments.some((file) => file.slot)));
   function resetSettings(): void {
     setWriter(SCRIPT_WRITER_ENABLED);
@@ -519,7 +520,7 @@ export function ContentStudio(): ReactElement {
     if (mode === 'video') {
       setDuration(0);
       setSound('');
-      setShape('Один кадр');
+      setShape('');
       setAttachments((current) => current.filter((file) => !file.slot));
       setFrameMenu(undefined);
       setFrameSlot(undefined);
@@ -752,7 +753,7 @@ export function ContentStudio(): ReactElement {
       if (typeof saved.imageQuality === 'string') setImageQuality(saved.imageQuality);
       if (typeof saved.duration === 'number' && Number.isFinite(saved.duration)) setDuration(saved.duration);
       if (['', 'Без звука', 'Со звуком'].includes(saved.sound)) setSound(saved.sound);
-      if (['Один кадр', 'Набор сцен'].includes(saved.shape)) setShape(saved.shape);
+      setShape(['Один кадр', 'Набор сцен'].includes(saved.shape) ? saved.shape : '');
       setAppliedTemplate(
         !removedPresentation && typeof saved.appliedTemplate === 'string' ? saved.appliedTemplate : '',
       );
@@ -975,7 +976,7 @@ export function ContentStudio(): ReactElement {
       setWriter(false);
       setBrand(false);
       setPicked([]);
-      setShape('Один кадр');
+      setShape('');
       setSettings({
         ...initialStudioValue.current.settings,
         ...(typeof generation.options.resolution === 'string'
@@ -1229,7 +1230,7 @@ export function ContentStudio(): ReactElement {
         picked: preparedTemplates,
         settings,
         duration,
-        shape,
+        shape: videoShape,
         brandRules: brand && prefs.value.brand ? prefs.value.brand : '',
         restoredGeneration,
         startsFresh: !work.id || !!restoredGeneration || templateStartsFresh,
@@ -1383,7 +1384,7 @@ export function ContentStudio(): ReactElement {
         duration,
         generateAudio: effectiveSound === 'Со звуком',
       }}
-      shape={shape === 'Набор сцен' ? 'sequence' : 'single'}
+      shape={videoShape === 'Набор сцен' ? 'sequence' : videoShape ? 'single' : 'template'}
       onShape={(value) => {
         studioDraft.changed();
         setShape(value === 'sequence' ? 'Набор сцен' : 'Один кадр');

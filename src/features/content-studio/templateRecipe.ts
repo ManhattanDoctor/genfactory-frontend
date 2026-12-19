@@ -38,7 +38,7 @@ export function templateDuration(text: string): number | undefined {
 }
 export function adaptTemplateDuration(text: string, duration: number): string {
   const original = templateDuration(text);
-  if (!original || !Number.isFinite(duration) || duration <= 0) return text;
+  if (!original || original === duration || !Number.isFinite(duration) || duration <= 0) return text;
   const scale = (value: string) => String(Math.round(((Number(value) * duration) / original) * 1000) / 1000);
   return text
     .replace(

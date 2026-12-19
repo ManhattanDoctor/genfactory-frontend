@@ -91,8 +91,26 @@ jobs:
         run: |
           set -euo pipefail
           curl -fsS --retry 3 --max-time 10 https://genfactory.gnosisai.ru/genfactory-sw.js | grep -Fx "const VERSION = \"$GITHUB_SHA\";"
+  catalog:
+    needs: deploy
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell chromium
+      - name: Check published video templates on genfactory.gnosisai.ru
+        run: npm run audit:catalog
   tag:
-    needs: [build, deploy]
+    needs: [build, deploy, catalog]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

@@ -4617,6 +4617,9 @@ test('content studio adapts a multi-shot template to the selected continuous tak
     .locator('.cw-card')
     .filter({ has: page.locator('.studio-template-caption', { hasText: 'Macro: detail and texture' }) });
   await card.locator('.cw-template-open').click();
+  await page.locator('.image-aspect-trigger').click();
+  await page.getByRole('radio', { name: 'Один кадр', exact: true }).locator('..').click();
+  await page.keyboard.press('Escape');
   const fields = page.getByRole('group', { name: 'Параметры шаблона' });
   await fields.getByLabel('Название вашего продукта').fill('Синяя чашка');
   await fields.getByLabel('KEY_DETAILS').fill('Матовая глазурь');
@@ -9649,15 +9652,26 @@ test('undersized video references are blocked before a paid request', async ({ p
   expect(state.tasks[0].task.fileIds).toBeUndefined();
 });
 
-test('chat video template selects Wan and keeps the updated identity instructions', async ({ page }) => {
-  await mockApi(page);
-  await page.goto('/chat');
-  await page.getByRole('button', { name: 'Видео', exact: true }).first().click();
-  await applyVideoTemplate(page, '/chat', 'Послание в объектив');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await expect(page.locator('#cw-draft')).toHaveValue(/Герой - тот, кто на загруженном фото/);
-  await expect(page.getByRole('button', { name: /^Модель:/ })).toContainText('Wan');
-});
+test(
+  'chat video template selects Wan and keeps the updated identity instructions',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    const state = await mockApi(page);
+    await page.goto('/chat');
+    await page.getByRole('button', { name: 'Видео', exact: true }).first().click();
+    await applyVideoTemplate(page, '/chat', 'Послание в объектив');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.locator('#cw-draft')).toHaveValue(/^Duration: 18-second video/);
+    await expect(page.locator('#cw-draft')).toHaveValue(/Герой - тот, кто на загруженном фото/);
+    await expect(page.getByRole('button', { name: /^Модель:/ })).toContainText('Wan');
+    await page.getByRole('button', { name: 'Добавить файл', exact: true }).click();
+    await selectLibraryFile(page, file.name);
+    await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+    await expect.poll(() => state.sends.length).toBe(1);
+    expect(state.sends[0].settings.instructions ?? '').not.toContain('Структура: Один кадр');
+    expect(state.sends[0].settings.tools[0].settings.options.duration).toBe(18);
+  },
+);
 
 async function templateVideoSetup(page: Page) {
   page.setDefaultTimeout(20000);
@@ -10084,7 +10098,7 @@ test('long image history keeps pagination and the shared viewer working', async 
 });
 
 for (const path of ['/video', '/chat']) {
-  test(`video templates follow the chosen duration and stay editable on ${path}`, async ({ page }) => {
+  test(`video templates restore their duration and stay editable on ${path}`, async ({ page }) => {
     const { state } = await templateVideoSetup(page);
     await page.route(/\.mp4(?:\?|$)/, (route) => route.abort());
     await page.goto(path);
@@ -10099,9 +10113,9 @@ for (const path of ['/video', '/chat']) {
     await page.keyboard.press('Escape');
     await applyVideoTemplate(page, path, 'Замена персонажа в танце');
     await trigger.click();
-    await expect(draft).toHaveValue(/^Duration: 6-second video\./);
-    await page.getByRole('button', { name: 'Увеличить длительность' }).click();
-    await expect(draft).toHaveValue(/^Duration: 8-second video\./);
+    await expect(draft).toHaveValue(/^Duration: 15-second video\./);
+    await page.getByRole('button', { name: 'Уменьшить длительность' }).click();
+    await expect(draft).toHaveValue(/^Duration: 10-second video\./);
     expect(state.tasks).toHaveLength(0);
     expect(state.sends).toHaveLength(0);
   });

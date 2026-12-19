@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import cards from './fixtures/legacy-templates/templates.json';
-import { loadTemplate } from '../src/features/content-studio/templateCatalog';
+import {
+  fitTemplateDuration,
+  resolveTemplateDuration,
+} from '../src/features/content-studio/templateDuration';
+import { loadTemplate, savedTemplateId } from '../src/features/content-studio/templateCatalog';
 import { PromptTemplate } from '../src/features/content-studio/PromptTemplate';
 import {
   prepareComposerTemplate,
@@ -127,6 +131,25 @@ it('uses Wan 3.0 for every video template without prescribing an image model', (
     expect(item).toHaveProperty('model', { provider: 'OPEN_ROUTER_VIDEO', model: 'alibaba/wan-3.0' });
   for (const item of templates.filter((item) => item.kind !== 'video'))
     expect(item).not.toHaveProperty('model');
+});
+
+it('preserves every video timeline after catalog ID migration regardless of the previous form duration', () => {
+  const model = {
+    name: 'Wan 3.0',
+    reference: { provider: 'OPEN_ROUTER_VIDEO', model: 'alibaba/wan-3.0' },
+    schema: {
+      properties: { options: { properties: { duration: { type: 'integer', minimum: 2, maximum: 30 } } } },
+    },
+  };
+  for (const item of templates.filter((entry) => entry.kind === 'video')) {
+    const id = savedTemplateId(item.id);
+    expect(id, item.title).toMatch(/^[1-9]\d*$/);
+    const card = { ...item, id, model: model.reference };
+    for (const previous of [8, 15, 30]) {
+      expect(resolveTemplateDuration(card, previous, model), item.title).toBe(item.recommendedDuration);
+      expect(fitTemplateDuration(card, previous, model), item.title).toEqual(card);
+    }
+  }
 });
 
 it('gives every video a recommendation consistent with its complete canonical timeline', () => {

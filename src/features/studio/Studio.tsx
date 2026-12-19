@@ -766,7 +766,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   useEffect(() => {
     if (kind === 'video') setPrompt((value) => syncTemplateDuration(value, options.duration));
   }, [kind, options.duration]);
-  const videoShape = shot.shape || (videoTemplate?.id.startsWith('video-feed-') ? 'template' : 'single');
+  const videoShape = shot.shape || (videoTemplate ? 'template' : 'single');
   const visibleOptions = new Set((model ? optionFields(model) : []).map(([name]) => name));
   const cleanOptions = Object.fromEntries(
     Object.entries(options).filter(([name, v]) => visibleOptions.has(name) && v !== undefined && v !== ''),
