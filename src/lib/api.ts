@@ -1,3 +1,4 @@
+import { generationContext } from './application';
 import type { IConfigGetDtoResponse } from '../../.gnosis-client/api/config';
 import type {
   PaymentTransactionStatistics,
@@ -241,7 +242,11 @@ export const api = {
         method: 'POST',
         signal: AbortSignal.timeout(AI_MODEL_TIMEOUT),
         outcomeHint: 'Проверьте результат перед повторной отправкой.',
-        body: JSON.stringify({ ...body, options: { ...body.options, ...(tools ? { tools } : {}) } }),
+        body: JSON.stringify({
+          ...body,
+          application: body.application ?? generationContext(),
+          options: { ...body.options, ...(tools ? { tools } : {}) },
+        }),
       },
       sid,
     );
@@ -458,7 +463,11 @@ export const api = {
         method: 'POST',
         signal: AbortSignal.timeout(AI_MODEL_TIMEOUT),
         outcomeHint: 'Проверьте историю перед повторной отправкой.',
-        body: JSON.stringify({ ...body, settings: { ...body.settings, tools } }),
+        body: JSON.stringify({
+          ...body,
+          application: body.application ?? generationContext(),
+          settings: { ...body.settings, tools },
+        }),
       },
       sid,
     ).catch((error) => {

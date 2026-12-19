@@ -3,6 +3,7 @@ import type { ITemplateVideoReference } from '../content-studio/materials';
 import type { IConversationMessage, IGnosisFile, MediaKind, IModelDescription } from '../../lib/types';
 import { displayMessageText } from './conversations';
 export interface VideoComposerTemplate extends ComposerTemplate {
+  version?: number;
   id: string;
 }
 export interface IGenerationRecipe {

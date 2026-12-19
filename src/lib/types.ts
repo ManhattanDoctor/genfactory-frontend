@@ -1,3 +1,4 @@
+import type { IApplicationContext } from '../../.gnosis-client/application';
 import type { IGroupGetDtoResponse } from '../../.gnosis-client/api/group';
 export enum FileReferenceType {
   FILE = 'FILE',
@@ -175,6 +176,7 @@ interface IPublicError {
       };
 }
 export interface ITaskRequest {
+  application?: IApplicationContext;
   payer?: import('../../.gnosis-client/group/Payer').IPayer;
   model: string;
   task: {
@@ -263,6 +265,7 @@ export interface IConversationCreate {
   isConsiderHistory: boolean;
 }
 export interface IMessageCreate {
+  application?: IApplicationContext;
   role: 'USER';
   text: string;
   references: IFileReference[];

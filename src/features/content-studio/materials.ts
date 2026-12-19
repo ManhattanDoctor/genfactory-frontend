@@ -5,6 +5,7 @@ import { videoFrames } from '../workspace/videoFrames';
 export type TemplateFields = Record<string, { labels: Record<string, string> }>;
 
 export interface ITemplate {
+  version?: number;
   id: string;
   kind: string;
   title: string;

@@ -1,3 +1,4 @@
+import { generationContext } from '../../lib/application';
 import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { conversationTopUpEvent, openPersonalTopUp } from '../../lib/topUp';
@@ -222,6 +223,7 @@ export function ContentStudio(): ReactElement {
   const [library, setLibrary] = useState<{ scope: string; slot?: 'start' | 'end' }>();
   const [appliedTemplate, setAppliedTemplate] = useState('');
   const [templateId, setTemplateId] = useState('');
+  const [templateVersion, setTemplateVersion] = useState<number>();
   const videoShape = shape || (templateId || picked.length ? undefined : 'Один кадр');
   const [composerTemplate, setComposerTemplate] = useState<ComposerTemplate>();
   const currentTemplate = useMemo(
@@ -235,6 +237,7 @@ export function ContentStudio(): ReactElement {
   function clearTemplateFields(): void {
     setComposerTemplate(undefined);
     setTemplateId('');
+    setTemplateVersion(undefined);
     setAppliedTemplate('');
   }
   const [templateStartsFresh, setTemplateStartsFresh] = useState(false);
@@ -296,6 +299,7 @@ export function ContentStudio(): ReactElement {
     templateGlowTimer.current = setTimeout(() => setTemplateGlowActive(false), 1000);
     setAppliedTemplate(item.title);
     setTemplateId(item.id);
+    setTemplateVersion(item.version);
     setComposerTemplate(prepared.slots.length ? prepared : undefined);
     setTemplateStartsFresh(true);
     setDraft(prompt);
@@ -606,6 +610,7 @@ export function ContentStudio(): ReactElement {
       restoredGeneration,
       appliedTemplate,
       templateId,
+      templateVersion,
       composerTemplate,
       templateStartsFresh,
       templateVideoReference,
@@ -635,6 +640,7 @@ export function ContentStudio(): ReactElement {
       restoredGeneration,
       appliedTemplate,
       templateId,
+      templateVersion,
       composerTemplate,
       templateStartsFresh,
       templateVideoReference,
@@ -778,6 +784,7 @@ export function ContentStudio(): ReactElement {
                 (item) => item.kind === saved.mode && item.title === saved.appliedTemplate,
               )?.id ?? ''),
       );
+      setTemplateVersion(removedPresentation || !saved.templateId ? undefined : saved.templateVersion);
       setComposerTemplate(removedPresentation ? undefined : saved.composerTemplate);
       setTemplateStartsFresh(!removedPresentation && saved.templateStartsFresh === true);
       setTemplateVideoReference(saved.templateVideoReference);
@@ -1250,6 +1257,11 @@ export function ContentStudio(): ReactElement {
       });
       if (!request) return;
       const { body, tools } = request;
+      // A single source cannot represent a mix of several templates.
+      const sources = templateId
+        ? [{ id: templateId, version: templateVersion }, ...preparedTemplates]
+        : preparedTemplates;
+      body.application = generationContext(sources.length === 1 ? sources[0] : undefined);
       body.settings.payer = payer ?? null;
       const defaults = generationSettings?.fileOutput;
       const latestMessages = work.id

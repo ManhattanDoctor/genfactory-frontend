@@ -105,6 +105,7 @@ for (const kind of ['image', 'video'] as const) {
     await send.click();
     await expect.poll(() => state.tasks.length).toBe(1);
     await expect(page.locator(kind === 'image' ? '.image-result' : '.video-result')).toHaveCount(1);
+    expect(state.tasks[0]).toHaveProperty('application', { id: 'genfactory' });
     expect(state.tasks[0].isSaveResult).toBe(true);
     expect(state.tasks[0]).not.toHaveProperty('payer');
     expect(state.tasks[0].task.prompt).toContain('Красная чашка на столе');

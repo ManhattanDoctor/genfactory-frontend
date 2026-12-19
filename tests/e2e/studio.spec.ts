@@ -11970,6 +11970,7 @@ for (const path of ['/video', '/chat']) {
       const items = [{ ...formula, prompt: original }, freeze].map((item) => ({
         ...templates.find((template) => template.title === item.title),
         ...item,
+        version: item.id === formula.id ? 7 : 3,
         fields: {},
         tags: [],
       }));
@@ -12001,6 +12002,9 @@ for (const path of ['/video', '/chat']) {
         .getByRole('button', { name: direct ? 'Собрать видео' : 'Отправить запрос', exact: true })
         .click();
       await expect.poll(() => state.tasks.length + state.sends.length).toBe(1);
+      expect(direct ? state.tasks[0] : state.sends[0]).toMatchObject({
+        application: { id: 'genfactory', source: { id: formula.id, version: 7 } },
+      });
       const reference = [{ type: 'FILE', id: file.id }];
       if (direct) {
         expect(state.tasks[0]).toMatchObject({

@@ -1,3 +1,4 @@
+import { generationContext } from '../../lib/application';
 import { VideoGenerationIntent } from '../content-studio/VideoGenerationIntent';
 import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { useGenerationClosed } from '../../components/MaintenanceNotice';
@@ -933,6 +934,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         if (!current()) return;
         const taskBody: ITaskRequest = {
           ...body,
+          application: generationContext(videoTemplate ?? { id: imageTemplateId }),
           isSaveResult: true,
           ...(payerId ? { payer: { type: PayerType.GROUP, id: payerId } } : {}),
           fileOutput: directOutput,
@@ -1111,6 +1113,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           referenceMode: body.task.referenceMode,
         };
       }
+      message.application = generationContext(videoTemplate ?? { id: imageTemplateId });
       Object.assign(message.settings, fileOutput.requestSettings);
       messageSent = true;
       const response = await send.mutateAsync({ id, body: message, sid });

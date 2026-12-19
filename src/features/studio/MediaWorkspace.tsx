@@ -421,7 +421,7 @@ export function MediaWorkspace({
 
     onTemplate('');
     onTemplateText('');
-    onComposerTemplate({ ...prepared, id: item.id });
+    onComposerTemplate({ ...prepared, id: item.id, version: item.version });
     onPrompt(prepared.text);
     setNotice('');
   };
