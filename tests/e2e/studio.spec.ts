@@ -2009,6 +2009,39 @@ test('account balance refresh uses minor units and logout succeeds locally when 
 });
 
 test(
+  'OAuth returns from first-time consent to the studio in one attempt',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await mockApi(page, false);
+    let exchanges = 0;
+    await page.route('https://sso.example.test/**', async (route) => {
+      const url = new URL(route.request().url());
+      const redirect = new URL(url.searchParams.get('redirect_uri')!);
+      await route.fulfill({
+        contentType: 'text/html; charset=utf-8',
+        body: `<form action="${redirect.origin}${redirect.pathname}">
+        <input type="hidden" name="state" value="${url.searchParams.get('state')}">
+        <input type="hidden" name="code" value="first-login">
+        <label><input type="checkbox" required>Согласие</label><button>Дальше</button>
+      </form>`,
+      });
+    });
+    await page.route('**/api/login', async (route) => {
+      exchanges++;
+      expect(route.request().postDataJSON().data.codeOrToken).toBe('first-login');
+      await route.fulfill({ json: { token: authTokens('new-session') } });
+    });
+    await page.goto('/account');
+    await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
+    await page.getByRole('checkbox', { name: 'Согласие' }).check();
+    await page.getByRole('button', { name: 'Дальше' }).click();
+    await expect(page).toHaveURL(/\/image(?:\?studio=advanced)?$/);
+    await expect(page.getByRole('link', { name: 'Мой аккаунт', exact: true })).toBeVisible();
+    expect(exchanges).toBe(1);
+  },
+);
+
+test(
   'valid OAuth callback exchanges the code once and removes it from the URL',
   { tag: '@smoke' },
   async ({ page }) => {
