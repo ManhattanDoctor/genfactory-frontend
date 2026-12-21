@@ -24,9 +24,8 @@ export function MaintenanceNotice({ children }: { children: ReactNode }): ReactE
     maintenanceService.getSnapshot,
   );
   const closed = maintenanceService.isClosed(report);
-  const time = maintenanceService.scheduledTime(report);
   const [dismissed, setDismissed] = useState(false);
-  useEffect(() => setDismissed(false), [report.status, report.startsAt]);
+  useEffect(() => setDismissed(false), [closed]);
   return (
     <GenerationClosed.Provider value={closed || interrupted}>
       {children}
@@ -40,16 +39,14 @@ export function MaintenanceNotice({ children }: { children: ReactNode }): ReactE
             Не закрывайте вкладку. Как только связь восстановится, вы сможете продолжить с того же места.
           </p>
         </Dialog>
-      ) : (closed || time) && !dismissed ? (
+      ) : closed && !dismissed ? (
         <aside className="update-notice maintenance-notice" role="status" aria-label="Обновление сервиса">
           <div className="maintenance-heading">
-            <strong>{closed ? 'Генерации на паузе' : `В ${time} начнётся обновление`}</strong>
+            <strong>Генерации на паузе</strong>
             <CloseButton onClose={() => setDismissed(true)} />
           </div>
           <p className="small muted">
-            {closed
-              ? 'Можно править черновик и смотреть историю. Отправка включится автоматически.'
-              : 'Новые генерации ненадолго приостановим. Уже запущенные задачи продолжат выполняться.'}
+            Можно править черновик и смотреть историю. Отправка включится автоматически.
           </p>
         </aside>
       ) : (

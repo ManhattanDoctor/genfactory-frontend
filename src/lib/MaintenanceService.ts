@@ -1,7 +1,5 @@
 import { MaintenanceStatus, type IMaintenance } from '../../.gnosis-client/api/config/IMaintenance';
-import type { MaintenanceSocketClient } from '../features/realtime/MaintenanceSocketClient';
 import { api } from './api';
-import { getGnosisApiUrl } from './runtimeConfig';
 
 interface IMaintenanceState {
   report: IMaintenance;
@@ -12,7 +10,7 @@ export class MaintenanceService {
   private static readonly STORAGE_KEY = 'genfactory.maintenance';
   private readonly listeners = new Set<() => void>();
   private state = this.restore();
-  private socket?: MaintenanceSocketClient;
+  private timer?: number;
   private generation = 0;
 
   public getSnapshot = (): IMaintenanceState => this.state;
@@ -22,15 +20,14 @@ export class MaintenanceService {
     if (this.listeners.size === 1) {
       const current = ++this.generation;
       window.addEventListener('genfactory:maintenance', this.onClosed);
-      void Promise.resolve().then(() => this.start(current));
+      void Promise.resolve().then(() => this.check(current));
     }
     return () => {
       this.listeners.delete(listener);
       if (this.listeners.size) return;
       this.generation++;
       window.removeEventListener('genfactory:maintenance', this.onClosed);
-      this.socket?.destroy();
-      this.socket = undefined;
+      window.clearTimeout(this.timer);
     };
   };
 
@@ -38,51 +35,34 @@ export class MaintenanceService {
     return report.status === MaintenanceStatus.MAINTENANCE;
   }
 
-  public scheduledTime(report: IMaintenance): string | undefined {
-    if (report.status !== MaintenanceStatus.SCHEDULED || !report.startsAt) return;
-    const time = new Date(report.startsAt);
-    if (!Number.isFinite(time.getTime())) return;
-    return time.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  }
-
-  private async start(current: number): Promise<void> {
-    if (current !== this.generation) return;
-    let received = false;
-    void api
-      .config()
-      .then(({ maintenance }) => {
-        if (!received && current === this.generation)
-          this.update(maintenance ?? { status: MaintenanceStatus.AVAILABLE });
-      })
-      .catch(() => {
-        if (!received && current === this.generation) this.onInterrupted();
-      });
-    try {
-      const [base, { MaintenanceSocketClient }] = await Promise.all([
-        getGnosisApiUrl(),
-        import('../features/realtime/MaintenanceSocketClient'),
-      ]);
-      if (current !== this.generation) return;
-      this.socket = new MaintenanceSocketClient(
-        new URL(base, location.origin).origin,
-        (report) => {
-          if (current !== this.generation) return;
-          received = true;
-          this.update(report);
-        },
-        this.onInterrupted,
-      );
-      await this.socket.connect();
-    } catch {
-      if (current === this.generation) this.onInterrupted();
-    }
-  }
-
-  private onClosed = (): void => this.update({ status: MaintenanceStatus.MAINTENANCE });
-
-  private onInterrupted = (): void => {
-    if (this.state.report.status !== MaintenanceStatus.AVAILABLE) this.update(this.state.report, true);
+  private onClosed = (): void => {
+    if (this.isClosed(this.state.report)) return;
+    this.update({ status: MaintenanceStatus.MAINTENANCE });
+    this.retry(++this.generation);
   };
+
+  private retry(current: number): void {
+    window.clearTimeout(this.timer);
+    this.timer = window.setTimeout(() => void this.check(current), 3000);
+  }
+
+  private async check(current: number): Promise<void> {
+    if (current !== this.generation) return;
+    try {
+      const { maintenance } = await api.config();
+      if (current !== this.generation) return;
+      this.update({
+        status:
+          maintenance && this.isClosed(maintenance)
+            ? MaintenanceStatus.MAINTENANCE
+            : MaintenanceStatus.AVAILABLE,
+      });
+    } catch {
+      if (current !== this.generation || !this.isClosed(this.state.report)) return;
+      this.update(this.state.report, true);
+    }
+    if (this.isClosed(this.state.report)) this.retry(current);
+  }
 
   private update(report: IMaintenance, interrupted = false): void {
     if (!report || !Object.values(MaintenanceStatus).includes(report.status)) return;
@@ -107,7 +87,7 @@ export class MaintenanceService {
       if (
         saved &&
         Date.now() - saved.savedAt < 3600000 &&
-        [MaintenanceStatus.SCHEDULED, MaintenanceStatus.MAINTENANCE].includes(saved.report?.status)
+        saved.report?.status === MaintenanceStatus.MAINTENANCE
       )
         return { report: saved.report, interrupted: saved.interrupted === true };
     } catch {

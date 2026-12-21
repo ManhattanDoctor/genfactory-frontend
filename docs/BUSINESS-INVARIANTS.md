@@ -23,6 +23,10 @@
 | BILL-01 | Повтор скачивания и сбой проверки видео не должны создавать второй расход за одну операцию.                                                                                                                                | [Ошибки прямого запуска](../tests/e2e/direct-media-task.spec.ts)                                                                      | `test/task/AiAsyncJobWaiting.spec.ts` проверяет число операций сохранения и начисления                                     |
 | ACL-01  | Читатель чужого диалога получает закрытые вложения только с правом чтения файлов. Владелец сохраняет доступ.                                                                                                               | [conversation access follows backend permission](../tests/e2e/studio.spec.ts)                                                         | `test/conversation/ConversationAttachmentAccess.spec.ts` проверяет оба разрешения и отказ сервиса прав                     |
 
+## Обновление сервиса
+
+**MAINT-01**. При закрытии генерации вкладка сохраняет черновик и возобновляет отправку только по действию пользователя. После переноса заглушки в Nginx для снятия блокировки достаточно успешной проверки доступности API. Отдельное событие WebSocket больше не требуется. Проверки [maintenance pauses generation](../tests/e2e/studio.spec.ts) и [maintenance rejects a generation once](../tests/e2e/direct-media-task.spec.ts).
+
 ## Мониторинг и отчётность
 
 - **TPL-03.** Изменение текста, модели, длительности, пропорций или минимального числа референсов №305 и №322 на DEMO должно появиться в метриках каталога. Текст и пользовательские данные не включаются в метки. Проверка GenFactory Backend в `test/template-integrity.test.cjs` дополняет [аудит редактора](../tests/audit/video-catalog.test.ts).
