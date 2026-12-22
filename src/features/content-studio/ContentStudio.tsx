@@ -1383,7 +1383,7 @@ export function ContentStudio(): ReactElement {
     );
     try {
       const options = resolveMediaOptions(model, mode, references.length, values, referenceMode);
-      return mediaEstimateRequest(model, options, references, draft, referenceMode);
+      return mediaEstimateRequest(model, options, references, draft, referenceMode, payer);
     } catch {
       return undefined;
     }
