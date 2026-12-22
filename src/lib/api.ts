@@ -221,7 +221,7 @@ export const api = {
       return items;
     }),
   taskEstimate: (
-    body: Pick<ITaskRequest, 'model' | 'options'> & Partial<Pick<ITaskRequest, 'task'>>,
+    body: Pick<ITaskRequest, 'model' | 'options'> & Partial<Pick<ITaskRequest, 'task' | 'payer'>>,
     signal: AbortSignal,
   ) =>
     request<TaskEstimate>('/task/estimate', {

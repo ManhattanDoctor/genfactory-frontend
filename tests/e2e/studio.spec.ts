@@ -12031,3 +12031,27 @@ for (const path of ['/video', '/chat']) {
     },
   );
 }
+
+test('pricing uses the selected wallet for estimates', async ({ page }) => {
+  await mockApi(page);
+  await page.route('**/genfactory/api/session', (route) =>
+    route.fulfill({
+      json: {
+        user: { id: 7 },
+        balances: { RUB: '1000' },
+        resources: { gnosis: [], genfactory: [] },
+        groups: [{ id: 3, name: 'Редакция', ownerId: 7, coinId: 'RUB', budget: '500' }],
+      },
+    }),
+  );
+  await page.route('**/api/task/estimate', (route) => {
+    const amount = route.request().postDataJSON().payer?.id === 3 ? '105' : '120';
+    return route.fulfill({ json: { status: 'FIXED', total: { amount, coinId: 'RUB' } } });
+  });
+  await Promise.all([page.waitForResponse('**/api/task/estimate'), page.goto('/image')]);
+  const price = page.locator('.generation-estimate');
+  await expect(price).toHaveText('120 GF');
+  await page.getByRole('button', { name: /^Настройки результата/ }).click();
+  await page.getByRole('combobox', { name: 'Счёт списания' }).selectOption('3');
+  await expect(price).toHaveText('105 GF');
+});

@@ -736,8 +736,6 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       }
     }
   };
-  const insufficientFundsMessage =
-    'Недостаточно средств на балансе. Пополните баланс перед новым запуском. Задание сохранено.';
   const failedConversationMessage =
     'Беседа завершилась с ошибкой и пока не принимает новые сообщения. Задание сохранено.';
   const imageSendError = (value: unknown): string => {
@@ -752,18 +750,9 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (!saved) throw new Error('Не удалось сохранить настройки генерации в браузере.');
     setError('');
   };
-  const personalBalanceEmpty =
-    !payerId && !legacy && auth.balances.RUB !== undefined && Number(auth.balances.RUB) <= 0;
+  // The server checks the selected wallet, including fully discounted operations.
   const imageBlockedReason =
-    payerId && !wallet
-      ? 'Выбранный счёт команды недоступен. Выберите другой счёт.'
-      : wallet && Number(wallet.budget) <= 0
-        ? 'Недостаточно средств на счёте команды.'
-        : wallet?.member?.limit?.value != null && Number(wallet.member.limit.value) === 0
-          ? 'Ваш лимит расходов команды исчерпан.'
-          : personalBalanceEmpty
-            ? insufficientFundsMessage
-            : '';
+    payerId && !wallet ? 'Выбранный счёт команды недоступен. Выберите другой счёт.' : '';
   useEffect(() => {
     if (kind === 'video') setPrompt((value) => syncTemplateDuration(value, options.duration));
   }, [kind, options.duration]);
@@ -817,7 +806,6 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     if (referenceError || !model || busy || uploading || submitting.current) return;
     if (imageBlockedReason) {
       setError(imageBlockedReason);
-      if (personalBalanceEmpty) openPersonalTopUp(selectTeamPayer);
       return;
     }
     if (legacy && idParam && !conversation) {
@@ -1183,6 +1171,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
                       fileReferences,
                       directMediaPrompt(kind, prompt, imageTemplateId ? imageTemplateText : '', videoShape),
                       publicReference ? 'references' : activeReferenceMode,
+                      payerId ? { type: PayerType.GROUP, id: payerId } : undefined,
                     )
                   : undefined
               }
@@ -1250,10 +1239,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         }
         busy={busy || uploading}
         missingPhotos={missingPhotos}
-        unavailable={
-          generationClosed ||
-          (!!auth.user && ((!!imageBlockedReason && !personalBalanceEmpty) || !!videoIssue || !model))
-        }
+        unavailable={generationClosed || (!!auth.user && (!!imageBlockedReason || !!videoIssue || !model))}
         retryCatalog={catalogError ? () => void catalog.refetch() : undefined}
         promptInput={promptInput}
         error={

@@ -45,8 +45,10 @@ const AuthCallback = lazy(() =>
 const ActionJournal = lazy(() => import('../features/account/ActionJournal'));
 const AdminStatistics = lazy(() => import('../features/admin/AdminStatistics'));
 const AdminTemplates = lazy(() => import('../features/admin/AdminTemplates'));
+const AdminPricing = lazy(() => import('../features/admin/AdminPricing'));
 const AdminCredits = lazy(() => import('../features/admin/AdminCredits'));
 const privatePaths = new Set([
+  '/admin/pricing',
   '/admin/credits',
   '/admin/actions',
   '/admin/statistics',
@@ -135,6 +137,18 @@ export function App(): ReactElement {
         <AccessError>
           {auth.permissionAccessError ? 'Не удалось проверить права доступа.' : 'Нет доступа к аналитике.'}
         </AccessError>
+      ),
+    ],
+    '/admin/pricing': [
+      'Ценообразование',
+      auth.permissionAccessLoading ? (
+        <div className="empty-state">
+          <LoadingIndicator label="Проверяем права доступа" />
+        </div>
+      ) : auth.hasPermission('billing-rule', 'list') && auth.session ? (
+        <AdminPricing key={auth.session} session={auth.session} />
+      ) : (
+        <AccessError>Нет доступа к ценовым правилам.</AccessError>
       ),
     ],
     '/admin/credits': [

@@ -14,6 +14,7 @@ export function mediaEstimateRequest(
   references: IFileReference[],
   prompt: string,
   referenceMode?: 'frames' | 'references',
+  payer?: GenerationEstimateRequest['payer'] | null,
 ): GenerationEstimateRequest | undefined {
   if (model.status === 'DISABLED' || (references.length && !prompt.trim())) return;
   const gpt = /^openai\/gpt-image-2(?:\.[56]-(?:flare|sunburst))?$/.test(model.reference.model);
@@ -24,6 +25,7 @@ export function mediaEstimateRequest(
     prompt.trim();
   const { frameImages, inputReferences, ...pricingOptions } = options;
   return {
+    ...(payer && { payer }),
     model: model.reference.provider,
     options: { ...pricingOptions, model: model.reference.model },
     ...(references.length

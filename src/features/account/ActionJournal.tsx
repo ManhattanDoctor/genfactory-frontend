@@ -60,6 +60,9 @@ const actions: Record<ActionType, { title: string; icon: LucideIcon }> = {
   GROUP_INVITATION_ACCEPTED: { title: 'Принятие приглашения', icon: MailCheck },
   GROUP_BUDGET_TOPPED_UP: { title: 'Пополнение команды', icon: ArrowDownLeft },
   GROUP_BUDGET_WITHDRAWN: { title: 'Вывод из команды', icon: ArrowUpRight },
+  BILLING_RULE_ADDED: { title: 'Добавлено ценовое правило', icon: SlidersHorizontal },
+  BILLING_RULE_CHANGED: { title: 'Изменено ценовое правило', icon: SlidersHorizontal },
+  BILLING_RULE_REMOVED: { title: 'Удалено ценовое правило', icon: SlidersHorizontal },
   COIN_BALANCE_CORRECTED: { title: 'Корректировка баланса', icon: SlidersHorizontal },
 };
 
@@ -68,6 +71,8 @@ function settings(value?: IActionSettings) {
   const limit = value.limit;
   return [
     value.name,
+    value.percent != null && `${value.percent}%`,
+    value.description,
     value.expired &&
       `до ${new Date(value.expired).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК`,
     value.permissions && (value.permissions.length ? value.permissions.join(', ') : 'Без разрешений'),
