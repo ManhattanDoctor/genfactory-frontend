@@ -38,8 +38,13 @@ for (const access of ['denied', 'no-search', 'exact', 'search']) {
         ];
       if (path === '/api/management/user/14') data = { id: 14, login: 'credit-test@example.test' };
       if (path === '/api/coin/14/accounts') data = { RUB: credits.length ? '125025' : '0' };
+      if (path === '/api/coin/balance/status') {
+        expect(route.request().postDataJSON()).toEqual(credits[0]);
+        return route.fulfill({ json: { applied: access === 'search' } });
+      }
       if (path === '/api/coin/balance') {
         credits.push(route.request().postDataJSON());
+        if (credits.length === 1) return route.abort();
         return route.fulfill({ status: 204 });
       }
       return route.fulfill({ json: data });
@@ -115,6 +120,16 @@ for (const access of ['denied', 'no-search', 'exact', 'search']) {
     await amount.fill('-1');
     await expect(grant).toBeDisabled();
     await amount.fill('1250,25');
+    await expect(grant).toBeDisabled();
+    const reason = page.getByLabel('Причина начисления');
+    await reason.fill('Бонус');
+    await expect(reason).toBeFocused();
+    expect(await reason.evaluate((el) => getComputedStyle(el).fontSize)).toBe(
+      await amount.evaluate((el) => getComputedStyle(el).fontSize),
+    );
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      page.viewportSize()!.width,
+    );
     await page.screenshot({ path: test.info().outputPath('credit-form.png'), animations: 'disabled' });
     expect((await grant.boundingBox())!.y).toBeCloseTo((await amount.boundingBox())!.y, 0);
     await grant.click();
@@ -123,11 +138,53 @@ for (const access of ['denied', 'no-search', 'exact', 'search']) {
     await expect(dialog.locator('.modal-footer')).toHaveCSS('border-top', divider);
     await page.getByRole('button', { name: 'Отмена' }).click();
     expect(credits).toHaveLength(0);
+    await page.evaluate(
+      () =>
+        new Promise<void>((resolve) => {
+          void navigator.locks.request(
+            'gf:credit:7',
+            () =>
+              new Promise<void>((release) => {
+                window.addEventListener('release-credit', () => release(), { once: true });
+                resolve();
+              }),
+          );
+        }),
+    );
     await grant.click();
     await page.getByRole('button', { name: 'Подтвердить', exact: true }).click();
+    await expect(page.getByRole('alert')).toContainText('в другой вкладке');
+    expect(credits).toHaveLength(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('release-credit')));
+    await grant.click();
+    await page.getByRole('button', { name: 'Подтвердить', exact: true }).click();
+    const check = page.getByRole('button', { name: 'Проверить начисление' });
+    await expect(check).toBeVisible();
+    await page.reload();
+    await check.click();
+    if (access === 'exact') {
+      await page.getByRole('button', { name: 'Повторить начисление' }).click();
+      expect(credits[1]).toEqual(credits[0]);
+    }
     await expect(page.getByRole('status')).toContainText('Начислено');
-    await expect(page.locator('.credit-balance strong')).toHaveText(/1\s250,25 GF/);
-    expect(credits).toHaveLength(1);
-    expect(credits[0]).toMatchObject({ userId: 14, coinId: 'RUB', amount: '125025' });
+    expect(credits).toHaveLength(access === 'exact' ? 2 : 1);
+    expect(credits[0]).toMatchObject({
+      userId: 14,
+      coinId: 'RUB',
+      amount: '125025',
+      reason: 'Бонус',
+      traceId: expect.any(String),
+    });
+    if (access === 'search') {
+      await page.getByLabel('Получатель кредитов').fill('14');
+      await page.getByRole('button', { name: 'Найти' }).click();
+      await amount.fill('1250,25');
+      await reason.fill('Бонус');
+      await grant.click();
+      await page.getByRole('button', { name: 'Подтвердить', exact: true }).click();
+      await expect(amount).toHaveValue('');
+      expect(credits).toHaveLength(2);
+      expect(credits[1]).not.toEqual(credits[0]);
+    }
   });
 }

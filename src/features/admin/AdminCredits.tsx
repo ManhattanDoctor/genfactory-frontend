@@ -1,5 +1,10 @@
 import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
+import { useAuth } from '../auth/AuthProvider';
+import {
+  COIN_CORRECTION_REASON_MAX_LENGTH,
+  type ICoinBalanceEditDto,
+} from '../../../.gnosis-client/api/coin/ICoinBalanceEditDto';
 import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
@@ -10,7 +15,53 @@ import { formatBalance, minorUnits } from '../../lib/money';
 import type { GenfactoryClient } from './GenfactoryClient';
 import { UserSearch } from '../../components/UserSearch';
 
+type Grant = ICoinBalanceEditDto & { traceId: string };
+
+function readGrant(key: string): Grant | null {
+  const raw = localStorage.getItem(key);
+  if (!raw) return null;
+  const item = JSON.parse(raw);
+  if (
+    !Number.isSafeInteger(item?.userId) ||
+    item.userId <= 0 ||
+    item.coinId !== CoinId.RUB ||
+    typeof item.amount !== 'string' ||
+    !/^[1-9]\d*$/.test(item.amount) ||
+    typeof item.reason !== 'string' ||
+    !item.reason.trim() ||
+    typeof item.traceId !== 'string' ||
+    !item.traceId
+  ) {
+    throw new Error('INVALID_GRANT');
+  }
+  return item;
+}
+
 export default function AdminCredits({ client, session }: { client: GenfactoryClient; session: string }) {
+  const { user } = useAuth();
+  return (
+    user && <CreditForm key={user.id} storageKey={'gf:credit:' + user.id} client={client} session={session} />
+  );
+}
+
+function CreditForm({
+  client,
+  session,
+  storageKey,
+}: {
+  client: GenfactoryClient;
+  session: string;
+  storageKey: string;
+}) {
+  const [unresolved, setUnresolved] = useState<Grant | null>(() => {
+    try {
+      return readGrant(storageKey);
+    } catch {
+      return null;
+    }
+  });
+  const [retry, setRetry] = useState(false);
+  const [reason, setReason] = useState('');
   const cache = useQueryClient();
   const [input, setInput] = useState('');
   const [lookup, setLookup] = useState('');
@@ -19,13 +70,13 @@ export default function AdminCredits({ client, session }: { client: GenfactoryCl
   const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const [notice, setNotice] = useState('');
-  const [uncertain, setUncertain] = useState(false);
+
   function choose(value: string) {
     setInput(value);
     setLookup(value);
     setAmount('');
     setNotice('');
-    setUncertain(false);
+    setReason('');
     if (value === lookup) void recipient.refetch();
   }
   const minor = minorUnits(amount);
@@ -40,26 +91,96 @@ export default function AdminCredits({ client, session }: { client: GenfactoryCl
     },
   });
   const user = recipient.data;
-  async function grant() {
-    if (!user || !minor || submitting.current || uncertain) return;
+  async function grant(check = false) {
+    if (submitting.current) return;
     submitting.current = true;
     setPending(true);
+    setNotice('');
+    setRetry(false);
     try {
-      await client.coinBalanceEdit({ userId: user.id, coinId: CoinId.RUB, amount: minor });
-      setAmount('');
-      showNotification('Начислено ' + formatBalance(minor, 'RUB') + ' GF пользователю ' + user.login + '.');
-      void cache.invalidateQueries({ queryKey: ['account', session] });
-      void cache.invalidateQueries({ queryKey: ['transactions'] });
-      await recipient.refetch();
+      await navigator.locks.request(storageKey, { ifAvailable: true }, async (lock) => {
+        if (!lock) {
+          setNotice('Начисление уже обрабатывается в другой вкладке. Проверьте историю операций.');
+          return;
+        }
+        const stored = readGrant(storageKey);
+        if (JSON.stringify(stored) !== JSON.stringify(unresolved)) {
+          setUnresolved(stored);
+          setNotice('Начисление изменилось в другой вкладке. Проверьте историю операций.');
+          setAmount('');
+          return;
+        }
+        let item = stored;
+        if (!item) {
+          if (check || !user || !minor || !reason.trim()) return;
+          item = {
+            userId: user.id,
+            coinId: CoinId.RUB,
+            amount: minor,
+            reason: reason.trim(),
+            traceId: crypto.randomUUID(),
+          };
+          localStorage.setItem(storageKey, JSON.stringify(item));
+        }
+        try {
+          if (check) {
+            const status = await client.coinBalanceEditStatus(item);
+            if (status?.applied === false) {
+              setRetry(true);
+              setNotice('Проводка пока не найдена. Повтор отправит тот же запрос.');
+              return;
+            }
+            if (status?.applied !== true) throw new Error('INVALID_STATUS');
+          } else await client.coinBalanceEdit(item);
+        } catch {
+          // Транспорт может вернуть код 400 даже при потере ответа.
+          setUnresolved(item);
+          setNotice('Не удалось подтвердить начисление. Проверьте его ещё раз.');
+          return;
+        }
+        localStorage.removeItem(storageKey);
+        setUnresolved(null);
+        setAmount('');
+        setReason('');
+        showNotification(
+          'Начислено ' + formatBalance(item.amount, 'RUB') + ' GF пользователю № ' + item.userId + '.',
+        );
+        for (const queryKey of [
+          ['account', session],
+          ['transactions'],
+          ['actions'],
+          ['credit-recipient', session],
+        ]) {
+          void cache.invalidateQueries({ queryKey });
+        }
+      });
     } catch {
-      setUncertain(true);
-      setNotice('Начисление не подтверждено. Проверьте баланс и историю операций перед повтором.');
+      setNotice('Проверьте доступ к хранилищу браузера и историю операций перед повтором.');
     } finally {
       submitting.current = false;
       setConfirming(false);
       setPending(false);
     }
   }
+  if (unresolved)
+    return (
+      <section className="template-panel">
+        <SectionHeading>Начисление требует проверки</SectionHeading>
+        <p>
+          Пользователь № {unresolved.userId} · {formatBalance(unresolved.amount, 'RUB')} GF
+        </p>
+        <p>{unresolved.reason}</p>
+        {notice && <p role="alert">{notice}</p>}
+        <button className="button primary" disabled={pending} onClick={() => void grant(true)}>
+          Проверить начисление
+        </button>
+        {retry && (
+          <button className="button" disabled={pending} onClick={() => void grant()}>
+            Повторить начисление
+          </button>
+        )}
+      </section>
+    );
   return (
     <>
       <form
@@ -83,6 +204,7 @@ export default function AdminCredits({ client, session }: { client: GenfactoryCl
             onChange={(value) => {
               setInput(value);
               setLookup('');
+              setReason('');
               setNotice('');
               setAmount('');
             }}
@@ -110,7 +232,7 @@ export default function AdminCredits({ client, session }: { client: GenfactoryCl
           className="template-panel"
           onSubmit={(e) => {
             e.preventDefault();
-            if (minor && !uncertain && !pending) setConfirming(true);
+            if (minor && reason.trim() && !pending) setConfirming(true);
           }}
         >
           <header className="credit-recipient">
@@ -123,6 +245,15 @@ export default function AdminCredits({ client, session }: { client: GenfactoryCl
               <strong>{formatBalance(user.balance, 'RUB')} GF</strong>
             </div>
           </header>
+          <label htmlFor="credit-reason">Причина начисления</label>
+          <input
+            id="credit-reason"
+            required
+            disabled={pending}
+            value={reason}
+            maxLength={COIN_CORRECTION_REASON_MAX_LENGTH}
+            onChange={(e) => setReason(e.target.value)}
+          />
           <label htmlFor="credit-amount">Сумма начисления, GF</label>
           <div className="credit-field-row">
             <input
@@ -131,12 +262,12 @@ export default function AdminCredits({ client, session }: { client: GenfactoryCl
               maxLength={20}
               inputMode="decimal"
               placeholder="0,00"
-              disabled={pending || uncertain}
+              disabled={pending}
               onChange={(e) => setAmount(e.target.value)}
             />
             <button
               className="button primary"
-              disabled={!minor || pending || uncertain || recipient.isFetching}
+              disabled={!minor || pending || !reason.trim() || recipient.isFetching}
             >
               Начислить
             </button>
@@ -146,13 +277,14 @@ export default function AdminCredits({ client, session }: { client: GenfactoryCl
           )}
         </form>
       )}
-      {notice && <p role={uncertain ? 'alert' : 'status'}>{notice}</p>}
+      {notice && <p role="alert">{notice}</p>}
       {confirming && user && minor && (
         <Modal title="Подтвердить начисление" closeDisabled={pending} onClose={() => setConfirming(false)}>
           <p>
             Начислить <strong>{formatBalance(minor, 'RUB')} GF</strong> пользователю{' '}
             <strong>{user.login}</strong> (ID {user.id})?
           </p>
+          <p>Причина — {reason.trim()}</p>
           <ModalFooter>
             <button className="button" disabled={pending} onClick={() => setConfirming(false)}>
               Отмена
