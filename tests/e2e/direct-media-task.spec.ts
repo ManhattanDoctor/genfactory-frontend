@@ -546,3 +546,143 @@ test('Seedance sends four selected photos without truncation', async ({ page }) 
   expect(state.tasks[0].options).not.toHaveProperty('frameImages');
   expect(state.tasks[0].options).not.toHaveProperty('inputReferences');
 });
+
+for (const [width, id] of [
+  [1440, 'bytedance/seedance-2.5'],
+  [390, 'alibaba/wan-3.0'],
+] as const) {
+  test('явное редактирование видео ' + id, { tag: '@smoke' }, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await setup(page);
+    const model = structuredClone(catalog.find((m: any) => m.reference.model === id));
+    const fields = model.schema.properties.options.properties;
+    Object.assign(fields, {
+      isEditing: { type: 'boolean' },
+      duration: { type: 'integer', enum: [4, 5, 6, 7, 8, 9, 10] },
+      aspectRatio: { type: 'string', enum: ['16:9', '9:16'] },
+      inputReferences: {
+        type: 'array',
+        maxItems: 15,
+        items: {
+          type: 'object',
+          properties: { type: { type: 'string', enum: ['image', 'video'] }, url: { type: 'string' } },
+        },
+        'x-referenceLimits': { video: { maxItems: 5, minPixels: 407696 } },
+      },
+    });
+    Object.assign(model.schema.properties.task.properties, {
+      referenceMode: { type: 'string', enum: ['frames', 'references'] },
+      references: { type: 'array', maxItems: 15 },
+    });
+    await page.route('**/api/aimodels?*', (route) =>
+      route.fulfill({
+        json: catalogResponse(
+          route.request().url(),
+          catalogProvider(route.request().url()) === 'OPEN_ROUTER_VIDEO' ? [model] : [],
+        ),
+      }),
+    );
+    await page.route('**/original.mp4', (route) =>
+      route.fulfill({
+        contentType: 'video/mp4',
+        body: readFileSync(new URL('../fixtures/video-edit-source.mp4', import.meta.url)),
+      }),
+    );
+    state.files.push(
+      {
+        id: 41,
+        userId: 7,
+        name: 'Исходник',
+        mime: 'video/mp4',
+        type: 'VIDEO',
+        path: '/original.mp4',
+        size: 2000,
+      },
+      {
+        id: 42,
+        userId: 7,
+        name: 'Портрет',
+        mime: 'image/jpeg',
+        type: 'IMAGE',
+        path: '/media/gallery-1.jpg',
+        size: 1000,
+      },
+    );
+    await page.addInitScript((files) => {
+      if (location.pathname === '/video' && !sessionStorage.getItem('sourceLoaded')) {
+        sessionStorage.setItem('sourceLoaded', '1');
+        history.replaceState({ idx: 0, key: 'source', usr: { references: files, userId: 7 } }, '');
+      }
+    }, state.files);
+    await page.goto('/video');
+    await expect(page.locator('.img-files .composer-attachment')).toHaveCount(2);
+    await page.locator('#vd-draft').fill('Измени лицо героя по фотографии');
+    await page.locator('.image-aspect-trigger').first().click();
+    const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
+    const choice = panel.getByRole('radio', { name: 'Редактировать', exact: true });
+    const original = panel.getByRole('radio', { name: 'Референс', exact: true });
+    await expect(original).toBeChecked();
+    await expect(choice).not.toBeChecked();
+    await panel.getByText('Редактировать', { exact: true }).click();
+    const title = panel.locator('legend').filter({ hasText: 'Исходное видео' });
+    await expect(title).toHaveText('Исходное видео · 4 с · 16:9');
+    await expect(panel.getByRole('status')).toHaveCount(0);
+    await page.evaluate(() => document.fonts.ready);
+    const headings = await panel.locator('.gen-option-tiles legend').evaluateAll((items) =>
+      items.slice(0, 2).map((item) => {
+        const style = getComputedStyle(item);
+        return {
+          font: style.font,
+          spacing: style.letterSpacing,
+          color: style.color,
+          padding: style.padding,
+          margin: style.margin,
+          align: style.textAlign,
+          height: item.getBoundingClientRect().height,
+        };
+      }),
+    );
+    expect(headings[0]).toEqual(headings[1]);
+    await expect(panel.getByText('Пропорции кадра')).toHaveCount(0);
+    await expect(panel.getByText('Длительность', { exact: true })).toHaveCount(0);
+    await expect.poll(() => panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+    await page.screenshot({ path: testInfo.outputPath('editing.png') });
+    await panel.getByText('Референс', { exact: true }).click();
+    await expect(title).toHaveText('Исходное видео');
+    await expect(panel.getByText('Пропорции кадра')).toBeVisible();
+    await panel.getByText('Редактировать', { exact: true }).click();
+    if (width === 1440) {
+      await page.evaluate(() => history.replaceState(null, '', '/video'));
+      await page.reload();
+      await expect(page.locator('#vd-draft')).toHaveValue('Измени лицо героя по фотографии');
+      await page.locator('.image-aspect-trigger').first().click();
+      await expect(choice).toBeChecked();
+      await expect(title).toHaveText('Исходное видео · 4 с · 16:9');
+    }
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Собрать видео', exact: true }).click();
+    await expect.poll(() => state.tasks.length).toBe(1);
+    expect(state.tasks[0].options).toMatchObject({
+      model: id,
+      isEditing: true,
+      duration: 4,
+      aspectRatio: '16:9',
+    });
+    expect(state.tasks[0].task).toMatchObject({
+      referenceMode: 'references',
+      references: [
+        { type: 'FILE', id: 41 },
+        { type: 'FILE', id: 42 },
+      ],
+    });
+    if (width === 390) {
+      await page.getByLabel('Действия с «Результат.mp4»').click();
+      await page.getByRole('button', { name: 'Переделать Результат.mp4' }).click();
+      await expect(page.locator('.img-files .composer-attachment')).toHaveCount(2);
+      await page.locator('.image-aspect-trigger').first().click();
+      await expect(choice).toBeChecked();
+      await expect(title).toHaveText('Исходное видео · 4 с · 16:9');
+      expect(state.tasks).toHaveLength(1);
+    }
+  });
+}

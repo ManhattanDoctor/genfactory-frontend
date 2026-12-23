@@ -35,9 +35,16 @@ export const fieldNames: Record<string, string> = {
 export function optionFields(model: IModelDescription): [string, ISchema][] {
   return Object.entries(model.schema.properties?.options?.properties || {}).filter(
     ([key, field]) =>
-      !['model', 'provider', 'stream', 'partialImages', 'frameImages', 'inputReferences', 'prompt'].includes(
-        key,
-      ) && ['string', 'integer', 'number', 'boolean'].includes(field.type || ''),
+      ![
+        'model',
+        'provider',
+        'stream',
+        'partialImages',
+        'frameImages',
+        'inputReferences',
+        'isEditing',
+        'prompt',
+      ].includes(key) && ['string', 'integer', 'number', 'boolean'].includes(field.type || ''),
   );
 }
 export function isSchemaValue(schema: ISchema, value: unknown): boolean {

@@ -1,3 +1,4 @@
+import type { VideoEditingControl } from './useVideoEditing';
 import { formatNumber } from '../../lib/formatNumber';
 import { GenerationOptionTiles, type TileValue } from './GenerationOptionTiles';
 import { ratioLabels } from '../catalog/modelOptionLabel';
@@ -24,6 +25,7 @@ export function GenerationOptionsPicker({
   model,
   kind,
   options,
+  editing,
   referenceRatio,
   describe,
   shape,
@@ -34,6 +36,7 @@ export function GenerationOptionsPicker({
   model?: IModelDescription;
   kind: MediaKind;
   options: Record<string, unknown>;
+  editing?: VideoEditingControl;
   referenceRatio: boolean;
   describe: boolean;
   shape: string;
@@ -115,7 +118,24 @@ export function GenerationOptionsPicker({
           >
             <div className="panel-scroll">
               {description && <p className="video-model-limits picker-description">{description}</p>}
-              {showRatio && (
+              {editing && (
+                <>
+                  <GenerationOptionTiles
+                    title={editing.title}
+                    field="isEditing"
+                    values={['false', 'true']}
+                    value={String(editing.active)}
+                    disabled={disabled}
+                    onChange={(value) => editing.select(value === 'true')}
+                  />
+                  {editing.issue && (
+                    <p className="video-model-limits picker-description" role="status">
+                      {editing.issue}
+                    </p>
+                  )}
+                </>
+              )}
+              {showRatio && !editing?.active && (
                 <GenerationOptionTiles
                   title="Пропорции кадра"
                   field="aspectRatio"
@@ -138,6 +158,7 @@ export function GenerationOptionsPicker({
                 />
               )}
               {video &&
+                !editing?.active &&
                 durations.length > 1 &&
                 (durations.length <= 4 ? (
                   <GenerationOptionTiles

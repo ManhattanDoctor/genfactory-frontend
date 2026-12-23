@@ -22,6 +22,7 @@ const labels: Record<string, Record<string, string>> = {
   },
   inputFidelity: { low: 'Низкая', high: 'Высокая' },
   moderation: { low: 'Менее строгая' },
+  isEditing: { false: 'Референс', true: 'Редактировать' },
   generateAudio: { true: 'Со звуком', false: 'Без звука' },
   videoShape: { single: 'Один кадр', sequence: 'Набор сцен', template: 'По шаблону' },
 };

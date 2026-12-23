@@ -56,6 +56,35 @@ export function videoReferenceError(
   }
 }
 
+export async function readVideoMetadata(file: Pick<IGnosisFile, 'path'>) {
+  const video = document.createElement('video');
+  video.preload = 'metadata';
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const finish = (error?: Error): void => {
+        clearTimeout(timer);
+        video.onloadedmetadata = null;
+        video.onerror = null;
+        error ? reject(error) : resolve();
+      };
+      const timer = setTimeout(
+        () => finish(new Error('Не удалось проверить видео. Попробуйте ещё раз.')),
+        15000,
+      );
+      video.onerror = () => finish(new Error('Не удалось прочитать исходное видео. Выберите другой файл.'));
+      video.onloadedmetadata = () => finish();
+      video.src = file.path;
+    });
+    const { videoWidth: width, videoHeight: height, duration } = video;
+    if (!width || !height || !Number.isFinite(duration) || duration <= 0)
+      throw new Error('Не удалось прочитать параметры исходного видео. Выберите другой файл.');
+    return { width, height, duration };
+  } finally {
+    video.removeAttribute('src');
+    video.load();
+  }
+}
+
 /** Read the original video metadata before starting a paid request. Preview dimensions are derived and cannot be used here. */
 export async function validateVideoReferenceMetadata(
   model: IModelDescription,
@@ -78,52 +107,28 @@ export async function validateVideoReferenceMetadata(
     return;
   let totalDuration = 0;
   for (const file of files.filter((item) => item.type === 'VIDEO')) {
-    const video = document.createElement('video');
-    video.preload = 'metadata';
-    try {
-      await new Promise<void>((resolve, reject) => {
-        const finish = (error?: Error): void => {
-          clearTimeout(timer);
-          video.onloadedmetadata = null;
-          video.onerror = null;
-          error ? reject(error) : resolve();
-        };
-        const timer = setTimeout(
-          () => finish(new Error('Не удалось проверить видео. Попробуйте ещё раз.')),
-          15000,
-        );
-        video.onerror = () => finish(new Error('Не удалось прочитать исходное видео. Выберите другой файл.'));
-        video.onloadedmetadata = () => finish();
-        video.src = file.path;
-      });
-      const { videoWidth: width, videoHeight: height, duration } = video;
-      if (!width || !height || !Number.isFinite(duration) || duration <= 0)
-        throw new Error('Не удалось прочитать параметры исходного видео. Выберите другой файл.');
-      if (limits.minPixels && width * height < limits.minPixels)
-        throw new Error(
-          `Слишком маленькое видео: ${formatNumber(width)}×${formatNumber(height)}. Модель требует минимум ${formatNumber(limits.minPixels)} пикселей. Выберите видео большего разрешения.`,
-        );
-      if (limits.minSide && Math.min(width, height) < limits.minSide)
-        throw new Error(
-          `Размер каждой стороны видео должен быть не меньше ${formatNumber(limits.minSide)} пикселей.`,
-        );
-      if (limits.maxSide && Math.max(width, height) > limits.maxSide)
-        throw new Error(
-          `Размер каждой стороны видео должен быть не больше ${formatNumber(limits.maxSide)} пикселей.`,
-        );
-      if (limits.maxAspectRatio && Math.max(width, height) / Math.min(width, height) > limits.maxAspectRatio)
-        throw new Error(
-          `Соотношение сторон исходного видео не должно превышать ${formatNumber(limits.maxAspectRatio)}:1.`,
-        );
-      if (limits.minDuration && duration < limits.minDuration)
-        throw new Error(
-          `Длительность каждого исходного видео должна быть не меньше ${formatNumber(limits.minDuration)} с.`,
-        );
-      totalDuration += duration;
-    } finally {
-      video.removeAttribute('src');
-      video.load();
-    }
+    const { width, height, duration } = await readVideoMetadata(file);
+    if (limits.minPixels && width * height < limits.minPixels)
+      throw new Error(
+        `Слишком маленькое видео: ${formatNumber(width)}×${formatNumber(height)}. Модель требует минимум ${formatNumber(limits.minPixels)} пикселей. Выберите видео большего разрешения.`,
+      );
+    if (limits.minSide && Math.min(width, height) < limits.minSide)
+      throw new Error(
+        `Размер каждой стороны видео должен быть не меньше ${formatNumber(limits.minSide)} пикселей.`,
+      );
+    if (limits.maxSide && Math.max(width, height) > limits.maxSide)
+      throw new Error(
+        `Размер каждой стороны видео должен быть не больше ${formatNumber(limits.maxSide)} пикселей.`,
+      );
+    if (limits.maxAspectRatio && Math.max(width, height) / Math.min(width, height) > limits.maxAspectRatio)
+      throw new Error(
+        `Соотношение сторон исходного видео не должно превышать ${formatNumber(limits.maxAspectRatio)}:1.`,
+      );
+    if (limits.minDuration && duration < limits.minDuration)
+      throw new Error(
+        `Длительность каждого исходного видео должна быть не меньше ${formatNumber(limits.minDuration)} с.`,
+      );
+    totalDuration += duration;
   }
   if (limits.maxTotalDuration && totalDuration > limits.maxTotalDuration)
     throw new Error(

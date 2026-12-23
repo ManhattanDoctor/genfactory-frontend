@@ -11,6 +11,36 @@ export class VideoInputPolicy {
     this.rules = this.options?.['x-videoInput'] ?? {};
   }
 
+  get supportsEditing(): boolean {
+    return this.options?.properties?.isEditing?.type === 'boolean';
+  }
+
+  editingOptions(source: { width: number; height: number; duration: number }) {
+    const fields = this.options?.properties;
+    const duration = Math.round(source.duration);
+    const limit = fields?.inputReferences?.['x-referenceLimits']?.video?.maxTotalDuration;
+    const durations = (fields?.duration?.enum ?? []).map(Number).filter((value) => !limit || value <= limit);
+    if (
+      !this.supportsEditing ||
+      !durations.includes(duration) ||
+      source.duration < Math.min(...durations) ||
+      source.duration > Math.max(...durations)
+    )
+      throw new Error(
+        'Для редактирования выберите видео от ' +
+          Math.min(...durations) +
+          ' до ' +
+          Math.max(...durations) +
+          ' с.',
+      );
+    const aspectRatio = fields?.aspectRatio?.enum?.map(String).find((value) => {
+      const [width, height] = value.split(':').map(Number);
+      return Math.abs(source.width / source.height / (width / height) - 1) <= 0.02;
+    });
+    if (!aspectRatio) throw new Error('Модель не поддерживает пропорции исходного видео для редактирования.');
+    return { isEditing: true, duration, aspectRatio };
+  }
+
   get supportsAutoRatio(): boolean {
     return !!this.rules.autoRatio && !!this.options?.properties?.inputReferences;
   }

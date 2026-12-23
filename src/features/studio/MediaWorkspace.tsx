@@ -1,3 +1,4 @@
+import type { VideoEditingControl } from './useVideoEditing';
 import { VideoResultNotice } from '../../components/VideoResultNotice';
 import { VideoInputPolicy, type VideoReferenceMode } from '../catalog/VideoInputPolicy';
 import { formatNumber } from '../../lib/formatNumber';
@@ -92,6 +93,7 @@ export function MediaWorkspace({
   onTemplateText,
   onTemplate,
   references,
+  editing,
   referenceMode,
   templateReference,
   onRemoveTemplateReference,
@@ -134,6 +136,7 @@ export function MediaWorkspace({
   onTemplateText: (value: string) => void;
   onTemplate: (value: string) => void;
   references: IGnosisFile[];
+  editing?: VideoEditingControl;
   referenceMode?: VideoReferenceMode;
   templateReference?: TemplatePublicReference;
   onRemoveTemplateReference?: () => void;
@@ -875,6 +878,7 @@ export function MediaWorkspace({
                 kind={kind}
                 options={options}
                 disabled={busy}
+                editing={editing}
                 referenceRatio={referenceRatio}
                 describe={!references.length && !templateReference && !templateCard && !selected}
                 shape={shape}

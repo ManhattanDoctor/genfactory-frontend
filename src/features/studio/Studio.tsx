@@ -1,5 +1,6 @@
 import { generationContext } from '../../lib/application';
 import { VideoGenerationIntent } from '../content-studio/VideoGenerationIntent';
+import { useVideoEditing } from './useVideoEditing';
 import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { formatNumber } from '../../lib/formatNumber';
@@ -546,9 +547,16 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       : !legacy && videoTemplate
         ? Math.max(0, videoTemplateMinimum - imageCount)
         : 0;
+  const editing = useVideoEditing(
+    kind === 'video' && !legacy ? model : undefined,
+    videoReferences,
+    loadingReference,
+    (): void => draft.changed(),
+  );
   const videoIssue =
     kind === 'video' && !legacy && model
-      ? videoReferenceError(model, videoReferences) ||
+      ? editing.issue ||
+        videoReferenceError(model, videoReferences) ||
         (videoReferences.length + missingPhotos > maxRefs
           ? 'Для этих вложений выберите другую модель или шаблон.'
           : '')
@@ -558,7 +566,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     {
       prompt,
       selected: currentKey,
-      options,
+      options: editing.control?.active ? { ...options, isEditing: true } : options,
       references,
       templateVideoReference,
       shot,
@@ -606,10 +614,12 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     setImageTemplateText(pending.value.imageTemplateText || '');
     const sound = model?.schema.properties?.options?.properties?.generateAudio;
     const fixedAudio = sound?.const ?? (sound?.enum?.length === 1 ? sound.enum[0] : undefined);
+    const { isEditing, ...restoredOptions } = pending.value.options;
+    editing.restore(isEditing === true);
     setOptions(
       kind === 'video' && typeof fixedAudio === 'boolean'
-        ? { ...pending.value.options, generateAudio: fixedAudio }
-        : pending.value.options,
+        ? { ...restoredOptions, generateAudio: fixedAudio }
+        : restoredOptions,
     );
     setReferences(pending.files);
     setTemplateVideoReference(pending.value.templateVideoReference);
@@ -784,12 +794,17 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     videoPolicy.omitRatio(cleanOptions.aspectRatio, videoReferences.length, activeReferenceMode)
   )
     delete cleanOptions.aspectRatio;
+  if (editing.settings) {
+    delete cleanOptions.size;
+    Object.assign(cleanOptions, editing.settings);
+  }
   const videoIntent =
     kind === 'video'
       ? new VideoGenerationIntent(
-          options.duration,
-          options.size || options.aspectRatio,
-          videoPolicy.omitRatio(options.aspectRatio, videoReferences.length, activeReferenceMode),
+          editing.settings?.duration ?? options.duration,
+          editing.settings?.aspectRatio ?? (options.size || options.aspectRatio),
+          !editing.settings &&
+            videoPolicy.omitRatio(options.aspectRatio, videoReferences.length, activeReferenceMode),
         )
       : undefined;
   const generationClosed = useGenerationClosed();
@@ -837,7 +852,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       return;
     }
     if (kind === 'video') {
-      const timingError = templateTimingError(prompt, options.duration);
+      const timingError = templateTimingError(prompt, editing.settings?.duration ?? options.duration);
       if (timingError) {
         setError(timingError);
         return;
@@ -995,6 +1010,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           setImageTemplateId(imageTemplateId);
           setImageTemplateText(imageTemplateText);
           setReferences(references);
+          editing.restore(!!editing.control?.active);
           setTemplateVideoReference(templateVideoReference);
           draft.changed();
         });
@@ -1216,6 +1232,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           setImageTemplateId(value);
         }}
         references={references}
+        editing={editing.control}
         referenceMode={activeReferenceMode}
         templateReference={publicReference}
         onRemoveTemplateReference={() => {

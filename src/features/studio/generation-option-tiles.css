@@ -35,6 +35,9 @@
 .gen-option-grid[data-field='resolution'][data-compact] {
   grid-template-columns: repeat(auto-fit, minmax(min(88px, 100%), 1fr));
 }
+.gen-option-grid[data-field='isEditing'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
 .gen-option-grid:is([data-field='generateAudio'], [data-field='videoShape']) {
   grid-template-columns: repeat(auto-fit, minmax(min(104px, 100%), 1fr));
 }

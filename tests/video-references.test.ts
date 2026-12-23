@@ -232,3 +232,26 @@ describe('video selection at submission', () => {
     );
   });
 });
+
+describe('Редактирование исходного видео', () => {
+  it('нельзя включить только по наличию видеореференса', () => {
+    expect(new VideoInputPolicy(seedance).supportsEditing).toBe(false);
+  });
+  it('использует размеры оригинала и отклоняет несовместимые исходники', () => {
+    const model = structuredClone(seedance);
+    Object.assign(model.schema.properties!.options!.properties!, {
+      isEditing: { type: 'boolean' },
+      duration: { enum: [4, 5, 6] },
+      aspectRatio: { enum: ['9:16', '16:9'] },
+    });
+    const policy = new VideoInputPolicy(model);
+    expect(policy.editingOptions({ duration: 4, width: 854, height: 480 })).toEqual({
+      isEditing: true,
+      duration: 4,
+      aspectRatio: '16:9',
+    });
+    expect(policy.editingOptions({ duration: 5, width: 480, height: 854 }).aspectRatio).toBe('9:16');
+    expect(() => policy.editingOptions({ duration: 3, width: 854, height: 480 })).toThrow();
+    expect(() => policy.editingOptions({ duration: 4, width: 500, height: 500 })).toThrow();
+  });
+});
