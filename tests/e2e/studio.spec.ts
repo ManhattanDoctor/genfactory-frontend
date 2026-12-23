@@ -2015,7 +2015,10 @@ test('OAuth restores the personal top-up form from creditsBuy', { tag: '@smoke' 
     const target = new URL(params.get('redirect_uri')!);
     target.searchParams.set('state', params.get('state')!);
     target.searchParams.set('code', 'account-top-up');
-    await route.fulfill({ status: 302, headers: { location: target.href } });
+    await route.fulfill({
+      contentType: 'text/html',
+      body: `<meta charset="utf-8"><script>location.replace(${JSON.stringify(target.href)})</script>`,
+    });
   });
   await page.route('**/api/login', (route) => route.fulfill({ json: { token: authTokens('top-up') } }));
   await page.goto('/account?creditsBuy');
@@ -2037,7 +2040,7 @@ test(
       const redirect = new URL(url.searchParams.get('redirect_uri')!);
       await route.fulfill({
         contentType: 'text/html; charset=utf-8',
-        body: `<form action="${redirect.origin}${redirect.pathname}">
+        body: `<meta charset="utf-8"><form action="${redirect.origin}${redirect.pathname}">
         <input type="hidden" name="state" value="${url.searchParams.get('state')}">
         <input type="hidden" name="code" value="first-login">
         <label><input type="checkbox" required>Согласие</label><button>Дальше</button>
