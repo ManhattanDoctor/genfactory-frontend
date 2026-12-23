@@ -219,6 +219,11 @@ export function apiErrorMessage(data: unknown, status: number): string {
   if (value.code === 'INSUFFICIENT_FUNDS' && value.details === 'GROUP')
     return 'Недостаточно доступных средств команды. Проверьте баланс команды и лимит участника.';
   if (value.code === 'INSUFFICIENT_FUNDS') return userBalanceError;
+  if (value.code === 'AI_IMAGE_NOT_DELIVERED') {
+    if (value.details === 'SAVE_FAILED')
+      return 'Не удалось сохранить изображение. Кредиты не списаны. Проверьте Библиотеку перед повторным запуском.';
+    return 'Модель не вернула изображение. Кредиты не списаны.';
+  }
   if (value.code === 'AI_TASK_COST_EXCEED') return 'Превышен лимит стоимости одной задачи.';
   if (value.code === 'FILE_AMOUNT_EXCEED')
     return 'Достигнут лимит количества файлов в библиотеке. Удалите ненужные файлы или обратитесь к администратору.';

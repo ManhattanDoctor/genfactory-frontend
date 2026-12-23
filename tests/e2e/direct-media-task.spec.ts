@@ -696,3 +696,33 @@ for (const [width, id] of [
     }
   });
 }
+
+for (const width of [390, 1440]) {
+  for (const [reason, warning] of [
+    ['EMPTY_RESULT', 'Модель не вернула изображение. Кредиты не списаны.'],
+    [
+      'SAVE_FAILED',
+      'Не удалось сохранить изображение. Кредиты не списаны. Проверьте Библиотеку перед повторным запуском.',
+    ],
+  ]) {
+    test(`image delivery warning ${reason} at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      const state = await setup(page);
+      let attempts = 0;
+      await page.route('**/api/task', (route) => {
+        if (route.request().method() !== 'POST') return route.fallback();
+        attempts++;
+        return route.fulfill({ status: 502, json: { code: 'AI_IMAGE_NOT_DELIVERED', details: reason } });
+      });
+      await page.goto('/image');
+      await page.locator('#img-draft').fill('Чашка');
+      await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
+      const notice = page.locator('.img-dock').getByText(warning);
+      await expect(notice).toBeVisible({ timeout: 5000 });
+      await expect(page.locator('#img-draft')).toHaveValue('Чашка');
+      expect(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      expect(attempts).toBe(1);
+      expect(state.conversationWrites).toEqual([]);
+    });
+  }
+}
