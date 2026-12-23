@@ -164,10 +164,10 @@ for (const access of ['denied', 'no-search', 'exact', 'search']) {
     await check.click();
     if (access === 'exact') {
       await page.getByRole('button', { name: 'Повторить начисление' }).click();
-      expect(credits[1]).toEqual(credits[0]);
     }
     await expect(page.getByRole('status')).toContainText('Начислено');
     expect(credits).toHaveLength(access === 'exact' ? 2 : 1);
+    if (access === 'exact') expect(credits[1]).toEqual(credits[0]);
     expect(credits[0]).toMatchObject({
       userId: 14,
       coinId: 'RUB',
