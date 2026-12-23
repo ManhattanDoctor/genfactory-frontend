@@ -628,16 +628,25 @@ test('filled template text survives reload and is submitted as the visible promp
   expect(state.tasks[0].task.prompt).toBe(prompt);
 });
 
-test('image blocks a nonpositive balance without creating or submitting a conversation', async ({ page }) => {
+test('image preserves the draft when the server rejects a nonpositive balance', async ({ page }) => {
   const state = await setup(page);
   await page.route('**/api/init', (route) =>
     route.fulfill({ json: { user: { id: 7 }, balances: { RUB: '-3647.754500' } } }),
   );
+  let attempts = 0;
+  await page.route('**/api/task', (route) => {
+    if (route.request().method() !== 'POST') return route.fallback();
+    attempts++;
+    return route.fulfill({ status: 402, json: { code: 'INSUFFICIENT_FUNDS', details: 'USER' } });
+  });
   await page.goto('/image');
   await page.locator('#img-draft').fill('Моё задание');
-  await expect(page.getByRole('alert')).toContainText('Недостаточно средств на балансе');
+  await expect(page.getByRole('alert')).toHaveCount(0);
   await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
-  await expect(page.getByRole('alert')).toContainText('Недостаточно средств на балансе');
+  const dialog = page.getByRole('dialog', { name: 'Пополнить баланс' });
+  await dialog.getByRole('button', { name: 'Закрыть' }).first().click();
+  await expect(page.getByRole('alert')).toContainText('Недостаточно средств на личном счёте');
+  expect(attempts).toBe(1);
   expect(state.creates).toHaveLength(0);
   expect(state.tasks).toHaveLength(0);
   await expect(page.locator('#img-draft')).toHaveValue('Моё задание');

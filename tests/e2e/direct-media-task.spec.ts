@@ -148,6 +148,14 @@ for (const kind of ['image', 'video'] as const) {
     await page.route('**/api/init', (route) =>
       route.fulfill({ json: { user: { id: 7 }, balances: { RUB: '0' } } }),
     );
+    const attempts: unknown[] = [];
+    await page.route('**/api/task', (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      const { payer } = route.request().postDataJSON();
+      attempts.push(payer);
+      if (payer) return route.fallback();
+      return route.fulfill({ status: 402, json: { code: 'INSUFFICIENT_FUNDS', details: 'USER' } });
+    });
     let groupRequests = 0;
     await page.route('**/api/group', (route) => {
       groupRequests++;
@@ -186,6 +194,7 @@ for (const kind of ['image', 'video'] as const) {
     await expect(payment.getByRole('combobox', { name: 'Счёт команды' })).toContainText(
       'Редакция · 450,13 GF',
     );
+    expect(attempts).toEqual([undefined]);
     await payment.getByRole('button', { name: 'Выбрать', exact: true }).click();
     await expect(payment).toHaveCount(0);
     expect(state.tasks).toHaveLength(0);
@@ -214,6 +223,7 @@ for (const kind of ['image', 'video'] as const) {
     await form.screenshot({ path: testInfo.outputPath('team.png') });
     await send.click();
     await expect.poll(() => state.tasks.length).toBe(1);
+    expect(attempts).toEqual([undefined, { type: 'GROUP', id: 3 }]);
     expect(state.tasks[0].payer).toEqual({ type: 'GROUP', id: 3 });
     expect(state.tasks[0].fileOutput).toMatchObject({ directory: 'campaign', tags: ['товар', 'каталог'] });
     expect(state.tasks[0].fileOutput.groupId).toBeUndefined();
