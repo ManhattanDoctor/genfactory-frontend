@@ -49,12 +49,14 @@ for (const access of ['denied', 'no-search', 'exact', 'search']) {
     );
     await page.goto('/admin/credits');
     if (!allowed) {
-      await expect(page.getByText('Нет доступа к выдаче кредитов.')).toBeVisible();
-      await expect(page.getByRole('link', { name: 'Выдача кредитов' })).toHaveCount(0);
+      await expect(page.getByText('Нет доступа к финансам.')).toBeVisible();
+      await expect(page.getByRole('link', { name: 'Финансы' })).toHaveCount(0);
       return;
     }
-    await expect(page.getByRole('link', { name: 'Выдача кредитов' })).toBeVisible();
-    const layout = await page.locator('.credit-admin').evaluate((el) => ({
+    await expect(page.getByRole('link', { name: 'Финансы' })).toBeVisible();
+    await expect(page.getByRole('tab', { name: 'Выдача кредитов', selected: true })).toBeVisible();
+    await expect(page.getByRole('tab')).toHaveCount(1);
+    const layout = await page.locator('.account-page').evaluate((el) => ({
       page: el.clientWidth,
       available: el.parentElement!.clientWidth,
     }));

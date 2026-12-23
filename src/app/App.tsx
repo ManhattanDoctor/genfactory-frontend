@@ -46,9 +46,9 @@ const AuthCallback = lazy(() =>
 const ActionJournal = lazy(() => import('../features/account/ActionJournal'));
 const AdminStatistics = lazy(() => import('../features/admin/AdminStatistics'));
 const AdminTemplates = lazy(() => import('../features/admin/AdminTemplates'));
-const AdminPricing = lazy(() => import('../features/admin/AdminPricing'));
-const AdminCredits = lazy(() => import('../features/admin/AdminCredits'));
+const AdminFinance = lazy(() => import('../features/admin/AdminFinance'));
 const privatePaths = new Set([
+  '/admin/finance',
   '/admin/pricing',
   '/admin/credits',
   '/admin/actions',
@@ -140,34 +140,22 @@ export function App(): ReactElement {
         </AccessError>
       ),
     ],
-    '/admin/pricing': [
-      'Ценообразование',
+    '/admin/finance': [
+      'Финансы',
       auth.permissionAccessLoading ? (
         <div className="empty-state">
           <LoadingIndicator label="Проверяем права доступа" />
         </div>
-      ) : auth.canViewPricing && auth.session ? (
-        <AdminPricing key={auth.session} session={auth.session} />
-      ) : (
-        <AccessError>Нет доступа к ценовым правилам.</AccessError>
-      ),
-    ],
-    '/admin/credits': [
-      'Выдача кредитов',
-      auth.permissionAccessLoading ? (
-        <div className="empty-state">
-          <LoadingIndicator label="Проверяем права доступа" />
-        </div>
-      ) : auth.canGrantCredits && auth.session ? (
-        <AdminCredits key={auth.session} session={auth.session} />
+      ) : auth.canViewFinance && auth.session ? (
+        <AdminFinance key={auth.session} session={auth.session} />
       ) : (
         <AccessError>
-          {auth.permissionAccessError
-            ? 'Не удалось проверить права доступа.'
-            : 'Нет доступа к выдаче кредитов.'}
+          {auth.permissionAccessError ? 'Не удалось проверить права доступа.' : 'Нет доступа к финансам.'}
         </AccessError>
       ),
     ],
+    '/admin/pricing': ['Финансы', <Navigate replace to="/admin/finance?tab=pricing" />],
+    '/admin/credits': ['Финансы', <Navigate replace to="/admin/finance?tab=credits" />],
     '/admin/templates': [
       'Шаблоны',
       auth.templateAccessLoading ? (

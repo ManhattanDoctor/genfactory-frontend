@@ -451,8 +451,3 @@ dialog.modal.template-create-dialog[open] {
 .rate-comment {
   overflow-wrap: anywhere;
 }
-@media (max-width: 780px) {
-  .pricing-admin .template-admin-head {
-    display: none;
-  }
-}

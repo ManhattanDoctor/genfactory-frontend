@@ -140,8 +140,7 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
               {nav('history', '/artifacts', 'История')}
             </div>
             {(auth.canEditTemplates ||
-              auth.canGrantCredits ||
-              auth.canViewPricing ||
+              auth.canViewFinance ||
               auth.canViewStatistics ||
               auth.hasPermission(ResourceType.ACTION, ResourceScope.LIST)) && (
               <>
@@ -152,8 +151,7 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
                   {auth.hasPermission(ResourceType.ACTION, ResourceScope.LIST) &&
                     nav('history', '/admin/actions', 'Журнал действий')}
                   {auth.canViewStatistics && nav('statistics', '/admin/statistics', 'Аналитика')}
-                  {auth.canViewPricing && nav('wallet', '/admin/pricing', 'Ценообразование')}
-                  {auth.canGrantCredits && nav('wallet', '/admin/credits', 'Выдача кредитов')}
+                  {auth.canViewFinance && nav('wallet', '/admin/finance', 'Финансы')}
                 </div>
               </>
             )}

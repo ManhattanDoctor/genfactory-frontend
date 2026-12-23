@@ -16,8 +16,8 @@ interface IAuth {
   isCanTopUp: boolean;
   groups: UseQueryResult<ISessionGroup[], Error>;
   canEditTemplates: boolean;
-  canGrantCredits: boolean;
-  canViewPricing: boolean;
+  financeAccess: { pricing: boolean; rates: boolean; credits: boolean };
+  canViewFinance: boolean;
   canViewStatistics: boolean;
   permissionAccessLoading: boolean;
   permissionAccessError: Error | null;
@@ -198,20 +198,23 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     }).toString();
     location.assign(url.href);
   };
+  const financeAccess = {
+    pricing: permissions.has(session, ResourceType.BILLING_RULE, ResourceScope.LIST),
+    rates: permissions.has(session, ResourceType.COIN_RATE, ResourceScope.LIST),
+    credits:
+      permissions.has(session, ResourceType.COIN_BALANCE, ResourceScope.EDIT) &&
+      permissions.has(session, ResourceType.COIN_BALANCE, ResourceScope.READ) &&
+      permissions.has(session, ResourceType.USER, ResourceScope.READ) &&
+      permissions.has(session, ResourceType.USER, ResourceScope.SEARCH),
+  };
   return (
     <Context.Provider
       value={{
         session,
         groups,
-        canViewPricing:
-          permissions.has(session, ResourceType.BILLING_RULE, ResourceScope.LIST) ||
-          permissions.has(session, ResourceType.COIN_RATE, ResourceScope.LIST),
+        financeAccess,
+        canViewFinance: Object.values(financeAccess).some(Boolean),
         canViewStatistics: permissions.has(session, ResourceType.PAYMENT_TRANSACTION, ResourceScope.LIST),
-        canGrantCredits:
-          permissions.has(session, ResourceType.COIN_BALANCE, ResourceScope.EDIT) &&
-          permissions.has(session, ResourceType.COIN_BALANCE, ResourceScope.READ) &&
-          permissions.has(session, ResourceType.USER, ResourceScope.READ) &&
-          permissions.has(session, ResourceType.USER, ResourceScope.SEARCH),
         permissionAccessLoading: !!session && gnosisAccess.isPending,
         permissionAccessError: gnosisAccess.error,
         canEditTemplates: templateAccess.data?.canEditTemplates === true,

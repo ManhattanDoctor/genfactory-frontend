@@ -1,18 +1,16 @@
 import { SectionHeading } from '../../components/SectionHeading';
 import { showNotification } from '../../components/Notification';
-import { useMemo, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { CoinId } from '../../../.gnosis-client/coin/CoinId';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { Modal, ModalFooter } from '../../components/Modal';
 import { formatBalance, minorUnits } from '../../lib/money';
-import { GenfactoryClient } from './GenfactoryClient';
+import type { GenfactoryClient } from './GenfactoryClient';
 import { UserSearch } from '../../components/UserSearch';
-import './admin.css';
 
-export default function AdminCredits({ session }: { session: string }) {
-  const client = useMemo(() => new GenfactoryClient(session, location.origin), [session]);
+export default function AdminCredits({ client, session }: { client: GenfactoryClient; session: string }) {
   const cache = useQueryClient();
   const [input, setInput] = useState('');
   const [lookup, setLookup] = useState('');
@@ -63,10 +61,7 @@ export default function AdminCredits({ session }: { session: string }) {
     }
   }
   return (
-    <section className="template-admin credit-admin">
-      <header className="template-admin-head">
-        <h1>Выдача кредитов</h1>
-      </header>
+    <>
       <form
         className="template-panel"
         onSubmit={(e) => {
@@ -173,6 +168,6 @@ export default function AdminCredits({ session }: { session: string }) {
           </ModalFooter>
         </Modal>
       )}
-    </section>
+    </>
   );
 }

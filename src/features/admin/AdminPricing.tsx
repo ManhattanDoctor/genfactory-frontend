@@ -1,6 +1,6 @@
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { MathUtil } from '@ts-core/common';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { IBillingRule } from '../../../.gnosis-client/api/coin/IBillingRuleDto';
 import { Modal, ModalFooter } from '../../components/Modal';
@@ -12,10 +12,7 @@ import { showNotification } from '../../components/Notification';
 import { AccountTargetFields, type AccountTarget } from './AccountTarget';
 import { formatDecimalAmount } from '../../lib/formatNumber';
 import { useAuth } from '../auth/AuthProvider';
-import { CoinRatePanel } from './CoinRatePanel';
-import { GenfactoryClient } from './GenfactoryClient';
-import '../account/account-form-dialog.css';
-import './admin.css';
+import type { GenfactoryClient } from './GenfactoryClient';
 
 const scopes = ['Общая наценка', 'Личный кошелёк', 'Команда', 'Участник команды'];
 
@@ -28,9 +25,8 @@ function signed(value: string) {
   return (MathUtil.greaterThan(value, '0') ? '+' : '') + formatDecimalAmount(value) + '%';
 }
 
-export default function AdminPricing({ session }: { session: string }) {
+export default function AdminPricing({ client, session }: { client: GenfactoryClient; session: string }) {
   const { hasPermission } = useAuth();
-  const client = useMemo(() => new GenfactoryClient(session, location.origin), [session]);
   const cache = useQueryClient();
   const [scope, setScope] = useState(1);
   const [target, setTarget] = useState<AccountTarget>({});
@@ -42,9 +38,7 @@ export default function AdminPricing({ session }: { session: string }) {
   const [dialog, setDialog] = useState<'edit' | 'save' | 'remove'>();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const canListRules = hasPermission(ResourceType.BILLING_RULE, ResourceScope.LIST);
   const rules = useQuery({
-    enabled: canListRules,
     queryKey: ['billing-rules', session],
     queryFn: async () => {
       const rows: IBillingRule[] = [];
@@ -119,104 +113,92 @@ export default function AdminPricing({ session }: { session: string }) {
   );
   const price = formatDecimalAmount(preview) + ' GF';
   return (
-    <section className="template-admin credit-admin pricing-admin">
-      <header className="template-admin-head">
-        <h1>Ценообразование</h1>
-      </header>
-      {hasPermission(ResourceType.COIN_RATE, ResourceScope.LIST) && (
-        <CoinRatePanel
-          session={session}
-          client={client}
-          canAdd={hasPermission(ResourceType.COIN_RATE, ResourceScope.ADD)}
-        />
-      )}
-      {canListRules && (
-        <div className="template-panel">
-          <div className="pricing-summary">
-            <div>
-              <SectionHeading primary>
-                {rules.isSuccess ? 'Общая наценка ' + signed(markup) : 'Общая наценка'}
-              </SectionHeading>
-              <small>
-                Сначала рассчитывается розничная цена. К ней применяется одно условие выбранного кошелька.
-              </small>
-            </div>
-            {hasPermission(ResourceType.BILLING_RULE, ResourceScope.ADD) && (
-              <button className="button primary" disabled={!rules.isSuccess} onClick={() => edit()}>
-                Новое правило
-              </button>
-            )}
+    <>
+      <div className="template-panel">
+        <div className="pricing-summary">
+          <div>
+            <SectionHeading primary>
+              {rules.isSuccess ? 'Общая наценка ' + signed(markup) : 'Общая наценка'}
+            </SectionHeading>
+            <small>
+              Сначала рассчитывается розничная цена. К ней применяется одно условие выбранного кошелька.
+            </small>
           </div>
-          <div className="pricing-filters">
-            <AccountTargetFields session={session} value={filters} onChange={setFilters} />
-            <div className="setting-field">
-              <label htmlFor="rule-filter">Комментарий</label>
-              <input
-                id="rule-filter"
-                type="search"
-                value={filter}
-                onChange={(e) => setFilter(e.target.value)}
-              />
-            </div>
-          </div>
-          {rules.isPending ? (
-            <LoadingRows label="Загружаем правила…" />
-          ) : rules.isError ? (
-            <LoadError
-              title="Не удалось загрузить правила"
-              onRetry={() => void rules.refetch()}
-              disabled={rules.isFetching}
-            />
-          ) : !rows.length ? (
-            <div className="transaction-empty" role="status">
-              {filtered ? (
-                <>
-                  <h3>Правила не найдены</h3>
-                  <p>Попробуйте изменить условия поиска.</p>
-                  <button
-                    type="button"
-                    className="button"
-                    onClick={() => {
-                      setFilters({});
-                      setFilter('');
-                    }}
-                  >
-                    Сбросить фильтры
-                  </button>
-                </>
-              ) : (
-                <>
-                  <h3>Нет правил ценообразования</h3>
-                  <p>Здесь появятся общая наценка, скидки и надбавки для пользователей и команд.</p>
-                </>
-              )}
-            </div>
-          ) : (
-            rows.map((r) => (
-              <div key={r.id} className="pricing-rule">
-                <div>
-                  <strong>
-                    {title(r.userId, r.groupId)} · {signed(r.percent)}
-                  </strong>
-                  {r.description && <small>{r.description}</small>}
-                </div>
-                <div className="pricing-actions">
-                  {hasPermission(ResourceType.BILLING_RULE, ResourceScope.EDIT) && (
-                    <button className="button" disabled={busy} onClick={() => edit(r)}>
-                      Изменить
-                    </button>
-                  )}
-                  {hasPermission(ResourceType.BILLING_RULE, ResourceScope.REMOVE) && (
-                    <button className="button" disabled={busy} onClick={() => edit(r, 'remove')}>
-                      Удалить
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))
+          {hasPermission(ResourceType.BILLING_RULE, ResourceScope.ADD) && (
+            <button className="button primary" disabled={!rules.isSuccess} onClick={() => edit()}>
+              Новое правило
+            </button>
           )}
         </div>
-      )}
+        <div className="pricing-filters">
+          <AccountTargetFields session={session} value={filters} onChange={setFilters} />
+          <div className="setting-field">
+            <label htmlFor="rule-filter">Комментарий</label>
+            <input
+              id="rule-filter"
+              type="search"
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+            />
+          </div>
+        </div>
+        {rules.isPending ? (
+          <LoadingRows label="Загружаем правила…" />
+        ) : rules.isError ? (
+          <LoadError
+            title="Не удалось загрузить правила"
+            onRetry={() => void rules.refetch()}
+            disabled={rules.isFetching}
+          />
+        ) : !rows.length ? (
+          <div className="transaction-empty" role="status">
+            {filtered ? (
+              <>
+                <h3>Правила не найдены</h3>
+                <p>Попробуйте изменить условия поиска.</p>
+                <button
+                  type="button"
+                  className="button"
+                  onClick={() => {
+                    setFilters({});
+                    setFilter('');
+                  }}
+                >
+                  Сбросить фильтры
+                </button>
+              </>
+            ) : (
+              <>
+                <h3>Нет правил ценообразования</h3>
+                <p>Здесь появятся общая наценка, скидки и надбавки для пользователей и команд.</p>
+              </>
+            )}
+          </div>
+        ) : (
+          rows.map((r) => (
+            <div key={r.id} className="pricing-rule">
+              <div>
+                <strong>
+                  {title(r.userId, r.groupId)} · {signed(r.percent)}
+                </strong>
+                {r.description && <small>{r.description}</small>}
+              </div>
+              <div className="pricing-actions">
+                {hasPermission(ResourceType.BILLING_RULE, ResourceScope.EDIT) && (
+                  <button className="button" disabled={busy} onClick={() => edit(r)}>
+                    Изменить
+                  </button>
+                )}
+                {hasPermission(ResourceType.BILLING_RULE, ResourceScope.REMOVE) && (
+                  <button className="button" disabled={busy} onClick={() => edit(r, 'remove')}>
+                    Удалить
+                  </button>
+                )}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
       {dialog === 'edit' && canSave && (
         <Modal
           className="account-form-dialog"
@@ -338,6 +320,6 @@ export default function AdminPricing({ session }: { session: string }) {
           </div>
         </Modal>
       )}
-    </section>
+    </>
   );
 }
