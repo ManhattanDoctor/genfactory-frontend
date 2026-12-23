@@ -2008,6 +2008,24 @@ test('account balance refresh uses minor units and logout succeeds locally when 
   ).toBeFalsy();
 });
 
+test('OAuth restores the personal top-up form from creditsBuy', { tag: '@smoke' }, async ({ page }) => {
+  await mockApi(page, false);
+  await page.route('https://sso.example.test/**', async (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    const target = new URL(params.get('redirect_uri')!);
+    target.searchParams.set('state', params.get('state')!);
+    target.searchParams.set('code', 'account-top-up');
+    await route.fulfill({ status: 302, headers: { location: target.href } });
+  });
+  await page.route('**/api/login', (route) => route.fulfill({ json: { token: authTokens('top-up') } }));
+  await page.goto('/account?creditsBuy');
+  await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Пополнить баланс' })).toBeVisible();
+  await expect(page).toHaveURL(/\/account\?creditsBuy$/);
+  await page.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await expect(page).toHaveURL(/\/account$/);
+});
+
 test(
   'OAuth returns from first-time consent to the studio in one attempt',
   { tag: '@smoke' },
@@ -2978,7 +2996,7 @@ test(
     const history = page.locator('#balance-history');
     await expect(history.getByText('Команда «Студия»', { exact: true })).toBeVisible();
     await expect(history.getByText('−9,65 GF', { exact: true })).toBeVisible();
-    await history.getByRole('button', { name: 'Детали', exact: true }).click();
+    await history.locator('.transaction-main').first().click();
     await expect(history.getByText('9,6516 GF', { exact: true })).toBeVisible();
     await expect(history.getByText('Модель вызова · Изображение', { exact: true })).toBeVisible();
     await expect(history.getByText('GPT Image 1 Mini', { exact: true })).toBeVisible();

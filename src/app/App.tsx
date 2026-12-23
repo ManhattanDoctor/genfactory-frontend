@@ -1,3 +1,4 @@
+import { ResourceType, ResourceScope } from '../../.gnosis-client/Permission';
 import { DeferredPaymentDialog } from '../features/account/DeferredPaymentDialog';
 import { customerSections } from './CustomerInfo';
 import { Notification } from '../components/Notification';
@@ -115,7 +116,7 @@ export function App(): ReactElement {
         <div className="empty-state">
           <LoadingIndicator label="Проверяем права доступа" />
         </div>
-      ) : auth.hasPermission('action', 'list') && auth.session && auth.user ? (
+      ) : auth.hasPermission(ResourceType.ACTION, ResourceScope.LIST) && auth.session && auth.user ? (
         <ActionJournal key={auth.session} session={auth.session} userId={auth.user.id} />
       ) : (
         <AccessError>
@@ -145,7 +146,7 @@ export function App(): ReactElement {
         <div className="empty-state">
           <LoadingIndicator label="Проверяем права доступа" />
         </div>
-      ) : auth.hasPermission('billing-rule', 'list') && auth.session ? (
+      ) : auth.canViewPricing && auth.session ? (
         <AdminPricing key={auth.session} session={auth.session} />
       ) : (
         <AccessError>Нет доступа к ценовым правилам.</AccessError>

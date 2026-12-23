@@ -1,0 +1,123 @@
+import { test, expect } from '@playwright/test';
+import { mockApi } from './apiRoutes';
+import { mockSession } from './session';
+
+for (const width of [390, 768, 1440]) {
+  test('операции и права на расчёт при ширине ' + width, async ({ page }) => {
+    const allowed = width !== 768;
+    await page.setViewportSize({ width, height: 780 });
+    await mockSession(page, 'admin-operations');
+    await page.routeWebSocket('**/socket.io/**', () => {});
+    const requests: URLSearchParams[] = [];
+    await mockApi(page, (route) => {
+      const url = new URL(route.request().url());
+      if (url.pathname === '/genfactory/api/session')
+        return route.fulfill({
+          json: {
+            user: { id: 7 },
+            balances: {},
+            groups: [],
+            resources: {
+              genfactory: [],
+              gnosis: [
+                { name: 'payment-transaction', scopes: ['list'] },
+                { name: 'user', scopes: ['search'] },
+                ...(allowed ? [{ name: 'billing-rule', scopes: ['read'] }] : []),
+              ],
+            },
+          },
+        });
+      if (url.pathname.startsWith('/api/userSearch/'))
+        return route.fulfill({ json: [{ id: 203, login: 'Анна' }] });
+      if (url.pathname.includes('statistics/groups/'))
+        return route.fulfill({ json: [{ id: 11, name: 'Студия' }] });
+      if (url.pathname.endsWith('/statistics')) return route.fulfill({ json: [] });
+      if (url.pathname === '/api/paymentTransaction') {
+        requests.push(url.searchParams);
+        const filter = JSON.parse(url.searchParams.get('conditions')!);
+        const id = filter.id ?? 504;
+        const item = {
+          id,
+          userId: 203,
+          groupId: filter.groupId,
+          type: 'TASK_PURCHASE',
+          amount: '10800',
+          coinId: 'RUB',
+          credit: 'PR-00',
+          debet: 'CO-00',
+          createdDate: '2026-12-22T13:00:00Z',
+          activatedDate: '2026-12-22T13:00:00Z',
+          details: {
+            rates: [{ from: 'USD', to: 'RUB', value: '90' }],
+            amounts: [{ coinId: 'USD', amount: '1' }],
+            billing:
+              id === 504
+                ? {
+                    baseAmount: '90',
+                    retailAmount: '135',
+                    amount: '108',
+                    markupPercent: '50',
+                    adjustmentPercent: '-20',
+                    coinId: 'RUB',
+                  }
+                : undefined,
+          },
+        };
+        return route.fulfill({ json: { items: id === 999 ? [] : [item], total: 1, pages: 1 } });
+      }
+      return route.fulfill({ json: { items: [], pages: 0, total: 0 } });
+    });
+    await page.goto('/admin/statistics');
+    await page.getByLabel('Вид отчёта').selectOption('user');
+    await page.locator('#statistics-user').fill('Анна');
+    await page.getByRole('option', { name: /Анна/ }).click();
+    await page.getByRole('tab', { name: 'Операции' }).click();
+    await expect(page.locator('#operation-user')).toHaveValue('Анна · № 203');
+    const field = page.getByLabel('Номер транзакции');
+    await field.fill('504');
+    await page.getByLabel('Тип операции').selectOption('TASK_PURCHASE');
+    await page.getByLabel('Дата начала').fill('2026-12-22');
+    await page.getByLabel('Дата окончания').fill('2026-12-22');
+    const details = page.getByRole('button', { name: 'Детали операции №504' });
+    const row = page.locator('.transaction-row').filter({ has: details });
+    await expect(row.getByText('Детали', { exact: true })).toHaveCount(0);
+    await row.click({ position: { x: 6, y: 6 } });
+    const filters = () => JSON.parse(requests.at(-1)!.get('conditions')!);
+    expect(filters()).toMatchObject({
+      id: 504,
+      userId: 203,
+      type: 'TASK_PURCHASE',
+      createdDate: { value: Date.parse('2026-12-21T21:00Z') },
+      created_date: { value: Date.parse('2026-12-22T21:00Z') },
+    });
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.locator('.operation-total')).toHaveText('Итого 108,00 GF');
+    await expect(dialog.getByText('1 USD = 90 ₽')).toHaveCount(allowed ? 1 : 0);
+    await expect(dialog.getByText('135 GF')).toHaveCount(allowed ? 1 : 0);
+    await expect(dialog.getByText('1 USD', { exact: true })).toHaveCount(allowed ? 1 : 0);
+    await page.setViewportSize({ width, height: 460 });
+    await dialog.locator('.operation-total').scrollIntoViewIfNeeded();
+    await expect(dialog.locator('.modal-head')).toBeInViewport();
+    await expect(dialog.locator('.modal-footer')).toHaveCount(0);
+    const close = dialog.getByRole('button', { name: 'Закрыть', exact: true });
+    await expect(close).toBeInViewport();
+    for (const element of [dialog, page.locator('.admin-operations')])
+      expect(await element.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+    await close.click();
+    await expect(details).toBeFocused();
+    await page.setViewportSize({ width, height: 780 });
+    const reset = page.getByRole('button', { name: 'Сбросить фильтры' });
+    if (width === 1440) expect((await reset.boundingBox())!.width).toBeLessThan(260);
+    await reset.click();
+    await page.locator('#operation-group').fill('студ');
+    await page.getByRole('option', { name: /Студия/ }).click();
+    await field.fill('501');
+    await page.getByRole('button', { name: 'Детали операции №501' }).press('Enter');
+    expect(filters()).toEqual({ id: 501, groupId: 11 });
+    await expect(dialog.getByText('1 USD = 90 ₽')).toHaveCount(allowed ? 1 : 0);
+    await expect(dialog.getByText(/разбивка наценки/)).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await field.fill('999');
+    await expect(page.getByText('Операции не найдены')).toBeVisible();
+  });
+}

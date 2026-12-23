@@ -1,3 +1,18 @@
+:is(.account-page, .account-form-actions) .button {
+  min-height: 40px;
+  border: 0;
+  border-radius: 12px;
+  font-size: 14px;
+  padding: 0 14px;
+  box-shadow: none;
+}
+:is(.account-page, .account-form-actions) .button:not(.primary) {
+  background: #2a2b30;
+  color: #f4f4f5;
+}
+:is(.account-page, .account-form-actions) .button:not(.primary):hover:not(:disabled) {
+  background: #35363b;
+}
 .account-form-dialog .file-form {
   gap: var(--space-4);
 }

@@ -302,6 +302,7 @@ export interface IPaymentTransaction {
   createdDate: string;
   activatedDate?: string | null;
   details?: {
+    billing?: import('../../.gnosis-client/api/coin/IBillingRuleDto').IBillingCalculation;
     model?: string;
     options?: { model?: string; tools?: (IToolConnection | string)[] };
     source?: { type: string; id: number | string };

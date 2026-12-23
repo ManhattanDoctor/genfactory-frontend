@@ -1,3 +1,4 @@
+import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { LoadError } from '../../components/LoadError';
 import { PaymentStatistics } from './PaymentStatistics';
 import { ChartColumn } from 'lucide-react';
@@ -9,6 +10,7 @@ import { AccountTeams } from './AccountTeams';
 import type { ReactElement } from 'react';
 import './account.css';
 import { BalanceHistory } from './BalanceHistory';
+import { creditsBuyParam } from '../../lib/topUp';
 import { formatBalance } from '../../lib/money';
 import { useState } from 'react';
 import { LogOut, Users, ReceiptText } from 'lucide-react';
@@ -26,7 +28,7 @@ export function Account(): ReactElement {
   const auth = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const canCreate = auth.hasPermission('group', 'add');
+  const canCreate = auth.hasPermission(ResourceType.GROUP, ResourceScope.ADD);
   const showTeams = !!(
     auth.user &&
     auth.session &&
@@ -41,7 +43,8 @@ export function Account(): ReactElement {
         : 'balance-history';
   const [error, setError] = useState('');
   const [topup, setTopup] = useState(false);
-  const [search, setSearch] = useSearchParams();
+  const [search] = useSearchParams();
+  const creditsBuy = search.has(creditsBuyParam);
   const returnedId = search.get('payment');
   const [confirmLogout, setConfirmLogout] = useState(false);
   return (
@@ -137,22 +140,19 @@ export function Account(): ReactElement {
           <BalanceHistory />
         )}
       </div>
-      {(topup || returnedId) && auth.user && auth.session && (
+      {(topup || creditsBuy || returnedId) && auth.user && auth.session && (
         <DeferredPaymentDialog
-          key={auth.user.id}
+          key={auth.user.id + ':' + (returnedId ?? '')}
           userId={auth.user.id}
           session={auth.session}
           returnedId={returnedId}
           onClose={() => {
             setTopup(false);
-            if (returnedId)
-              setSearch(
-                (params) => {
-                  params.delete('payment');
-                  return params;
-                },
-                { replace: true },
-              );
+            if (!creditsBuy && !returnedId) return;
+            const params = new URLSearchParams(search);
+            params.delete(creditsBuyParam);
+            params.delete('payment');
+            navigate({ search: params.toString(), hash: location.hash }, { replace: true });
           }}
         />
       )}

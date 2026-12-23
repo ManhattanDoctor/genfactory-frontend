@@ -1,3 +1,4 @@
+import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { MessageAction } from '../../components/MessageAction';
 import { templateIdFromPath, templateListPath } from '../templateRoute';
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
@@ -140,19 +141,18 @@ export function HomeShell({ children, title = 'GenFactory' }: { children: ReactN
             </div>
             {(auth.canEditTemplates ||
               auth.canGrantCredits ||
-              auth.hasPermission('billing-rule', 'list') ||
+              auth.canViewPricing ||
               auth.canViewStatistics ||
-              auth.hasPermission('action', 'list')) && (
+              auth.hasPermission(ResourceType.ACTION, ResourceScope.LIST)) && (
               <>
                 <div className="gf-nav-divider" />
                 <div className="gf-nav-section" role="group" aria-label="Администрирование">
                   <div className="gf-nav-section-title">Администрирование</div>
                   {auth.canEditTemplates && nav('templates', '/admin/templates', 'Шаблоны')}
-                  {auth.hasPermission('action', 'list') &&
+                  {auth.hasPermission(ResourceType.ACTION, ResourceScope.LIST) &&
                     nav('history', '/admin/actions', 'Журнал действий')}
                   {auth.canViewStatistics && nav('statistics', '/admin/statistics', 'Аналитика')}
-                  {auth.hasPermission('billing-rule', 'list') &&
-                    nav('wallet', '/admin/pricing', 'Ценообразование')}
+                  {auth.canViewPricing && nav('wallet', '/admin/pricing', 'Ценообразование')}
                   {auth.canGrantCredits && nav('wallet', '/admin/credits', 'Выдача кредитов')}
                 </div>
               </>

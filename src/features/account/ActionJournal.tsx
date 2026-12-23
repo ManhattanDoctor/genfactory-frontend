@@ -1,10 +1,10 @@
+import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
+import { Pagination } from '../../components/Pagination';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
-  ChevronLeft,
-  ChevronRight,
   History,
   FilePlus,
   FileMinus,
@@ -31,12 +31,10 @@ import { PreviewPlaceholder } from '../../components/FilePlaceholder';
 import { SectionHeading } from '../../components/SectionHeading';
 import { LoadingRows } from '../../components/Skeleton';
 import { DateControl, SelectControl } from '../../components/SelectControl';
-import { SearchControl } from '../../components/SearchControl';
+import { MemberSearch } from './MemberSearch';
 import { UserSearch } from '../../components/UserSearch';
-import { UserAvatar } from '../../components/UserAvatar';
 import { useAuth } from '../auth/AuthProvider';
 import type { GroupMember } from '../../../.gnosis-client/group/GroupMember';
-import { memberName } from './memberName';
 import { request } from '../../lib/api';
 import { formatBalance, currencyLabel, groupLimitPeriods } from '../../lib/money';
 import { statisticsPeriod } from './statisticsPeriod';
@@ -114,35 +112,10 @@ function JournalUserFilter({
     setInput(`${name} · № ${id}`);
     onSelect(id);
   }
-  const term = input.trim().toLocaleLowerCase();
-  const options =
-    !term || selection !== undefined
-      ? []
-      : (members ?? [])
-          .filter((member) =>
-            [
-              memberName(member),
-              member.user?.preferences?.email,
-              member.user?.login,
-              String(member.userId),
-            ].some((value) => value?.toLocaleLowerCase().includes(term)),
-          )
-          .map((member) => ({
-            id: member.userId,
-            name: memberName(member),
-            picture: member.user?.preferences?.picture,
-          }));
-  if (
-    /^[1-9]\d*$/.test(term) &&
-    Number.isSafeInteger(Number(term)) &&
-    !options.some((item) => item.id === Number(term))
-  ) {
-    options.push({ id: Number(term), name: 'Пользователь', picture: undefined });
-  }
   return (
     <div className="setting-field">
       <label htmlFor={id}>{label}</label>
-      {members === undefined && hasPermission('user', 'search') ? (
+      {members === undefined && hasPermission(ResourceType.USER, ResourceScope.SEARCH) ? (
         <UserSearch
           {...field}
           session={session}
@@ -152,13 +125,12 @@ function JournalUserFilter({
           }
         />
       ) : (
-        <SearchControl
+        <MemberSearch
           {...field}
-          listLabel={label}
-          placeholder={members ? 'Имя, email или ID' : 'ID пользователя'}
-          options={options}
-          label={(item) => item.name}
-          icon={(item) => <UserAvatar src={item.picture} />}
+          members={members}
+          label={label}
+          lookup={selection !== undefined}
+          allowOtherId
           onChoose={(item) => choose(item.id, item.name)}
         />
       )}
@@ -344,27 +316,7 @@ export default function ActionJournal({
         </ol>
       )}
       {!filterError && query.data && query.data.pages > 1 && (
-        <div className="pagination">
-          <button
-            className="button"
-            aria-label="Предыдущая страница"
-            disabled={!page}
-            onClick={() => setPage(page - 1)}
-          >
-            <ChevronLeft size={18} />
-          </button>
-          <span>
-            {formatNumber(page + 1)} / {formatNumber(query.data.pages)}
-          </span>
-          <button
-            className="button"
-            aria-label="Следующая страница"
-            disabled={page + 1 >= query.data.pages}
-            onClick={() => setPage(page + 1)}
-          >
-            <ChevronRight size={18} />
-          </button>
-        </div>
+        <Pagination page={page} pages={query.data.pages} setPage={setPage} />
       )}
     </section>
   );

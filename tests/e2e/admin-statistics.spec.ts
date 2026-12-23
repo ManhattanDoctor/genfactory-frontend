@@ -9,6 +9,11 @@ for (const allowed of [false, true]) {
     await mockSession(page, 'admin-statistics-test');
     await page.routeWebSocket('**/socket.io/**', () => {});
     const reports: URLSearchParams[] = [];
+    const estimateRequests: string[] = [];
+    page.on('request', (request) => {
+      if (new URL(request.url()).pathname.endsWith('/statistics/video-estimates'))
+        estimateRequests.push(request.url());
+    });
     await mockApi(page, (route) => {
       const url = new URL(route.request().url());
       if (url.pathname === '/genfactory/api/session')
@@ -39,23 +44,6 @@ for (const allowed of [false, true]) {
                 : [],
         });
       }
-      if (url.pathname.endsWith('/statistics/video-estimates'))
-        return route.fulfill({
-          json: url.searchParams.has('groupId')
-            ? [
-                {
-                  provider: 'OPEN_ROUTER_VIDEO',
-                  model: 'alibaba/wan-3.0',
-                  mode: 'video',
-                  reasons: { SOURCE_DURATION: 1 },
-                  starts: 3,
-                  estimated: 2,
-                  compared: 1,
-                  meanError: '25',
-                },
-              ]
-            : [],
-        });
       if (url.pathname === '/api/management/paymentTransaction/statistics') {
         reports.push(url.searchParams);
         return route.fulfill({
@@ -84,6 +72,7 @@ for (const allowed of [false, true]) {
       return;
     }
     await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
+    expect(estimateRequests).toHaveLength(0);
     const csv = page.getByRole('button', { name: 'Экспорт в CSV' });
     await expect(csv).toHaveCount(0);
     expect(reports[0].has('userId') || reports[0].has('groupId')).toBe(false);
@@ -147,9 +136,8 @@ for (const allowed of [false, true]) {
     await group.fill('19');
     await page.getByRole('option', { name: /Дизайн/ }).click();
     await expect.poll(() => reports.at(-1)?.get('groupId')).toBe('19');
-    await expect(page.getByText('Неизвестна длительность исходного файла')).toBeVisible();
-    await expect(page.getByText('66,7 %')).toBeVisible();
-    await expect(page.getByText('0,25 GF')).toBeVisible();
+    await expect(page.getByText('Стоимость видео до и после запуска')).toHaveCount(0);
+    expect(estimateRequests).toHaveLength(0);
     const footer = page.locator('.statistics-footer');
     await expect(footer).toHaveCSS('border-top-style', 'solid');
     for (const width of [390, 1440]) {

@@ -1,3 +1,4 @@
+import type { ResourceType, ResourceScope } from '../../.gnosis-client/Permission';
 import { QueryClient, queryOptions } from '@tanstack/react-query';
 import { KeycloakUtil, type IOpenIdResource, type OpenIdResources } from '@ts-core/openid-common';
 import { getSession, request } from './api';
@@ -37,7 +38,7 @@ export class PermissionService {
     });
   }
 
-  public has(session: string | null, name: string, scope: string): boolean {
+  public has(session: string | null, name: ResourceType, scope: ResourceScope): boolean {
     if (!session || session !== getSession()) return false;
     const resources = this.client.getQueryData<OpenIdResources>(['permissions', session]);
     if (!resources) return false;

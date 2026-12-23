@@ -1,3 +1,4 @@
+import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import type { GroupBudgetSource } from '../../../.gnosis-client/api/group/IGroupBudgetAddDto';
@@ -136,11 +137,12 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
   const team = detail.isSuccess ? detail.data : undefined;
   const isOwner = team?.ownerId === userId;
   const canManageBudget = team && (isOwner || team.member?.role === 'ADMIN');
-  const manage = team && (canManageBudget || hasPermission('group', 'edit'));
+  const manage = team && (canManageBudget || hasPermission(ResourceType.GROUP, ResourceScope.EDIT));
   const location = useLocation();
   const navigate = useNavigate();
   const cache = useQueryClient();
-  const canDelete = team && (team.ownerId === userId || hasPermission('group', 'remove'));
+  const canDelete =
+    team && (team.ownerId === userId || hasPermission(ResourceType.GROUP, ResourceScope.REMOVE));
   const [deleteId, setDeleteId] = useState<number>();
   const deletion = useMutation({
     retry: false,
@@ -158,7 +160,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
   const teamTabs = tabs.filter((item) => isOwner || item.key !== 'actions');
   const selectedTab = teamTabs.find((item) => location.hash === '#' + item.key)?.key ?? 'operations';
   const tab = canManageBudget ? selectedTab : 'members';
-  const canSearch = hasPermission('user', 'search');
+  const canSearch = hasPermission(ResourceType.USER, ResourceScope.SEARCH);
   const member =
     editor && 'memberId' in editor ? team?.members?.find((item) => item.id === editor.memberId) : undefined;
   const editable =

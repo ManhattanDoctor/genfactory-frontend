@@ -1,4 +1,6 @@
+import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { getGenfactoryApiUrl } from '../../lib/runtimeConfig';
+import { creditsBuyParam } from '../../lib/topUp';
 import { templateIdFromPath } from '../../app/templateRoute';
 import { PermissionService } from '../../lib/PermissionService';
 import type { IOpenIdTokenRefreshable } from '@ts-core/openid-common';
@@ -15,13 +17,14 @@ interface IAuth {
   groups: UseQueryResult<ISessionGroup[], Error>;
   canEditTemplates: boolean;
   canGrantCredits: boolean;
+  canViewPricing: boolean;
   canViewStatistics: boolean;
   permissionAccessLoading: boolean;
   permissionAccessError: Error | null;
   templateAccessLoading: boolean;
   templateAccessError: Error | null;
   session: string | null;
-  hasPermission: (name: string, scope: string) => boolean;
+  hasPermission: (name: ResourceType, scope: ResourceScope) => boolean;
   user?: IInitResponse['user'];
   balances: Record<string, string>;
   loading: boolean;
@@ -66,7 +69,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     select: (data) => ({
       isCanTopUp: data.isCanTopUp === true,
       canEditTemplates: data.resources.genfactory.some(
-        (item) => item.name === 'template' && item.scopes.includes('edit'),
+        (item) => item.name === 'template' && item.scopes.includes(ResourceScope.EDIT),
       ),
     }),
     retry: false,
@@ -143,6 +146,11 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
           createdAt: Date.now(),
           redirectUri,
           templateId: templateIdFromPath(location.pathname),
+          topUp:
+            /^\/account\/?$/i.test(location.pathname) &&
+            new URLSearchParams(location.search).has(creditsBuyParam)
+              ? { search: location.search, hash: location.hash }
+              : undefined,
         }),
       );
       const url = new URL(
@@ -195,12 +203,15 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       value={{
         session,
         groups,
-        canViewStatistics: permissions.has(session, 'payment-transaction', 'list'),
+        canViewPricing:
+          permissions.has(session, ResourceType.BILLING_RULE, ResourceScope.LIST) ||
+          permissions.has(session, ResourceType.COIN_RATE, ResourceScope.LIST),
+        canViewStatistics: permissions.has(session, ResourceType.PAYMENT_TRANSACTION, ResourceScope.LIST),
         canGrantCredits:
-          permissions.has(session, 'coin-balance', 'edit') &&
-          permissions.has(session, 'coin-balance', 'read') &&
-          permissions.has(session, 'user', 'read') &&
-          permissions.has(session, 'user', 'search'),
+          permissions.has(session, ResourceType.COIN_BALANCE, ResourceScope.EDIT) &&
+          permissions.has(session, ResourceType.COIN_BALANCE, ResourceScope.READ) &&
+          permissions.has(session, ResourceType.USER, ResourceScope.READ) &&
+          permissions.has(session, ResourceType.USER, ResourceScope.SEARCH),
         permissionAccessLoading: !!session && gnosisAccess.isPending,
         permissionAccessError: gnosisAccess.error,
         canEditTemplates: templateAccess.data?.canEditTemplates === true,

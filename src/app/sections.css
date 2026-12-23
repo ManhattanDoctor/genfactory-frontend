@@ -970,14 +970,25 @@
   padding: 0 0 8px;
 }
 
-.gf-section-main .account-page .transaction-empty {
+.gf-section-main .transaction-empty {
   display: grid;
   place-items: center;
   text-align: center;
   padding: 48px 20px;
   gap: 8px;
 }
-.gf-section-main .account-page .transaction-empty[hidden] {
+.gf-section-main .transaction-empty h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+.gf-section-main .transaction-empty p {
+  margin: 0;
+  max-width: 36ch;
+  font-size: 14px;
+  color: var(--gf-text-3);
+}
+.gf-section-main .transaction-empty[hidden] {
   display: none !important;
 }
 

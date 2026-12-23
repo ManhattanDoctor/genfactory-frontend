@@ -1,3 +1,4 @@
+import { creditsBuyParam } from '../../lib/topUp';
 import { templateListPath } from '../../app/templateRoute';
 import { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
@@ -35,6 +36,18 @@ export function AuthCallback() {
         if (typeof result.token?.access !== 'string' || !result.token.access)
           throw new Error('Не удалось завершить вход.');
         auth.acceptSession(result.token);
+        const topUp = stored.topUp;
+        if (typeof topUp?.search === 'string' && new URLSearchParams(topUp.search).has(creditsBuyParam)) {
+          navigate(
+            {
+              pathname: '/account',
+              search: topUp.search,
+              hash: typeof topUp.hash === 'string' ? topUp.hash : '',
+            },
+            { replace: true },
+          );
+          return;
+        }
         const templateId = stored.templateId;
         const target =
           typeof templateId === 'string' && /^[1-9]\d*$/.test(templateId)

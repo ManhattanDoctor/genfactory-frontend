@@ -86,3 +86,53 @@ test(
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('genfactory.payment.7'))).toBeNull();
   },
 );
+
+for (const width of [390, 1440]) {
+  test(
+    'creditsBuy opens the personal form without creating a payment at ' + width,
+    { tag: '@smoke' },
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockSession(page, 'topup-link');
+      await page.routeWebSocket('**/socket.io/**', () => {});
+      const payments: string[] = [];
+      await mockApi(page, (route) => {
+        const req = route.request();
+        const path = new URL(req.url()).pathname;
+        if (path.startsWith('/genfactory/api/payment')) {
+          payments.push(req.method() + ' ' + path);
+          return route.fulfill({ json: { status: 'canceled' } });
+        }
+        if (path === '/genfactory/api/session')
+          return route.fulfill({
+            json: {
+              user: { id: 7 },
+              balances: { RUB: '100000' },
+              groups: [],
+              isCanTopUp: true,
+              resources: { gnosis: [], genfactory: [] },
+            },
+          });
+        return route.fulfill({ json: path === '/api/task' ? [] : { items: [], pages: 0, total: 0 } });
+      });
+      const dialog = page.getByRole('dialog', { name: 'Пополнить баланс' });
+      await page.goto('/account?creditsBuy&source=link#balance-history');
+      await expect(dialog.getByLabel('Сумма, GF')).toHaveValue('500');
+      await expect(dialog.getByRole('button', { name: 'Оплатить' })).toBeEnabled();
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+      await page.keyboard.press('Escape');
+      await expect(page).toHaveURL(/\/account\?source=link#balance-history$/);
+      await page.reload();
+      await expect(page.getByRole('button', { name: 'Пополнить баланс' })).toBeVisible();
+      await expect(dialog).toHaveCount(0);
+      expect(payments).toEqual([]);
+      await page.goto('/account?creditsBuy&payment=order-7');
+      await expect(dialog.getByText('Платёж отменён.')).toBeVisible();
+      await expect(dialog.getByLabel('Сумма, GF')).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Закрыть' }).click();
+      await expect(page).toHaveURL(/\/account$/);
+      await expect(dialog).toHaveCount(0);
+      expect(payments).toEqual(['GET /genfactory/api/payment/order-7']);
+    },
+  );
+}

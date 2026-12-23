@@ -1,11 +1,12 @@
+import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
+import { ChartColumn, ReceiptText } from 'lucide-react';
+import { IconTabs } from '../../components/IconTabs';
+import { AdminOperations } from './AdminOperations';
 import { NotificationDetails } from './NotificationDetails';
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
-import { useSearchOptions } from '../../components/useSearchOptions';
-import type { StatisticsGroup } from '../../../.gnosis-client/api/payment';
 import { SelectControl } from '../../components/SelectControl';
-import { Users } from 'lucide-react';
-import { SearchControl } from '../../components/SearchControl';
+import { GroupSearch } from '../../components/GroupSearch';
 import { UserSearch } from '../../components/UserSearch';
 import { useAuth } from '../auth/AuthProvider';
 import { PaymentStatistics } from '../account/PaymentStatistics';
@@ -17,22 +18,22 @@ export default function AdminStatistics({ session, userId }: { session: string; 
   const [params] = useSearchParams();
   const id = params.get('notification');
   if (id !== null) return <NotificationDetails id={id} session={session} />;
-  return <Statistics session={session} userId={userId} />;
+  return <Statistics key={session} session={session} userId={userId} />;
 }
 
 function Statistics({ session, userId }: { session: string; userId: number }) {
   const { hasPermission } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tabs = [
+    { key: 'statistics', name: 'Статистика', icon: <ChartColumn aria-hidden /> },
+    { key: 'operations', name: 'Операции', icon: <ReceiptText aria-hidden /> },
+  ] as const;
+  const tab = params.get('tab') === 'operations' ? 'operations' : 'statistics';
   const [report, setReport] = useState<Report>('all');
   const [input, setInput] = useState('');
   const [selectedUser, setSelectedUser] = useState<number>();
   const [groupInput, setGroupInput] = useState('');
   const [selectedGroup, setSelectedGroup] = useState<number>();
-  const groups = useSearchOptions<StatisticsGroup>(
-    session,
-    '/management/paymentTransaction/statistics/groups',
-    groupInput,
-    report !== 'group' || selectedGroup !== undefined,
-  );
   const prompt =
     report === 'user' && selectedUser === undefined
       ? 'Выберите пользователя.'
@@ -41,77 +42,98 @@ function Statistics({ session, userId }: { session: string; userId: number }) {
         : undefined;
   return (
     <div className="page-content page-enter account-page admin-statistics">
-      <PaymentStatistics
-        userId={userId}
-        management={{
-          session,
-          userId: report === 'user' ? selectedUser : undefined,
-          groupId: report === 'group' ? selectedGroup : undefined,
-          prompt,
+      <IconTabs
+        variant="studio"
+        label="Разделы аналитики"
+        tabs={tabs}
+        value={tab}
+        panelId="admin-report"
+        onChange={(key) => {
+          if (key !== tab) setParams(key === 'operations' ? { tab: key } : {});
         }}
-        filters={
-          <>
-            {report === 'user' && (
-              <>
-                <label className="sr-only" htmlFor="statistics-user">
-                  Пользователь
-                </label>
-                <UserSearch
-                  id="statistics-user"
-                  input={input}
-                  session={session}
-                  pending={false}
-                  lookup={selectedUser !== undefined}
-                  onChoose={(user) => {
-                    setSelectedUser(user.id);
-                    setInput(
-                      `${user.preferences?.name || user.preferences?.email || user.login} · № ${user.id}`,
-                    );
-                  }}
-                  onChange={(value) => {
-                    setInput(value);
-                    setSelectedUser(undefined);
-                  }}
-                />
-              </>
-            )}
-            {report === 'group' && (
-              <>
-                <label className="sr-only" htmlFor="statistics-group">
-                  Команда
-                </label>
-                <SearchControl
-                  id="statistics-group"
-                  input={groupInput}
-                  pending={false}
-                  placeholder="Название команды или ID"
-                  listLabel="Найденные команды"
-                  {...groups}
-                  label={(group) => group.name}
-                  icon={() => <Users size={18} aria-hidden="true" />}
-                  onChange={(value) => {
-                    setGroupInput(value);
-                    setSelectedGroup(undefined);
-                  }}
-                  onChoose={(group) => {
-                    setSelectedGroup(group.id);
-                    setGroupInput(`${group.name} · № ${group.id}`);
-                  }}
-                />
-              </>
-            )}
-            <SelectControl
-              aria-label="Вид отчёта"
-              value={report}
-              onChange={(e) => setReport(e.target.value as Report)}
-            >
-              <option value="all">Общий</option>
-              {hasPermission('user', 'search') && <option value="user">По пользователю</option>}
-              <option value="group">По команде</option>
-            </SelectControl>
-          </>
-        }
       />
+      <div id="admin-report" role="tabpanel" aria-label={tabs.find((item) => item.key === tab)?.name}>
+        {tab === 'operations' ? (
+          <AdminOperations
+            session={session}
+            initialUser={report === 'user' && selectedUser ? { id: selectedUser, input } : undefined}
+            initialGroup={
+              report === 'group' && selectedGroup ? { id: selectedGroup, input: groupInput } : undefined
+            }
+          />
+        ) : (
+          <PaymentStatistics
+            userId={userId}
+            management={{
+              session,
+              userId: report === 'user' ? selectedUser : undefined,
+              groupId: report === 'group' ? selectedGroup : undefined,
+              prompt,
+            }}
+            filters={
+              <>
+                {report === 'user' && (
+                  <>
+                    <label className="sr-only" htmlFor="statistics-user">
+                      Пользователь
+                    </label>
+                    <UserSearch
+                      id="statistics-user"
+                      input={input}
+                      session={session}
+                      pending={false}
+                      lookup={selectedUser !== undefined}
+                      onChoose={(user) => {
+                        setSelectedUser(user.id);
+                        setInput(
+                          `${user.preferences?.name || user.preferences?.email || user.login} · № ${user.id}`,
+                        );
+                      }}
+                      onChange={(value) => {
+                        setInput(value);
+                        setSelectedUser(undefined);
+                      }}
+                    />
+                  </>
+                )}
+                {report === 'group' && (
+                  <>
+                    <label className="sr-only" htmlFor="statistics-group">
+                      Команда
+                    </label>
+                    <GroupSearch
+                      id="statistics-group"
+                      input={groupInput}
+                      pending={false}
+                      session={session}
+                      lookup={selectedGroup !== undefined}
+                      onChange={(value) => {
+                        setGroupInput(value);
+                        setSelectedGroup(undefined);
+                      }}
+                      onChoose={(group) => {
+                        setSelectedGroup(group.id);
+                        setGroupInput(`${group.name} · № ${group.id}`);
+                      }}
+                    />
+                  </>
+                )}
+                <SelectControl
+                  aria-label="Вид отчёта"
+                  value={report}
+                  onChange={(e) => setReport(e.target.value as Report)}
+                >
+                  <option value="all">Общий</option>
+                  {hasPermission(ResourceType.USER, ResourceScope.SEARCH) && (
+                    <option value="user">По пользователю</option>
+                  )}
+                  <option value="group">По команде</option>
+                </SelectControl>
+              </>
+            }
+          />
+        )}
+      </div>
     </div>
   );
 }

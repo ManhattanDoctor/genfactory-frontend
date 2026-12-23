@@ -1,9 +1,6 @@
 import { generationContext } from './application';
 import type { IConfigGetDtoResponse } from '../../.gnosis-client/api/config';
-import type {
-  PaymentTransactionStatistics,
-  IVideoEstimateStatistics,
-} from '../../.gnosis-client/api/payment';
+import type { PaymentTransactionStatistics } from '../../.gnosis-client/api/payment';
 import { networkErrorMessage, throwNetworkError } from './networkError';
 import { openConversationTopUp } from './topUp';
 import { getGnosisApiUrl } from './runtimeConfig';
@@ -291,12 +288,6 @@ export const api = {
   managementStatistics: (params: string, signal: AbortSignal, session: string) =>
     request<PaymentTransactionStatistics[]>(
       `/management/paymentTransaction/statistics?${params}`,
-      { signal },
-      session,
-    ),
-  videoEstimateStatistics: (params: string, signal: AbortSignal, session: string) =>
-    request<IVideoEstimateStatistics[]>(
-      `/management/paymentTransaction/statistics/video-estimates?${params}`,
       { signal },
       session,
     ),

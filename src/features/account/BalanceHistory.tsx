@@ -151,6 +151,18 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
               return (
                 <li key={t.id} className="transaction-row">
                   <div className="transaction-main">
+                    {hasDetails && (
+                      <DetailsToggle
+                        id={t.id}
+                        expanded={expanded.includes(t.id)}
+                        controls={`transaction-detail-${t.id}`}
+                        onClick={() =>
+                          setExpanded((v) =>
+                            v.includes(t.id) ? v.filter((id) => id !== t.id) : [...v, t.id],
+                          )
+                        }
+                      />
+                    )}
                     <TransactionPreview key={t.id} transaction={t} account={account} />
                     <div className="transaction-info">
                       <div>
@@ -175,26 +187,11 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
                         )}
                         {balance && <p className="small muted">{balance}</p>}
                       </div>
-                      {(link || hasDetails) && (
+                      {link && (
                         <div className="transaction-actions">
-                          {link && (
-                            <Link className="details-action" to={link}>
-                              Беседа
-                            </Link>
-                          )}
-                          {hasDetails && (
-                            <DetailsToggle
-                              expanded={expanded.includes(t.id)}
-                              controls={`transaction-detail-${t.id}`}
-                              onClick={() =>
-                                setExpanded((v) =>
-                                  v.includes(t.id) ? v.filter((id) => id !== t.id) : [...v, t.id],
-                                )
-                              }
-                            >
-                              Детали
-                            </DetailsToggle>
-                          )}
+                          <Link className="details-action" to={link}>
+                            Беседа
+                          </Link>
                         </div>
                       )}
                     </div>

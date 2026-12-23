@@ -24,13 +24,6 @@ a.details-action:hover {
   outline: 1px solid var(--focus-border);
   outline-offset: 3px;
 }
-.details-action svg {
-  flex-shrink: 0;
-  transition: transform 0.15s;
-}
-.details-action[aria-expanded='true'] svg {
-  transform: rotate(180deg);
-}
 @media (max-width: 780px) {
   .details-action {
     min-height: 44px;

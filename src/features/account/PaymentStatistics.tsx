@@ -1,4 +1,3 @@
-import { VideoEstimateStatistics } from '../admin/VideoEstimateStatistics';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { ModalFooter } from '../../components/Modal';
@@ -275,7 +274,6 @@ export function PaymentStatistics({
               )}
             </article>
           ))}
-          {management && <VideoEstimateStatistics session={management.session} params={filtersQuery} />}
           {management && query.data.some((item) => item.transactionCount > 0) && (
             <ModalFooter className="statistics-footer">
               <button
