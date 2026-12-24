@@ -116,40 +116,44 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect.poll(() => filters.at(-1)?.has('userId')).toBe(false);
 });
 
-test('empty statistics use the library text style even without currency rows', async ({ page }) => {
-  await mockSession(page, 'statistics');
-  await page.routeWebSocket('**/socket.io/**', () => {});
-  await mockApi(page, (route) => {
-    const { pathname } = new URL(route.request().url());
-    if (pathname === '/api/init' || pathname === '/genfactory/api/session')
+test(
+  'empty statistics use the library text style even without currency rows',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await mockSession(page, 'statistics');
+    await page.routeWebSocket('**/socket.io/**', () => {});
+    await mockApi(page, (route) => {
+      const { pathname } = new URL(route.request().url());
+      if (pathname === '/api/init' || pathname === '/genfactory/api/session')
+        return route.fulfill({
+          json: { user: { id: 7 }, groups: [], balances: {}, resources: { gnosis: [], genfactory: [] } },
+        });
       return route.fulfill({
-        json: { user: { id: 7 }, groups: [], balances: {}, resources: { gnosis: [], genfactory: [] } },
+        json:
+          pathname.endsWith('/statistics') ||
+          ['/api/task', '/api/openId/resources', '/api/group'].includes(pathname)
+            ? []
+            : { items: [], pages: 0, total: 0 },
       });
-    return route.fulfill({
-      json:
-        pathname.endsWith('/statistics') ||
-        ['/api/task', '/api/openId/resources', '/api/group'].includes(pathname)
-          ? []
-          : { items: [], pages: 0, total: 0 },
     });
-  });
-  await page.goto('/account#statistics');
-  const panel = page.locator('.statistics-panel');
-  const message = panel.locator('.list-empty h2');
-  await expect(message).toHaveText('За этот период списаний нет.');
-  await expect(panel.locator('.statistics-chart,.statistics-list,.statistics-footer')).toHaveCount(0);
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect(message).toHaveCSS('font-size', '14px');
-    await expect(message).toHaveCSS('font-weight', '400');
-    await expect(message).toHaveCSS('line-height', '20px');
-    await expect(message).toHaveCSS('color', 'rgb(154, 154, 160)');
-    await expect(message).toHaveCSS('text-align', 'center');
-    await expect(panel.locator('.list-empty')).toHaveCSS('padding', '48px 20px');
-    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
-    await panel.screenshot({
-      animations: 'disabled',
-      path: test.info().outputPath('empty-statistics-' + width + '.png'),
-    });
-  }
-});
+    await page.goto('/account#statistics');
+    const panel = page.locator('.statistics-panel');
+    const message = panel.locator('.list-empty h2');
+    await expect(message).toHaveText('За этот период списаний нет.');
+    await expect(panel.locator('.statistics-chart,.statistics-list,.statistics-footer')).toHaveCount(0);
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(message).toHaveCSS('font-size', '14px');
+      await expect(message).toHaveCSS('font-weight', '400');
+      await expect(message).toHaveCSS('line-height', '20px');
+      await expect(message).toHaveCSS('color', 'rgb(154, 154, 160)');
+      await expect(message).toHaveCSS('text-align', 'center');
+      await expect(panel.locator('.list-empty')).toHaveCSS('padding', '48px 20px');
+      expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+      await panel.screenshot({
+        animations: 'disabled',
+        path: test.info().outputPath('empty-statistics-' + width + '.png'),
+      });
+    }
+  },
+);

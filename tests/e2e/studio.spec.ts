@@ -1,3 +1,4 @@
+import { audioModels } from '../fixtures/audioModels';
 import { videoBaselines } from '../fixtures/videoBaselines';
 import { mockApi as interceptApi } from './apiRoutes';
 import { withStudioContext } from '../../src/features/content-studio/studioAgent';
@@ -1467,7 +1468,9 @@ test('advanced editor: select arrows stay inside controls at desktop and mobile 
   });
   for (const width of [1440, 900, 390]) {
     await page.setViewportSize({ width, height: 1000 });
-    const aligned = await page.locator('.select-control').evaluateAll((controls) =>
+    const selects = page.locator('.select-control');
+    await expect(selects.first()).toBeVisible();
+    const aligned = await selects.evaluateAll((controls) =>
       controls.every((control) => {
         const box = control.getBoundingClientRect();
         const icon = control.querySelector('.select-chevron')!.getBoundingClientRect();
@@ -1840,9 +1843,10 @@ test('every catalog model can create a request with its default settings', async
   test.slow();
   const state = await mockApi(page);
   await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([file]) }));
-  for (const [index, model] of catalog
-    .filter(({ reference }) => ['OPEN_ROUTER_IMAGE', 'OPEN_ROUTER_VIDEO'].includes(reference.provider))
-    .entries()) {
+  const providers = ['OPEN_ROUTER_IMAGE', 'OPEN_ROUTER_VIDEO'];
+  const models = catalog.filter(({ reference }) => providers.includes(reference.provider));
+  expect(models.map(({ reference }) => reference.provider)).toEqual(expect.arrayContaining(providers));
+  for (const [index, model] of models.entries()) {
     const kind = model.reference.provider === 'OPEN_ROUTER_VIDEO' ? 'video' : 'image';
     await page.goto(`/${kind}`);
     await expect(page.getByLabel('Модель', { exact: true })).toBeEnabled();
@@ -1943,7 +1947,38 @@ test('history and messages request the selected server page', async ({ page }) =
   await expect(page.getByText('Messages page 0')).toBeVisible();
 });
 
-test('catalog failure is recoverable and prevents generation', async ({ page }) => {
+for (const kind of ['image', 'video']) {
+  test('empty active catalog disables generation in ' + kind, { tag: '@smoke' }, async ({ page }) => {
+    const state = await mockApi(page);
+    const provider = kind === 'image' ? 'OPEN_ROUTER_IMAGE' : 'OPEN_ROUTER_VIDEO';
+    const requests: string[] = [];
+    await page.route(
+      (url) => url.pathname === '/api/aimodels' && catalogProvider(url) === provider,
+      (route) => {
+        requests.push(route.request().url());
+        return route.fulfill({ json: catalogPage([]) });
+      },
+    );
+    await page.goto('/' + kind);
+    await expect(page.getByText('Сейчас нет доступных моделей.', { exact: true })).toBeVisible();
+    expect(requests).toHaveLength(1);
+    await page
+      .getByRole('textbox', { name: /^(Ваша идея|Идея|Идея ролика)$/ })
+      .fill('Панорама города на рассвете');
+    await expect(
+      page.getByRole('button', {
+        name:
+          kind === 'image'
+            ? /^(Создать изображение|Собрать изображение)$/
+            : /^(Создать видео|Собрать видео)$/,
+      }),
+    ).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Загрузить снова' })).toHaveCount(0);
+    expect(state.tasks).toHaveLength(0);
+  });
+}
+
+test('catalog failure is recoverable and prevents generation', { tag: '@smoke' }, async ({ page }) => {
   const state = await mockApi(page);
   let failing = true;
   await page.route('**/api/aimodels?*', (route) =>
@@ -2010,7 +2045,7 @@ test('account balance refresh uses minor units and logout succeeds locally when 
 });
 
 for (const scenario of ['report', 'retry', 'denied', 'conversation'] as const) {
-  test('OAuth restores a protected link after login: ' + scenario, async ({ page }) => {
+  test('OAuth restores a protected link after login: ' + scenario, { tag: '@smoke' }, async ({ page }) => {
     await mockApi(page, false);
     const states: string[] = [];
     let reads = 0;
@@ -3653,42 +3688,7 @@ test('file viewer centers image and video and keeps actions in an overlay menu a
 
 async function mockAudio(page: Page) {
   const state = await mockApi(page);
-  const models: IModelDescription[] = ['TTS', 'STT'].map((kind): IModelDescription => ({
-    reference: { provider: `OPEN_ROUTER_${kind}`, model: `test-${kind.toLowerCase()}` },
-    name: `Catalog ${kind}`,
-    schema: {
-      type: 'object',
-      required: ['model', 'task', 'options'],
-      properties: {
-        model: { const: `OPEN_ROUTER_${kind}` },
-        task:
-          kind === 'TTS'
-            ? {
-                type: 'object',
-                required: ['text'],
-                properties: { text: { type: 'string', minLength: 4, maxLength: 100 } },
-              }
-            : { type: 'object', required: ['file'], properties: { file: { type: 'integer', minimum: 1 } } },
-        options: {
-          type: 'object',
-          required: ['model'],
-          properties: {
-            model: { const: `test-${kind.toLowerCase()}` },
-            ...(kind === 'TTS'
-              ? {
-                  voice: {
-                    type: 'string',
-                    enum: ['catalog-voice', 'second-voice'],
-                    default: 'catalog-voice',
-                  },
-                  format: { type: 'string', enum: ['mp3', 'flac'], default: 'mp3' },
-                }
-              : { language: { type: 'string', minLength: 2 } }),
-          },
-        },
-      },
-    },
-  }));
+  const models = audioModels;
   await page.route('**/api/aimodel/OPEN_ROUTER_CONVERSATION', (route) =>
     route.fulfill({
       json: { tools: ['TTS', 'STT'].map((uid) => ({ uid, providers: [`OPEN_ROUTER_${uid}`] })) },

@@ -23,6 +23,7 @@ describe('Workspace instructions', () => {
     expect(displayMessageText('Обычный ответ\n\nЗапрос пользователя:\nТекст')).toContain('Обычный ответ');
   });
   it('ships uniquely identified templates without fabricated provider IDs', () => {
+    expect(templates.length).toBeGreaterThan(0);
     expect(new Set(templates.map((t) => t.id)).size).toBe(templates.length);
     expect(templates.every((t) => t.prompt.trim() && t.name.trim() && !t.model)).toBe(true);
   });
