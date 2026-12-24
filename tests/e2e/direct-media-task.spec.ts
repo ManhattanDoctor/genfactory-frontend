@@ -778,6 +778,8 @@ for (const team of [false, true]) {
         await page.getByRole('button', { name, exact: true }).click();
         await expect(card).toContainText('Отклонено модерацией');
         await expect(card).toContainText('Без списания');
+        if(!team) await page.screenshot({path:test.info().outputPath('history-'+width+'-'+name+'.png')});
+
         await expect(card.getByRole('button')).toHaveCount(0);
         expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       }

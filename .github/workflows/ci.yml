@@ -18,9 +18,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      - run: npx --no-install prettier --write src/features/library/Artifacts.tsx src/features/library/artifacts.css src/features/studio/ConversationCard.tsx src/lib/types.ts src/lib/api.ts tests/e2e/direct-media-task.spec.ts
+      - run: npm run build
       - run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/direct-media-task.spec.ts tests/e2e/studio.spec.ts --grep 'moderation history|saved moderation reason|image delivery warning' --workers=2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: moderation-preview
-          path: test-results/**/history-*.png
+          path: |
+            test-results/**/history-*.png
+            src/features/library/Artifacts.tsx
+            src/features/library/artifacts.css
+            src/lib/types.ts
+            src/lib/api.ts
+            tests/e2e/direct-media-task.spec.ts
