@@ -143,7 +143,20 @@ for (const allowed of [false, true]) {
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(page.locator('.admin-statistics')).toHaveCSS('padding-bottom', '8px');
-      await expect(footer).toHaveCSS('padding-top', '8px');
+      await csv.scrollIntoViewIfNeeded();
+      const gaps = await csv.evaluate((button) => {
+        const actions = button.closest('footer')!;
+        const card = button.closest('section')!;
+        const box = button.getBoundingClientRect();
+        const above = box.top - actions.getBoundingClientRect().top - actions.clientTop;
+        const below = card.getBoundingClientRect().bottom - box.bottom - parseFloat(getComputedStyle(card).borderBottomWidth);
+        return [above, below].map(Math.round);
+      });
+      // Match the shared action footer. Page padding sits outside the card.
+      expect.soft(gaps, 'CSV button gaps at ' + width).toEqual([16, 16]);
+      await csv.focus();
+      await expect(csv).toBeFocused();
+      await page.screenshot({path:test.info().outputPath('statistics-' + width + '.png'),animations:'disabled'});
       await expect(footer).toHaveCSS('margin-top', '0px');
     }
     await page.setViewportSize({ width: 390, height: 844 });
