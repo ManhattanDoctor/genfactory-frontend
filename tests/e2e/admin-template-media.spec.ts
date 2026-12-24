@@ -1,5 +1,5 @@
-import { expectFooterSpacing } from './footerSpacing';
 import { expect, test } from '@playwright/test';
+import { expectFooterSpacing } from './footerSpacing';
 import { mockSession } from './session';
 import { mockApi } from './apiRoutes';
 

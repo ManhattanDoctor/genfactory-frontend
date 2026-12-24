@@ -1,5 +1,5 @@
-import { expectFooterSpacing } from './footerSpacing';
 import { expect, test } from '@playwright/test';
+import { expectFooterSpacing } from './footerSpacing';
 import { readFile } from 'node:fs/promises';
 import { mockApi } from './apiRoutes';
 import { mockSession } from './session';

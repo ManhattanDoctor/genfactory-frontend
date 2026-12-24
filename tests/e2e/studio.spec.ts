@@ -1,10 +1,10 @@
-import { expectFooterSpacing } from './footerSpacing';
 import { videoBaselines } from '../fixtures/videoBaselines';
 import { mockApi as interceptApi } from './apiRoutes';
 import { withStudioContext } from '../../src/features/content-studio/studioAgent';
 import { catalogProvider, catalogPage, catalogResponse } from './modelCatalog';
 import { modelTitle } from '../../src/features/catalog/presentation';
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
+import { expectFooterSpacing } from './footerSpacing';
 import { CoinId } from '../../.gnosis-client/coin/CoinId';
 import { readFileSync } from 'node:fs';
 import {
@@ -8864,6 +8864,27 @@ test('video clears sent references immediately, restores a failed draft and leav
   } finally {
     releases.forEach((release) => release());
   }
+});
+
+test('folder actions keep their spacing when buttons wrap', { tag: '@smoke' }, async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/library');
+  await page.getByRole('button', { name: 'Новая папка', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Новая папка' });
+  const create = dialog.getByRole('button', { name: 'Создать' });
+  await expect(create).toBeDisabled();
+  for (const width of [1440, 390, 240]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectFooterSpacing(dialog.locator('.modal-footer'));
+  }
+  await dialog.getByRole('textbox').fill('Материалы');
+  await expect(create).toBeEnabled();
+  await create.focus();
+  await expect(create).toBeFocused();
+  const cancel = await dialog.getByRole('button', { name: 'Отмена' }).boundingBox();
+  const submit = await create.boundingBox();
+  expect(submit!.y - cancel!.y - cancel!.height).toBeCloseTo(12, 0);
+  await expectFooterSpacing(dialog.locator('.modal-footer'));
 });
 
 for (const width of [1440, 390]) {

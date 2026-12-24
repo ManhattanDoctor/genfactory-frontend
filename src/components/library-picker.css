@@ -14,9 +14,7 @@
 }
 dialog.modal.library-picker > .library-selection-bar {
   background: inherit;
-  align-items: center;
-  gap: 8px;
-  padding-block: 12px max(12px, env(safe-area-inset-bottom));
+  padding-bottom: max(var(--space-4), env(safe-area-inset-bottom));
 }
 .library-selection-bar > [role='status'] {
   color: var(--gf-text-2);
