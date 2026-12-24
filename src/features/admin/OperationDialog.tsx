@@ -2,7 +2,8 @@ import { Modal } from '../../components/Modal';
 import { SectionHeading } from '../../components/SectionHeading';
 import { formatDecimalAmount } from '../../lib/formatNumber';
 import { currencyLabel } from '../../lib/money';
-import type { IPaymentTransaction } from '../../lib/types';
+import { failureModel, failureStatus, failureTitles } from '../account/FailureOperation';
+import type { ManagementTaskFailure, IPaymentTransaction } from '../../lib/types';
 import { transactionAmount, transactionTitle, transactionBalance } from '../account/transactions';
 
 export function operationOwner(item: IPaymentTransaction) {
@@ -11,7 +12,7 @@ export function operationOwner(item: IPaymentTransaction) {
     .join(' · ');
 }
 
-export function operationDate(item: IPaymentTransaction) {
+export function operationDate(item: Pick<IPaymentTransaction, 'createdDate'>) {
   return new Date(item.createdDate).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }) + '\u00a0МСК';
 }
 
@@ -24,15 +25,53 @@ function Fact({ label, value }: { label: string; value: string }) {
   );
 }
 
+export function failureOwner(item: ManagementTaskFailure) {
+  const user = item.userId == null ? 'Пользователь удалён' : 'Пользователь №' + item.userId;
+  return user + ' · ' + failureWallet(item);
+}
+
+function failureWallet(item: ManagementTaskFailure) {
+  return item.payer.type === 'GROUP' ? 'Команда №' + item.payer.id : 'Личный счёт';
+}
+
+function failureCost(item: ManagementTaskFailure) {
+  const amounts = [
+    item.rub != null && formatDecimalAmount(item.rub) + ' ₽',
+    item.usd != null && formatDecimalAmount(item.usd) + ' USD',
+  ].filter(Boolean);
+  return amounts.join(' + ') || 'Пока неизвестна';
+}
+
 export function OperationDialog({
   item,
   canRead,
   onClose,
 }: {
-  item: IPaymentTransaction;
+  item: IPaymentTransaction | ManagementTaskFailure;
   canRead: boolean;
   onClose: () => void;
 }) {
+  if ('reason' in item) {
+    return (
+      <Modal title="Детали генерации" className="operation-dialog" onClose={onClose}>
+        <div className="operation-body">
+          <div>
+            <SectionHeading>{failureTitles[item.reason]}</SectionHeading>
+            <p className="form-description">{operationDate(item)}</p>
+          </div>
+          <dl className="operation-facts">
+            <Fact label="Номер операции" value={item.operationId} />
+            <Fact label="Пользователь" value={item.userId == null ? 'Удалён' : '№' + item.userId} />
+            <Fact label="Кошелёк" value={failureWallet(item)} />
+            <Fact label="Тип работы" value={item.type === 'VIDEO' ? 'Видео' : 'Изображение'} />
+            <Fact label="Модель" value={failureModel(item)} />
+            <Fact label="Статус" value={failureStatus(item)} />
+            {canRead && <Fact label="Себестоимость" value={failureCost(item)} />}
+          </dl>
+        </div>
+      </Modal>
+    );
+  }
   const billing = canRead ? item.details?.billing : undefined;
   const rates = canRead ? item.details?.rates : undefined;
   const amounts = canRead ? item.details?.amounts : undefined;

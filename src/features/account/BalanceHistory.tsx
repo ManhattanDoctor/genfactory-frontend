@@ -1,4 +1,4 @@
-import { modelTitle } from '../catalog/presentation';
+import { FailureOperation, failureTitles } from './FailureOperation';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
@@ -8,9 +8,7 @@ import { DetailsToggle } from '../../components/DetailsToggle';
 import { LoadingRows } from '../../components/Skeleton';
 import type { ReactElement } from 'react';
 import { TransactionPreview } from './TransactionPreview';
-import { PreviewPlaceholder } from '../../components/FilePlaceholder';
-import type { TaskFailure } from '../../lib/types';
-import { ChevronLeft, ChevronRight, ShieldAlert } from 'lucide-react';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -32,46 +30,6 @@ type HistoryTeam = Pick<IGroupGetDtoResponse, 'id' | 'coinId' | 'members'>;
 export function BalanceHistory({ team }: { team?: HistoryTeam }): ReactElement | null {
   const { user } = useAuth();
   return user ? <History key={`${user.id}:${team?.id ?? 'personal'}`} userId={user.id} team={team} /> : null;
-}
-
-const failureTitles: Record<TaskFailure['reason'], string> = {
-  CONTENT_MODERATION: 'Отклонено модерацией',
-  VIDEO_CONTENT_MODERATION: 'Отклонено модерацией',
-  CONTENT_SIMILARITY: 'Совпадение с существующим контентом',
-  ADULT_CONTENT_RESTRICTED: 'Ограничение контента для взрослых',
-  EMPTY_RESULT: 'Модель не вернула результат',
-  SAVE_FAILED: 'Не удалось сохранить результат',
-  PROVIDER_ERROR: 'Ошибка генерации',
-  CANCELLED: 'Генерация остановлена',
-};
-
-function FailureOperation({ item }: { item: TaskFailure }): ReactElement {
-  const title = failureTitles[item.reason];
-  const model = modelTitle({ reference: { provider: '', model: item.model }, name: item.model });
-  const type = item.type === 'VIDEO' ? 'Видео' : 'Изображение';
-  return (
-    <li className="transaction-row">
-      <div className="transaction-main">
-        <div className="transaction-preview">
-          <PreviewPlaceholder icon={ShieldAlert} label={type} />
-        </div>
-        <div className="transaction-info">
-          <div>
-            <h3>{title}</h3>
-            <p className="small muted">
-              {type} · {model}
-            </p>
-            <p className="small muted">
-              <time dateTime={item.createdDate}>{new Date(item.createdDate).toLocaleString('ru-RU')}</time>
-            </p>
-          </div>
-        </div>
-        <div className="transaction-amount">
-          <strong>{item.reason === 'CANCELLED' ? 'Отменено' : 'Без списания'}</strong>
-        </div>
-      </div>
-    </li>
-  );
 }
 
 function History({ userId, team }: { userId: number; team?: HistoryTeam }): ReactElement {
