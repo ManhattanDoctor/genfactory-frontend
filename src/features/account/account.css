@@ -810,9 +810,13 @@
   }
 }
 
+.gf-section-main .account-page .statistics-panel:has(> .statistics-footer) {
+  padding-bottom: 0;
+}
+
 .statistics-footer {
   margin-top: 0;
-  padding-top: 8px;
+  padding-block: var(--space-4);
 }
 
 .gf-section-main .page-content.account-page.admin-statistics {
