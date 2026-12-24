@@ -8,7 +8,7 @@ export default defineConfig({
   use: { ...base.use, channel: 'chrome', baseURL: 'http://127.0.0.1:5188' },
   webServer: {
     command: 'npm run dev:local',
-    wait: { stdout: /127\.0\.0\.1:5188/ },
+    wait: { stdout: /Каталог локального стенда проверен/ },
     reuseExistingServer: false,
   },
 });
