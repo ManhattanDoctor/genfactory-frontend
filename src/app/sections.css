@@ -2254,10 +2254,8 @@ dialog:is(.folder-create-dialog, .template-create-dialog) .modal-head svg {
 }
 dialog.modal:is(.folder-create-dialog, .template-create-dialog) .modal-footer {
   position: static;
-  margin: 0 calc(-1 * var(--modal-gutter));
-  padding: 14px var(--modal-gutter) 0;
+  margin: 0 calc(-1 * var(--modal-gutter)) calc(-1 * var(--modal-gutter));
   background: transparent;
-  gap: 8px;
 }
 dialog:is(.library-picker, .folder-create-dialog, .template-create-dialog) .modal-footer .button {
   min-height: 44px;

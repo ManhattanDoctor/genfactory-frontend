@@ -13,7 +13,8 @@ dialog.modal .modal-footer,
   align-items: center;
   justify-content: flex-end;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
+  padding-block: var(--space-4);
   border-top: var(--modal-divider);
 }
 dialog.modal .modal-footer {
@@ -22,7 +23,7 @@ dialog.modal .modal-footer {
   z-index: 10;
   flex: none;
   margin: 20px calc(-1 * var(--modal-padding)) calc(-1 * var(--modal-padding));
-  padding: 16px var(--modal-gutter);
+  padding-inline: var(--modal-gutter);
   background: #17181b;
 }
 dialog:is(.modal, .gf-detail) :is(.modal-head, .modal-footer, .gf-detail-bar),

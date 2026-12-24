@@ -4,6 +4,7 @@ import { withStudioContext } from '../../src/features/content-studio/studioAgent
 import { catalogProvider, catalogPage, catalogResponse } from './modelCatalog';
 import { modelTitle } from '../../src/features/catalog/presentation';
 import { test, expect, type Page, type WebSocketRoute } from '@playwright/test';
+import { expectFooterSpacing } from './footerSpacing';
 import { CoinId } from '../../.gnosis-client/coin/CoinId';
 import { readFileSync } from 'node:fs';
 import {
@@ -5462,6 +5463,7 @@ test(
         const divider = await picker
           .locator('.modal-head')
           .evaluate((el) => getComputedStyle(el).borderBottom);
+        await expectFooterSpacing(picker.locator('.modal-footer'));
         await expect(picker.locator('.modal-footer')).toHaveCSS('border-top', divider);
         const line = await picker
           .locator('.modal-head')
@@ -5568,6 +5570,7 @@ for (const pickerMode of [false, true]) {
     const search = surface.getByRole('textbox', { name: 'Поиск по всем файлам' });
     const checkBounds = async (): Promise<void> => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (pickerMode) await expectFooterSpacing(surface.locator('.library-selection-bar'));
       expect(await surface.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       const input = await search.boundingBox();
       expect(input!.width).toBeGreaterThan(40);
@@ -5789,6 +5792,7 @@ test('library move picker displays files below folders and still moves into a fo
     const row = await first.boundingBox();
     const area = await browser.boundingBox();
     const header = (await dialog.locator('.modal-head').boundingBox())!;
+    await expectFooterSpacing(dialog.locator('.modal-footer'));
     const actions = (await dialog.locator('.modal-footer').boundingBox())!;
     const inset = await dialog.evaluate((el) =>
       parseFloat(getComputedStyle(el).getPropertyValue('--modal-gutter')),
@@ -8862,6 +8866,27 @@ test('video clears sent references immediately, restores a failed draft and leav
   }
 });
 
+test('folder actions keep their spacing when buttons wrap', { tag: '@smoke' }, async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/library');
+  await page.getByRole('button', { name: 'Новая папка', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Новая папка' });
+  const create = dialog.getByRole('button', { name: 'Создать' });
+  await expect(create).toBeDisabled();
+  for (const width of [1440, 390, 240]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectFooterSpacing(dialog.locator('.modal-footer'));
+  }
+  await dialog.getByRole('textbox').fill('Материалы');
+  await expect(create).toBeEnabled();
+  await create.focus();
+  await expect(create).toBeFocused();
+  const cancel = await dialog.getByRole('button', { name: 'Отмена' }).boundingBox();
+  const submit = await create.boundingBox();
+  expect(submit!.y - cancel!.y - cancel!.height).toBeCloseTo(12, 0);
+  await expectFooterSpacing(dialog.locator('.modal-footer'));
+});
+
 for (const width of [1440, 390]) {
   test(`file dialogs and active jobs show a visible title and file metadata stays filled without tags at ${width}px`, async ({
     page,
@@ -8912,6 +8937,7 @@ for (const width of [1440, 390]) {
       if (await footer.count()) {
         await expect(footer).toHaveCSS('border-top-width', '1px');
         await expect(footer).toBeInViewport();
+        await expectFooterSpacing(footer);
         const bounds = await footer.boundingBox();
         expect(bounds!.x).toBeGreaterThanOrEqual(0);
         expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);
