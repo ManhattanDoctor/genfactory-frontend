@@ -792,12 +792,22 @@ for (const team of [false, true]) {
         await expect(card).toContainText('Без списания');
         if(!team) await page.screenshot({animations:'disabled',path:test.info().outputPath('history-'+width+'-'+name+'.png')});
 
+        await expect(card.locator('.file-placeholder-label')).toHaveText('Изображение');
+        await expect(card.locator('.artifact-meta')).toHaveText('Без списания');
         const reference = page.locator('.history-card').filter({ hasText: 'Подбор референсов' });
         await expect(reference).toBeVisible();
         for (const selector of ['.artifact-body', '.artifact-title', '.artifact-meta', '.artifact-date']) {
           const styles = (el: Element) => {
             const css = getComputedStyle(el);
-            return [css.font, css.color, css.letterSpacing, css.lineHeight, css.padding, css.gap, css.textAlign];
+            return [
+              css.font,
+              css.color,
+              css.letterSpacing,
+              css.lineHeight,
+              css.padding,
+              css.gap,
+              css.textAlign,
+            ];
           };
           expect(await card.locator(selector).evaluate(styles)).toEqual(
             await reference.locator(selector).evaluate(styles),

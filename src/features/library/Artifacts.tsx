@@ -50,13 +50,16 @@ function ModerationCard({ item }: { item: IModerationArtifact }): ReactElement {
               <div className="file-placeholder-icon">
                 <ShieldAlert aria-hidden="true" strokeWidth={1.35} />
               </div>
+              <span className="file-placeholder-label">
+                {item.workspace === 'VIDEO' ? 'Видео' : 'Изображение'}
+              </span>
             </div>
           </CardPreview>
         </div>
       </header>
       <HistoryCardBody
         title={title}
-        metadata={item.workspace === 'VIDEO' ? 'Видео · Без списания' : 'Изображение · Без списания'}
+        metadata="Без списания"
         date={<time dateTime={item.createdDate}>{historyDate(item.createdDate)}</time>}
       />
     </article>
