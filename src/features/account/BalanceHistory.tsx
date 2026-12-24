@@ -7,7 +7,9 @@ import { DetailsToggle } from '../../components/DetailsToggle';
 import { LoadingRows } from '../../components/Skeleton';
 import type { ReactElement } from 'react';
 import { TransactionPreview } from './TransactionPreview';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { PreviewPlaceholder } from '../../components/FilePlaceholder';
+import type { IModerationArtifact } from '../../lib/types';
+import { ChevronLeft, ChevronRight, ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -31,6 +33,35 @@ export function BalanceHistory({ team }: { team?: HistoryTeam }): ReactElement |
   return user ? <History key={`${user.id}:${team?.id ?? 'personal'}`} userId={user.id} team={team} /> : null;
 }
 
+function ModerationOperation({ item }: { item: IModerationArtifact }): ReactElement {
+  const title =
+    item.reason === 'CONTENT_SIMILARITY'
+      ? 'Совпадение с существующим контентом'
+      : item.reason === 'ADULT_CONTENT_RESTRICTED'
+        ? 'Ограничение контента для взрослых'
+        : 'Отклонено модерацией';
+  const type = item.workspace === 'VIDEO' ? 'Видео' : 'Изображение';
+  return (
+    <li className="transaction-row">
+      <div className="transaction-main">
+        <div className="transaction-preview">
+          <PreviewPlaceholder icon={ShieldAlert} label={type} />
+        </div>
+        <div className="transaction-info">
+          <div>
+            <h3>{title}</h3>
+            <p className="small muted">{type} · {item.name}</p>
+            <p className="small muted">
+              <time dateTime={item.createdDate}>{new Date(item.createdDate).toLocaleString('ru-RU')}</time>
+            </p>
+          </div>
+        </div>
+        <div className="transaction-amount"><strong>Без списания</strong></div>
+      </div>
+    </li>
+  );
+}
+
 function History({ userId, team }: { userId: number; team?: HistoryTeam }): ReactElement {
   const groupId = team?.id;
   const currency = team?.coinId ?? 'RUB';
@@ -51,6 +82,12 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
       since,
     ],
     queryFn: async ({ signal }) => {
+      if (groupId === undefined && kind === 'moderation') {
+        const data = await api.moderationOperations(page, since, signal);
+        if (data.items.some((item) => item.type !== 'MODERATION' || item.userId !== userId))
+          throw new Error('Не удалось проверить принадлежность операций.');
+        return data;
+      }
       const data = await api.transactions(page, { direction: kind, currency, since }, signal, groupId);
       if (
         data.items.some(
@@ -82,9 +119,10 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
               setPage(0);
             }}
           >
-            <option value="all">Все операции</option>
+            <option value="all">{team ? 'Все операции' : 'Движение средств'}</option>
             <option value="expense">Списания</option>
             <option value="income">Зачисления</option>
+            {!team && <option value="moderation">Отказы модерации</option>}
           </SelectControl>
 
           <SelectControl
@@ -136,6 +174,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
         <>
           <ol className="transaction-list">
             {query.data.items.map((t) => {
+              if ('reason' in t) return <ModerationOperation key={`moderation:${t.id}`} item={t} />;
               const link = t.userId === userId && conversationLink(t);
               const balance = groupId === undefined ? transactionBalance(t) : undefined;
               const parts = breakdown(t);
