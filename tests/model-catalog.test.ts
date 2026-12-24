@@ -60,4 +60,5 @@ it('accepts an empty catalogue without inventing fallback models', async () => {
     ),
   );
   expect(await api.catalog('OPEN_AI_CONVERSATION')).toEqual([]);
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
