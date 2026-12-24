@@ -1,4 +1,4 @@
-name: Reproduce missing local home media
+name: Preview media checks
 on:
   push:
     branches: ['**']
@@ -29,4 +29,23 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx --no-install playwright test --config playwright.preview.config.ts --grep 1440
+      - run: npx --no-install prettier --write playwright.preview.config.ts tests/preview-media.test.ts tests/preview/data.ts tests/preview/home-media.spec.ts tests/preview/media.ts tests/preview/serve.mjs
+      - run: npm run typecheck
+      - run: npx --no-install vitest run tests/preview-media.test.ts
+        if: always()
+      - run: npm run test:preview
+        env:
+          VITE_SHOWCASE_URL: ${{ vars.DEMO_SHOWCASE_URL }}
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: preview-check
+          path: |
+            test-results/**/error-context.md
+            playwright.preview.config.ts
+            tests/preview-media.test.ts
+            tests/preview/data.ts
+            tests/preview/home-media.spec.ts
+            tests/preview/media.ts
+            tests/preview/serve.mjs

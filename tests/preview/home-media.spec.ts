@@ -25,7 +25,7 @@ for (const width of [1440, 390]) {
       await expect(video).toHaveCSS('opacity','1');
       await expect(video).toHaveAttribute('src',new RegExp('/modes/'+name+'-'));
       const start=await video.evaluate((el:HTMLVideoElement)=>el.currentTime);
-      await expect.poll(()=>video.evaluate((el:HTMLVideoElement,initial)=>el.videoWidth>0 && !el.paused && !el.error ? el.currentTime !== initial : false, start),{message:'Воспроизведение '+name}).toBe(true);
+      await expect.poll(()=>video.evaluate((el:HTMLVideoElement,initial)=>el.videoWidth>0 && !el.paused && !el.error && el.currentTime !== initial, start),{message:'Воспроизведение '+name}).toBe(true);
     }
     const preview=page.locator('.gf-wall img').first();
     await preview.scrollIntoViewIfNeeded();

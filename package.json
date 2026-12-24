@@ -15,6 +15,7 @@
     "typecheck": "tsc -b",
     "format": "prettier --write src tests *.ts *.json docs README.md",
     "format:check": "prettier --check src tests *.ts *.json docs README.md",
+    "test:preview": "playwright test --config playwright.preview.config.ts",
     "test:sw": "playwright test --config playwright.sw.config.ts",
     "test:auth": "playwright test --grep \"OAuth|logout|login persists|expired JWT|session expiry|conversation access\"",
     "test:auth:webkit": "playwright test --config playwright.oauth-webkit.config.ts",
