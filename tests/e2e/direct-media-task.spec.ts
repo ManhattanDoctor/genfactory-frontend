@@ -726,3 +726,65 @@ for (const width of [390, 1440]) {
     });
   }
 }
+
+for (const team of [false, true]) {
+  test('moderation history after direct generation, team ' + team, async ({ page }) => {
+    const state = await setup(page);
+    const attempts: unknown[] = [];
+    await page.route('**/api/group', (route) =>
+      route.fulfill({ json: [{ id: 3, name: 'Редакция', coinId: 'RUB', budget: '50' }] }),
+    );
+    await page.route('**/api/task', (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      attempts.push(route.request().postDataJSON().payer);
+      return route.fulfill({
+        status: 400,
+        json: { code: 'AI_VENDOR_ERROR', details: { code: 'CONTENT_MODERATION' } },
+      });
+    });
+    await page.route('**/api/artifact?*', (route) => {
+      const query = new URL(route.request().url()).searchParams;
+      const include = query.get('includeModeration') === 'true' && !query.has('conditions');
+      const now = new Date().toISOString();
+      const refusal = {
+        id: 1,
+        type: 'MODERATION',
+        name: 'black-forest-labs/flux.2-klein-4b',
+        workspace: 'IMAGE',
+        reason: 'CONTENT_MODERATION',
+        createdDate: now,
+        activityDate: now,
+        userId: 7,
+      };
+      return route.fulfill({ json: pageOf(include && attempts.length ? [refusal] : []) });
+    });
+    await page.goto('/image');
+    if (team) {
+      const payer = page.getByRole('button', { name: /^Настройки результата ·/ });
+      await payer.click();
+      await page.getByRole('combobox', { name: 'Счёт списания' }).selectOption('3');
+      await payer.click();
+    }
+    await page.locator('#img-draft').fill('Чашка');
+    await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
+    await expect(page.getByText(/Провайдер отклонил запрос при модерации/).first()).toBeVisible();
+    await page.goto('/artifacts');
+    const card = page.locator('.history-card').filter({ hasText: 'Без списания' });
+    await expect(card).toBeVisible();
+    await page.reload();
+    for (const width of [390, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      for (const name of ['Сетка', 'Список']) {
+        await page.getByRole('button', { name, exact: true }).click();
+        await expect(card).toContainText('Отклонено модерацией');
+        await expect(card).toContainText('Без списания');
+        await expect(card.getByRole('button')).toHaveCount(0);
+        expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      }
+    }
+    await page.getByRole('button', { name: 'Только беседы' }).click();
+    await expect(card).toHaveCount(0);
+    expect(attempts).toEqual([team ? { type: 'GROUP', id: 3 } : undefined]);
+    expect(state.conversationWrites).toEqual([]);
+  });
+}
