@@ -235,6 +235,11 @@ for (const width of [390, 768, 1440]) {
       await edit.click();
       const input = page.getByLabel('Рублей за 1 USD');
       await checkForm(page.getByRole('dialog'));
+      console.log('FOOTER_STYLE pricing',width,await page.getByRole('dialog').getByRole('button', { name: 'Отмена' }).evaluate((el)=>{
+        const cs=getComputedStyle(el), footer=getComputedStyle(el.closest('footer')!);
+        return JSON.stringify([footer.paddingTop,footer.paddingBottom,footer.justifyContent,cs.fontFamily,cs.fontWeight,cs.lineHeight,cs.fontSize,cs.letterSpacing,cs.color,cs.padding,cs.borderRadius,cs.height]);
+      }));
+      await page.screenshot({path:test.info().outputPath('statistics-pricing-' + width + '.png'),animations:'disabled'});
       await expect(input).toHaveCSS('padding', '12px');
       await expect(input).toHaveCSS('font-size', width <= 720 ? '14px' : '13px');
       const next = page.getByRole('button', { name: 'Далее' });

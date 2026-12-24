@@ -20,7 +20,7 @@ jobs:
       - run: npm ci
       - run: npx --no-install prettier --write tests/e2e/admin-statistics.spec.ts
       - name: Measure statistics footer
-        run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/admin-statistics.spec.ts --workers=1
+        run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/admin-statistics.spec.ts tests/e2e/admin-pricing.spec.ts --grep 'management statistics|история курса и подтверждение изменения (390|1440)' --workers=1
       - uses: actions/upload-artifact@v4
         if: always()
         with:
