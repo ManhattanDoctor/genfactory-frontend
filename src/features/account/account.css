@@ -27,7 +27,7 @@
   color: #c8c8ce;
   margin-bottom: 12px;
 }
-.account-page .account-card h2:not(.section-heading) {
+.account-page .account-card h2:not(.section-heading):not(:where(.list-empty > h2)) {
   font-size: 18px;
   font-weight: 500;
   line-height: 1.3;

@@ -1,3 +1,4 @@
+import { ListEmpty } from '../../components/ListEmpty';
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
@@ -102,7 +103,7 @@ export function AccountTeams({
           ))}
         </div>
       ) : (
-        <p className="muted">Вы пока не состоите в командах.</p>
+        <ListEmpty title="Вы пока не состоите в командах." />
       )}
       {creating && canCreate && (
         <TeamEditor
@@ -136,6 +137,7 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
   const [editor, setEditor] = useState<Exclude<Editor, { kind: 'create' }>>();
   const team = detail.isSuccess ? detail.data : undefined;
   const isOwner = team?.ownerId === userId;
+  const members = team?.members?.length ? team.members : team?.member ? [team.member] : [];
   const canManageBudget = team && (isOwner || team.member?.role === 'ADMIN');
   const manage = team && (canManageBudget || hasPermission(ResourceType.GROUP, ResourceScope.EDIT));
   const location = useLocation();
@@ -264,7 +266,8 @@ export function AccountTeamPage({ id, userId, session }: { id: number; userId: n
                   </button>
                 )}
               </header>
-              {(team.members?.length ? team.members : team.member ? [team.member] : []).map((person) => (
+              {!members.length && <ListEmpty title="Нет доступных участников" />}
+              {members.map((person) => (
                 <div key={person.id} className="team-member">
                   <UserAvatar src={person.user?.preferences?.picture} />
                   <div>
@@ -452,7 +455,7 @@ function TeamInvitations({
           </div>
         ))
       ) : (
-        <p className="muted">Нет ожидающих приглашений.</p>
+        <ListEmpty title="Нет ожидающих приглашений." />
       )}
     </section>
   );

@@ -1,3 +1,4 @@
+import { ListEmpty } from '../../components/ListEmpty';
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { Pagination } from '../../components/Pagination';
 import { LoadError } from '../../components/LoadError';
@@ -281,20 +282,13 @@ export default function ActionJournal({
       ) : query.error ? (
         <LoadError title="Не удалось загрузить журнал" onRetry={() => void query.refetch()} />
       ) : !query.data.items.length ? (
-        <div className="transaction-empty" role="status">
-          {filters || actor !== undefined || user !== undefined ? (
-            <h3>Действий по выбранным фильтрам нет.</h3>
-          ) : (
-            <>
-              <h3>В журнале пока нет записей</h3>
-              <p>
-                {groupId
-                  ? 'Здесь появятся изменения участников, приглашений и баланса команды.'
-                  : 'Здесь появятся изменения команд, приглашений и балансов.'}
-              </p>
-            </>
-          )}
-        </div>
+        <ListEmpty
+          title={
+            filters || actor !== undefined || user !== undefined
+              ? 'Ничего не найдено'
+              : 'В журнале пока нет записей'
+          }
+        />
       ) : (
         <ol className="transaction-list">
           {query.data.items.map((action) => {

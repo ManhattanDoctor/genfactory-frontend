@@ -1,3 +1,4 @@
+import { ListEmpty } from '../../components/ListEmpty';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { ModalFooter } from '../../components/Modal';
@@ -175,6 +176,7 @@ export function PaymentStatistics({
     initiator === undefined
       ? query.data
       : queryClient.getQueryData<PaymentTransactionStatistics[]>([...reportKey, undefined]);
+  const reports = query.data?.filter((item) => item.transactionCount > 0) ?? [];
   const memberIds = new Set(team?.members?.map((member) => member.userId));
   teamReport?.forEach((item) => item.users?.forEach((member) => memberIds.add(member.userId)));
   if (initiator !== undefined) memberIds.add(initiator);
@@ -236,45 +238,32 @@ export function PaymentStatistics({
         <SpendingChartSkeleton />
       ) : query.isError ? (
         <LoadError title="Не удалось загрузить аналитику" onRetry={() => void query.refetch()} />
+      ) : !reports.length ? (
+        <ListEmpty title="За этот период списаний нет." />
       ) : (
         <>
-          {query.data.map((item) => (
+          {reports.map((item) => (
             <article key={item.coinId} className="statistics-currency">
-              {item.transactionCount === 0 ? (
-                <div className="transaction-empty">
-                  <p>За этот период списаний нет.</p>
-                </div>
-              ) : (
-                <>
-                  <SpendingChart
-                    key={JSON.stringify([
-                      from,
-                      to,
-                      period,
-                      initiator,
-                      management?.userId,
-                      management?.groupId,
-                    ])}
-                    item={item}
-                    period={period}
-                  />
-                  <ul className="statistics-list" aria-label="Расход по моделям">
-                    {item.models.map((model) => (
-                      <li key={JSON.stringify(model.reference) ?? 'unknown'}>
-                        <span>
-                          {model.reference
-                            ? modelTitle({ reference: model.reference, name: model.reference.model })
-                            : 'Без разбивки'}
-                        </span>
-                        <b>{transactionAmount(model.amount, item.coinId)}</b>
-                      </li>
-                    ))}
-                  </ul>
-                </>
-              )}
+              <SpendingChart
+                key={JSON.stringify([from, to, period, initiator, management?.userId, management?.groupId])}
+                item={item}
+                period={period}
+              />
+              <ul className="statistics-list" aria-label="Расход по моделям">
+                {item.models.map((model) => (
+                  <li key={JSON.stringify(model.reference) ?? 'unknown'}>
+                    <span>
+                      {model.reference
+                        ? modelTitle({ reference: model.reference, name: model.reference.model })
+                        : 'Без разбивки'}
+                    </span>
+                    <b>{transactionAmount(model.amount, item.coinId)}</b>
+                  </li>
+                ))}
+              </ul>
             </article>
           ))}
-          {management && query.data.some((item) => item.transactionCount > 0) && (
+          {management && (
             <ModalFooter className="statistics-footer">
               <button
                 type="button"

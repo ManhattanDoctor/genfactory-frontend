@@ -1,3 +1,4 @@
+import { loginDestination } from '../../app/appRoute';
 import { creditsBuyParam } from '../../lib/topUp';
 import { templateListPath } from '../../app/templateRoute';
 import { useEffect, useState, useRef } from 'react';
@@ -7,6 +8,7 @@ import { useAuth } from './AuthProvider';
 export function AuthCallback() {
   const [error, setError] = useState('');
   const started = useRef(false);
+  const retryDestination = useRef<string | undefined>(undefined);
   const auth = useAuth();
   const navigate = useNavigate();
   useEffect(() => {
@@ -30,12 +32,19 @@ export function AuthCallback() {
           stored.redirectUri !== `${location.origin}/auth/callback`
         )
           throw new Error('Сессия входа истекла. Начните вход заново.');
+        const destination = loginDestination(stored.returnTo);
+        if (destination) retryDestination.current = stored.returnTo;
         if (params.has('error') || !params.get('code'))
           throw new Error('Вход не завершён. Попробуйте ещё раз.');
         const result = await api.login(params.get('code')!, stored.redirectUri);
         if (typeof result.token?.access !== 'string' || !result.token.access)
           throw new Error('Не удалось завершить вход.');
         auth.acceptSession(result.token);
+        if (destination) {
+          navigate(destination, { replace: true });
+          return;
+        }
+        // Поддерживаем попытки входа, начатые до обновления приложения.
         const topUp = stored.topUp;
         if (typeof topUp?.search === 'string' && new URLSearchParams(topUp.search).has(creditsBuyParam)) {
           navigate(
@@ -70,7 +79,7 @@ export function AuthCallback() {
           type="button"
           className="button primary"
           disabled={auth.signingIn}
-          onClick={() => void auth.signIn()}
+          onClick={() => void auth.signIn(retryDestination.current)}
         >
           {auth.signingIn ? 'Открываем вход…' : 'Попробовать войти снова'}
         </button>

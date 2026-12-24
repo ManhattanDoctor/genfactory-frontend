@@ -133,7 +133,7 @@ for (const width of [390, 768, 1440]) {
       await page.locator('#rule-filter-group').fill('');
       await page.locator('#rule-filter-user').fill('Ант');
       await page.getByRole('option', { name: /Антон/ }).click();
-      await expect(page.getByRole('heading', { name: 'Правила не найдены' })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Ничего не найдено' })).toBeVisible();
       await page.getByRole('button', { name: 'Сбросить фильтры' }).click();
       await expect(page.locator('#rule-filter-user')).toHaveValue('');
       await expect(page.locator('.pricing-rule')).toHaveCount(2);
@@ -179,10 +179,10 @@ test('пустой список правил и повторная загруз�
   await expect(heading).toBeVisible();
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 900 });
-    const empty = page.locator('.pricing-admin .transaction-empty');
+    const empty = page.locator('.pricing-admin .list-empty');
     await expect(empty).toHaveCSS('text-align', 'center');
     await expect(empty).toHaveCSS('padding', '48px 20px');
-    await expect(heading).toHaveCSS('font-size', '18px');
+    await expect(heading).toHaveCSS('font-size', '14px');
     expect(await empty.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
   }
   await expect(page.getByRole('button', { name: 'Сбросить фильтры' })).toHaveCount(0);

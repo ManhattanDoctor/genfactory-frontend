@@ -1,3 +1,4 @@
+import { ListEmpty } from '../../components/ListEmpty';
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { DetailsToggle } from '../../components/DetailsToggle';
 import { useState } from 'react';
@@ -219,10 +220,7 @@ export function AdminOperations({
         ) : query.isError ? (
           <LoadError title="Не удалось загрузить операции" onRetry={() => void query.refetch()} />
         ) : !query.data.items.length ? (
-          <div className="transaction-empty" role="status">
-            <h3>Операции не найдены</h3>
-            {filtered && <p>Проверьте номер или измените фильтры.</p>}
-          </div>
+          <ListEmpty title={filtered ? 'Ничего не найдено' : 'Пока нет операций'} />
         ) : (
           <>
             <ol className="transaction-list">
