@@ -1,3 +1,5 @@
+import { CardPreview } from '../../components/CardPreview';
+import { HistoryCardBody } from '../../components/HistoryCardBody';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { Masonry } from '../../components/Masonry';
@@ -9,22 +11,60 @@ import { downloadFile } from '../../lib/files';
 import { Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, LayoutGrid, List, MessageCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, List, MessageCircle, ShieldAlert } from 'lucide-react';
 import { api, getSession } from '../../lib/api';
-import type { ArtifactType, IFileArtifact, IConversationArtifact, IGnosisFile } from '../../lib/types';
+import type {
+  ArtifactType,
+  IFileArtifact,
+  IConversationArtifact,
+  IGnosisFile,
+  IModerationArtifact,
+} from '../../lib/types';
 import { useAuth } from '../auth/AuthProvider';
 import { FileActions } from '../../components/FileActions';
 import { FileCard } from '../../components/FileCard';
 import { Modal, ModalFooter } from '../../components/Modal';
 import { historyResult } from '../studio/historyResult';
 import { ConversationActions } from '../studio/ConversationActions';
-import { ConversationCard, historyDay } from '../studio/ConversationCard';
+import { ConversationCard, historyDate, historyDay } from '../studio/ConversationCard';
 import { MediaPreview } from '../../components/MediaPreview';
 import '../../components/file-browser.css';
 import '../studio/history.css';
 import './artifacts.css';
 
 const loadingCards = Array.from({ length: 8 }, (_, index) => <AssetCardSkeleton history key={index} />);
+
+function ModerationCard({ item }: { item: IModerationArtifact }): ReactElement {
+  const title =
+    item.reason === 'CONTENT_SIMILARITY'
+      ? 'Совпадение с существующим контентом'
+      : item.reason === 'ADULT_CONTENT_RESTRICTED'
+        ? 'Ограничение контента для взрослых'
+        : 'Отклонено модерацией';
+  return (
+    <article className="generation-card history-card moderation-card">
+      <header className="artifact-preview-header">
+        <div className="history-visual">
+          <CardPreview className="history-cover">
+            <div className="file-placeholder file-placeholder-document">
+              <div className="file-placeholder-icon">
+                <ShieldAlert aria-hidden="true" strokeWidth={1.35} />
+              </div>
+              <span className="file-placeholder-label">
+                {item.workspace === 'VIDEO' ? 'Видео' : 'Изображение'}
+              </span>
+            </div>
+          </CardPreview>
+        </div>
+      </header>
+      <HistoryCardBody
+        title={title}
+        metadata="Без списания"
+        date={<time dateTime={item.createdDate}>{historyDate(item.createdDate)}</time>}
+      />
+    </article>
+  );
+}
 
 export function Artifacts(): ReactElement {
   const { user, session } = useAuth();
@@ -258,6 +298,8 @@ export function Artifacts(): ReactElement {
                       />
                       <FileActions file={{ id: item.id, name: item.name, type: item.fileType }} />
                     </article>
+                  ) : item.type === 'MODERATION' ? (
+                    <ModerationCard key={`moderation:${item.id}`} item={item} />
                   ) : (
                     <ConversationCard
                       key={`conversation:${item.id}`}

@@ -207,6 +207,7 @@ export const api = {
       pageSize: String(params.pageSize),
       sort: JSON.stringify(params.sort || { activityDate: false }),
     });
+    if (!params.conditions?.type) query.set('includeModeration', 'true');
     if (params.search) query.set('search', params.search);
     if (params.conditions) query.set('conditions', JSON.stringify(params.conditions));
     return request<IPagination<IArtifact>>(`/artifact?${query}`, { signal });

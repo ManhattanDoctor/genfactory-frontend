@@ -22,7 +22,7 @@ export function historyDay(value: string): string {
   return date.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
 }
 
-function historyDate(value: string | number | Date): string {
+export function historyDate(value: string | number | Date): string {
   const date = new Date(value);
   const today = new Date();
   const yesterday = new Date(today);
