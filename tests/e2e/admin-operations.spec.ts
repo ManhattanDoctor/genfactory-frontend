@@ -9,6 +9,7 @@ for (const width of [390, 768, 1440]) {
     await mockSession(page, 'admin-operations');
     await page.routeWebSocket('**/socket.io/**', () => {});
     const requests: URLSearchParams[] = [];
+    const failures: URLSearchParams[] = [];
     await mockApi(page, (route) => {
       const url = new URL(route.request().url());
       if (url.pathname === '/genfactory/api/session')
@@ -32,6 +33,27 @@ for (const width of [390, 768, 1440]) {
       if (url.pathname.includes('statistics/groups/'))
         return route.fulfill({ json: [{ id: 11, name: 'Студия' }] });
       if (url.pathname.endsWith('/statistics')) return route.fulfill({ json: [] });
+      if (url.pathname === '/api/management/task/failure/list') {
+        failures.push(url.searchParams);
+        const item = {
+          id: 64,
+          operationId: 'task:42',
+          userId: 203,
+          type: 'IMAGE',
+          model: 'black-forest-labs/flux.2-klein-4b',
+          createdDate: '2026-12-22T13:00:00Z',
+          payer: { type: 'GROUP', id: 11 },
+          reason: 'SAVE_FAILED',
+          usd: '0.012345',
+          rub: null,
+        };
+        const items = [
+          item,
+          { ...item, id: 63, operationId: 'async-job:13', type: 'VIDEO', model: 'bytedance/seedance-2.5', reason: 'CANCELLED', usd: null },
+          { ...item, id: 62, operationId: 'task:41', payer: { type: 'USER', id: 203 }, reason: 'CONTENT_MODERATION', usd: '0' },
+        ].filter((entry) => !url.searchParams.get('operationId') || url.searchParams.get('operationId') === entry.operationId);
+        return route.fulfill({ json: { items, total: items.length, pages: 1 } });
+      }
       if (url.pathname === '/api/paymentTransaction') {
         requests.push(url.searchParams);
         const filter = JSON.parse(url.searchParams.get('conditions')!);
@@ -119,5 +141,41 @@ for (const width of [390, 768, 1440]) {
     await page.keyboard.press('Escape');
     await field.fill('999');
     await expect(page.getByText('Операции не найдены')).toBeVisible();
+    await reset.click();
+    await page.getByLabel('Тип операции').selectOption('failures');
+    const panel = page.locator('.admin-operations');
+    await expect(panel.locator('.transaction-row')).toHaveCount(3);
+    await expect(panel.getByText('Пользователь №203 · Команда №11').first()).toBeVisible();
+    await expect(panel.getByText('Пользователь №203 · Личный счёт')).toBeVisible();
+    await expect(panel.getByText('Отменено')).toBeVisible();
+    expect(await panel.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+    await panel.screenshot({ animations: 'disabled', path: test.info().outputPath('admin-list-' + width + '.png') });
+    for (const [id, cost] of [[64, '0,012345 USD'], [63, 'Пока неизвестна'], [62, '0 USD']] as const) {
+      await page.getByRole('button', { name: 'Детали операции №' + id }).click();
+      await expect(dialog.getByText('Себестоимость')).toHaveCount(allowed ? 1 : 0);
+      await expect(dialog.getByText(cost, { exact: true })).toHaveCount(allowed ? 1 : 0);
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+      if (id === 64) {
+        await expect(dialog.getByText('task:42')).toBeVisible();
+        await expect(dialog.getByText('Не удалось сохранить результат')).toBeVisible();
+        await dialog.screenshot({ animations: 'disabled', path: test.info().outputPath('admin-details-' + width + '.png') });
+      }
+      await page.keyboard.press('Escape');
+    }
+    await page.locator('#operation-user').fill('Анна');
+    await page.getByRole('option', { name: /Анна/ }).click();
+    await page.locator('#operation-group').fill('студ');
+    await page.getByRole('option', { name: /Студия/ }).click();
+    await page.getByLabel('Дата начала').fill('2026-12-22');
+    await page.getByLabel('Дата окончания').fill('2026-12-22');
+    await page.getByLabel('Номер операции').fill('task:42');
+    await expect(panel.locator('.transaction-row')).toHaveCount(1);
+    expect(Object.fromEntries(failures.at(-1)!)).toMatchObject({
+      userId: '203', groupId: '11', operationId: 'task:42',
+      from: '2026-12-21T21:00:00.000Z', to: '2026-12-22T21:00:00.000Z',
+    });
+    await reset.click();
+    await expect(field).toHaveValue('');
+    await expect(page.getByRole('button', { name: 'Детали операции №504' })).toBeVisible();
   });
 }

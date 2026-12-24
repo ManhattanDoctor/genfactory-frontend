@@ -807,7 +807,9 @@ for (const team of [false, true]) {
     await history.getByLabel('Период', { exact: true }).selectOption('7');
     await expect(row).toContainText('Отменено');
     await expect(row).not.toContainText('Без списания');
-    await page.route('**/api/task/failure/list?*', (route) => route.fulfill({ json: pageOf([{ ...refusal, userId: 8 }]) }));
+    await page.route('**/api/task/failure/list?*', (route) =>
+      route.fulfill({ json: pageOf([{ ...refusal, userId: 8 }]) }),
+    );
     await history.getByLabel('Период', { exact: true }).selectOption('30');
     await expect(history.getByText('Не удалось проверить принадлежность операций.')).toBeVisible();
     await expect(row).toHaveCount(0);

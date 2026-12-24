@@ -1,4 +1,5 @@
-import type { ITaskFailure } from '../../.gnosis-client/api/task/ITaskFailure';
+import type { ITaskFailure, IManagementTaskFailure } from '../../.gnosis-client/api/task/ITaskFailure';
+export type ManagementTaskFailure = Omit<IManagementTaskFailure, 'createdDate'> & { createdDate: string };
 export type TaskFailure = Omit<ITaskFailure, 'createdDate'> & { createdDate: string };
 import type { IApplicationContext } from '../../.gnosis-client/application';
 import type { IGroupGetDtoResponse } from '../../.gnosis-client/api/group';

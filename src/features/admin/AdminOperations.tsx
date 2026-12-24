@@ -6,7 +6,8 @@ import { useSearchParams } from 'react-router-dom';
 import { TimePeriod } from '../../../.gnosis-client/coin/TimePeriod';
 import type { PaymentTransactionType } from '../../../.gnosis-client/payment/PaymentTransaction';
 import { request } from '../../lib/api';
-import type { IPagination, IPaymentTransaction } from '../../lib/types';
+import { FailureOperation } from '../account/FailureOperation';
+import type { IPagination, IPaymentTransaction, ManagementTaskFailure } from '../../lib/types';
 import { SectionHeading } from '../../components/SectionHeading';
 import { DateControl, SelectControl } from '../../components/SelectControl';
 import { Pagination } from '../../components/Pagination';
@@ -17,7 +18,7 @@ import { statisticsPeriod } from '../account/statisticsPeriod';
 import { TransactionPreview } from '../account/TransactionPreview';
 import { transactionAmount, transactionTitle, direction } from '../account/transactions';
 import { AccountTargetFields, type AccountTarget } from './AccountTarget';
-import { OperationDialog, operationOwner, operationDate } from './OperationDialog';
+import { OperationDialog, operationOwner, operationDate, failureOwner } from './OperationDialog';
 
 const types = {
   TASK_PURCHASE: 'Задача',
@@ -56,17 +57,19 @@ export function AdminOperations({
   const { hasPermission, canViewStatistics } = useAuth();
   const canRead = canViewStatistics && hasPermission(ResourceType.BILLING_RULE, ResourceScope.READ);
   const [params, setParams] = useSearchParams();
-  const id = params.get('transaction') ?? '';
+  const [type, setType] = useState('');
+  const failures = type === 'failures';
+  const [operationId, setOperationId] = useState('');
+  const id = failures ? operationId : params.get('transaction') ?? '';
   const [target, setTarget] = useState<AccountTarget>({ user: initialUser, group: initialGroup });
   const [page, setPage] = useState(0);
-  const [type, setType] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
-  const [selected, setSelected] = useState<IPaymentTransaction>();
+  const [selected, setSelected] = useState<IPaymentTransaction | ManagementTaskFailure>();
   const userId = target.user?.id,
     groupId = target.group?.id;
   const error =
-    id && (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))
+    !failures && id && (!/^[1-9]\d*$/.test(id) || !Number.isSafeInteger(Number(id)))
       ? 'Введите положительный номер транзакции.'
       : from && to && from > to
         ? 'Дата окончания должна быть не раньше даты начала.'
@@ -79,23 +82,31 @@ export function AdminOperations({
         : '';
   // TypeORM maps both property and column names to created_date. Conditions use distinct parameter names for the two bounds.
   const conditions = {
-    id: id ? Number(id) : undefined,
+    id: !failures && id ? Number(id) : undefined,
     type: type || undefined,
     userId,
     groupId,
     createdDate: from ? dateBound(from, 'from') : undefined,
     created_date: to ? dateBound(to, 'to') : undefined,
   };
-  const query = useQuery({
-    queryKey: ['admin-operations', session, canRead, conditions, page],
+  const query = useQuery<IPagination<IPaymentTransaction | ManagementTaskFailure>>({
+    queryKey: ['admin-operations', session, canRead, conditions, page, operationId],
     enabled: canViewStatistics && !error && !prompt,
     queryFn: ({ signal }) => {
       const search = new URLSearchParams({
         pageIndex: String(page),
         pageSize: '20',
-        conditions: JSON.stringify(conditions),
-        sort: JSON.stringify({ createdDate: false, id: false }),
       });
+      if (failures) {
+        if (operationId) search.set('operationId', operationId);
+        if (userId) search.set('userId', String(userId));
+        if (groupId) search.set('groupId', String(groupId));
+        if (conditions.createdDate) search.set('from', new Date(conditions.createdDate.value).toISOString());
+        if (conditions.created_date) search.set('to', new Date(conditions.created_date.value).toISOString());
+        return request<IPagination<ManagementTaskFailure>>('/management/task/failure/list?' + search, { signal }, session);
+      }
+      search.set('conditions', JSON.stringify(conditions));
+      search.set('sort', JSON.stringify({ createdDate: false, id: false }));
       return request<IPagination<IPaymentTransaction>>('/paymentTransaction?' + search, { signal }, session);
     },
   });
@@ -105,6 +116,7 @@ export function AdminOperations({
   }
   function reset() {
     changeId('');
+    setOperationId('');
     setTarget({});
     setType('');
     setFrom('');
@@ -122,13 +134,20 @@ export function AdminOperations({
         </header>
         <div className="action-filters">
           <label className="setting-field">
-            <span>Номер транзакции</span>
+            <span>{failures ? 'Номер операции' : 'Номер транзакции'}</span>
             <input
               className="input"
               type="search"
-              inputMode="numeric"
+              inputMode={failures ? 'text' : 'numeric'}
+              maxLength={failures ? 160 : undefined}
               value={id}
-              onChange={(e) => changeId(e.target.value.trim())}
+              onChange={(e) => {
+                const value = e.target.value.trim();
+                if (failures) {
+                  setOperationId(value);
+                  setPage(0);
+                } else changeId(value);
+              }}
             />
           </label>
           <AccountTargetFields
@@ -145,11 +164,14 @@ export function AdminOperations({
             <SelectControl
               value={type}
               onChange={(e) => {
+                if (e.target.value === 'failures') changeId('');
+                if (failures) setOperationId('');
                 setType(e.target.value);
                 setPage(0);
               }}
             >
-              <option value="">Все операции</option>
+              <option value="">Все транзакции</option>
+              <option value="failures">Отказы генерации</option>
               {Object.entries(types).map(([key, title]) => (
                 <option key={key} value={key}>
                   {title}
@@ -195,12 +217,15 @@ export function AdminOperations({
         ) : !query.data.items.length ? (
           <div className="transaction-empty" role="status">
             <h3>Операции не найдены</h3>
-            {filtered && <p>Проверьте номер транзакции или измените фильтры.</p>}
+            {filtered && <p>Проверьте номер или измените фильтры.</p>}
           </div>
         ) : (
           <>
             <ol className="transaction-list">
               {query.data.items.map((t) => {
+                if ('reason' in t) {
+                  return <FailureOperation key={'failure:' + t.id} item={t} date={operationDate(t)} owner={failureOwner(t)} onOpen={() => setSelected(t)} />;
+                }
                 const account = t.groupId ? 'GR-00' : 'PR-00';
                 const flow = direction(t, account);
                 return (
