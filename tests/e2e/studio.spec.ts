@@ -2029,11 +2029,22 @@ for (const scenario of ['report', 'retry', 'denied', 'conversation'] as const) {
         body: `<script>location.replace(${JSON.stringify(target.href)})</script>`,
       });
     });
-    await page.route('**/api/login', (route) => route.fulfill({ json: { token: authTokens('protected-link') } }));
-    await page.route('**/genfactory/api/session', (route) => route.fulfill({ json: {
-      user: { id: 7 }, balances: {}, groups: [],
-      resources: { gnosis: scenario === 'denied' ? [] : [{ name: 'payment-transaction', scopes: ['list'] }], genfactory: [] },
-    } }));
+    await page.route('**/api/login', (route) =>
+      route.fulfill({ json: { token: authTokens('protected-link') } }),
+    );
+    await page.route('**/genfactory/api/session', (route) =>
+      route.fulfill({
+        json: {
+          user: { id: 7 },
+          balances: {},
+          groups: [],
+          resources: {
+            gnosis: scenario === 'denied' ? [] : [{ name: 'payment-transaction', scopes: ['list'] }],
+            genfactory: [],
+          },
+        },
+      }),
+    );
     await page.route('**/genfactory/api/admin/notification/42', (route) => {
       reads++;
       return route.fulfill({ json: { message: 'Отчёт за день', createdDate: '2026-12-22T13:00:00Z' } });
@@ -2051,7 +2062,9 @@ for (const scenario of ['report', 'retry', 'denied', 'conversation'] as const) {
     await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
     if (scenario === 'retry') await page.getByRole('button', { name: 'Попробовать войти снова' }).click();
     await expect(page).toHaveURL(/\/admin\/statistics\?notification=42#report$/);
-    await expect(page.getByText(scenario === 'denied' ? 'Нет доступа к аналитике.' : 'Отчёт за день', { exact: true })).toBeVisible();
+    await expect(
+      page.getByText(scenario === 'denied' ? 'Нет доступа к аналитике.' : 'Отчёт за день', { exact: true }),
+    ).toBeVisible();
     expect(reads).toBe(scenario === 'denied' ? 0 : 1);
     expect(await page.evaluate(() => sessionStorage.getItem('genfactory.oauth'))).toBeNull();
   });
@@ -3117,7 +3130,7 @@ test('balance history rejects foreign or non-personal transactions and recovers 
   await expect(page.locator('.transaction-row')).toHaveCount(0);
   foreign = false;
   await page.getByRole('button', { name: 'Повторить загрузку истории' }).click();
-  await expect(page.getByRole('heading', { name: 'Нет операций' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Пока нет операций' })).toBeVisible();
 });
 
 test('history cards keep readable spacing and fit mobile during rename', async ({ page }) => {

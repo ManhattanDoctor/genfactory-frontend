@@ -1,3 +1,4 @@
+import { ListEmpty } from '../../components/ListEmpty';
 import { FailureOperation, failureTitles } from './FailureOperation';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
@@ -124,9 +125,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
           onRetry={() => void query.refetch()}
         />
       ) : !query.data?.items.length ? (
-        <div className="transaction-empty">
-          <h3>Нет операций</h3>
-          <p>Под выбранными фильтрами записей нет. Смените тип или период.</p>
+        kind === 'all' && period === 'all' ? <ListEmpty title="Пока нет операций" /> : <ListEmpty title="Ничего не найдено">
           <button
             type="button"
             className="button"
@@ -139,7 +138,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
           >
             Сбросить фильтры
           </button>
-        </div>
+        </ListEmpty>
       ) : (
         <>
           <ol className="transaction-list">

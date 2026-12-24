@@ -815,7 +815,7 @@ a svg {
   padding: 35px;
 }
 p.empty-state,
-.work-history .empty-state > :is(h2, p) {
+:is(.work-history .empty-state, .empty-state.list-empty) > :is(h2, p) {
   font-family: inherit;
   font-size: 14px;
   font-weight: 400;

@@ -23,7 +23,18 @@ export function appRoute(pathname: string) {
   return { path, sectionPath, templateId, teamId, requiresAccount: privatePaths.has(sectionPath) };
 }
 
-const workspacePaths = new Set(['/open', '/chat', '/image', '/video', '/agent', '/prompt', '/script', '/audio', '/templates', '/brand']);
+const workspacePaths = new Set([
+  '/open',
+  '/chat',
+  '/image',
+  '/video',
+  '/agent',
+  '/prompt',
+  '/script',
+  '/audio',
+  '/templates',
+  '/brand',
+]);
 
 export function loginDestination(value: unknown) {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return;

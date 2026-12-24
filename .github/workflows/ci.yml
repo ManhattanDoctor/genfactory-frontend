@@ -1,4 +1,4 @@
-name: OAuth routing checks
+name: Empty list checks
 on:
   push:
     branches: [checks/20261224-telegram-login]
@@ -29,19 +29,30 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx --no-install prettier --write src/app/App.tsx src/app/appRoute.ts src/features/auth/AuthCallback.tsx src/features/auth/AuthProvider.tsx tests/app-route.test.ts tests/e2e/studio.spec.ts
+      - run: npx --no-install prettier --write src/app/sections.css src/components/ListEmpty.tsx src/features/account/AccountTeams.tsx src/features/account/ActionJournal.tsx src/features/account/BalanceHistory.tsx src/features/account/PaymentStatistics.tsx src/features/account/account.css src/features/admin/AdminOperations.tsx src/features/admin/AdminPricing.tsx src/features/admin/AdminTemplates.tsx src/features/admin/CoinRatePanel.tsx src/styles/global.css tests/e2e/action-journal.spec.ts tests/e2e/admin-operations.spec.ts tests/e2e/admin-pricing.spec.ts tests/e2e/payment-statistics.spec.ts tests/e2e/studio.spec.ts
       - run: npm run build
-      - run: npx --no-install vitest run tests/app-route.test.ts
-      - run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/studio.spec.ts tests/e2e/admin-statistics.spec.ts --grep 'OAuth|notification links' --workers=2
+      - run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/{payment-statistics,admin-statistics,admin-operations,admin-pricing,action-journal,account-teams,studio}.spec.ts --grep 'empty statistics|wallet statistics|management statistics|операции и права|pricing filters|пустой список|история курса|фильтрует журнал|account with no teams|balance history rejects|empty lists use' --workers=2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: login-routing
+          name: statistics-empty
           path: |
+            test-results/**/empty-*.png
             test-results/**/error-context.md
-            src/app/App.tsx
-            src/app/appRoute.ts
-            src/features/auth/AuthCallback.tsx
-            src/features/auth/AuthProvider.tsx
-            tests/app-route.test.ts
+            src/app/sections.css
+            src/components/ListEmpty.tsx
+            src/features/account/AccountTeams.tsx
+            src/features/account/ActionJournal.tsx
+            src/features/account/BalanceHistory.tsx
+            src/features/account/PaymentStatistics.tsx
+            src/features/account/account.css
+            src/features/admin/AdminOperations.tsx
+            src/features/admin/AdminPricing.tsx
+            src/features/admin/AdminTemplates.tsx
+            src/features/admin/CoinRatePanel.tsx
+            src/styles/global.css
+            tests/e2e/action-journal.spec.ts
+            tests/e2e/admin-operations.spec.ts
+            tests/e2e/admin-pricing.spec.ts
+            tests/e2e/payment-statistics.spec.ts
             tests/e2e/studio.spec.ts

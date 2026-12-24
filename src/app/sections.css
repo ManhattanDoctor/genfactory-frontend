@@ -970,26 +970,18 @@
   padding: 0 0 8px;
 }
 
+.empty-state.list-empty,
 .gf-section-main .transaction-empty {
+  min-height: 0;
+  align-content: center;
   display: grid;
   place-items: center;
   text-align: center;
   padding: 48px 20px;
   gap: 8px;
 }
-.gf-section-main .transaction-empty h3 {
+.list-empty > h2 {
   margin: 0;
-  font-size: 18px;
-  font-weight: 650;
-}
-.gf-section-main .transaction-empty p {
-  margin: 0;
-  max-width: 36ch;
-  font-size: 14px;
-  color: var(--gf-text-3);
-}
-.gf-section-main .transaction-empty[hidden] {
-  display: none !important;
 }
 
 @media (max-width: 900px) {
@@ -1006,8 +998,7 @@
     width: 48px;
     height: 48px;
   }
-  .gf-section-main .account-page .profile-card .account-card > .button,
-  .gf-section-main .account-page .transaction-empty .account-card > .button {
+  .gf-section-main .account-page .profile-card .account-card > .button {
     width: 100%;
   }
 }

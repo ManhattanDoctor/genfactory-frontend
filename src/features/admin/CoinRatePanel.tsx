@@ -1,3 +1,4 @@
+import { ListEmpty } from '../../components/ListEmpty';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { MathUtil } from '@ts-core/common';
@@ -38,6 +39,8 @@ function RateHistory(props: RateSource & { onClose: () => void }) {
           <LoadingRows label="Загружаем историю курса…" />
         ) : rates.isError ? (
           <LoadError title="Не удалось загрузить историю" onRetry={() => void rates.refetch()} />
+        ) : !rates.data.items.length ? (
+          <ListEmpty title="История курса пока пуста" />
         ) : (
           <>
             {rates.data.items.map((row, i) => (

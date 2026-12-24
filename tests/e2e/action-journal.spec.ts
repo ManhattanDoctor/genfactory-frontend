@@ -103,5 +103,5 @@ test('администратор видит действие и фильтруе
   const filtered = page.waitForRequest((req) => new URL(req.url()).searchParams.get('actorId') === '12');
   await page.getByRole('option', { name: /Анна/ }).click();
   await filtered;
-  await expect(page.getByText('Действий по выбранным фильтрам нет.')).toBeVisible();
+  await expect(page.getByText('Ничего не найдено')).toBeVisible();
 });

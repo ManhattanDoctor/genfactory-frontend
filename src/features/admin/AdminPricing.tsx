@@ -1,3 +1,4 @@
+import { ListEmpty } from '../../components/ListEmpty';
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { MathUtil } from '@ts-core/common';
 import { useState } from 'react';
@@ -151,12 +152,8 @@ export default function AdminPricing({ client, session }: { client: GenfactoryCl
             disabled={rules.isFetching}
           />
         ) : !rows.length ? (
-          <div className="transaction-empty" role="status">
-            {filtered ? (
-              <>
-                <h3>Правила не найдены</h3>
-                <p>Попробуйте изменить условия поиска.</p>
-                <button
+          <ListEmpty title={filtered ? 'Ничего не найдено' : 'Нет правил ценообразования'}>
+            {filtered && (<button
                   type="button"
                   className="button"
                   onClick={() => {
@@ -165,15 +162,7 @@ export default function AdminPricing({ client, session }: { client: GenfactoryCl
                   }}
                 >
                   Сбросить фильтры
-                </button>
-              </>
-            ) : (
-              <>
-                <h3>Нет правил ценообразования</h3>
-                <p>Здесь появятся общая наценка, скидки и надбавки для пользователей и команд.</p>
-              </>
-            )}
-          </div>
+                </button>)}</ListEmpty>
         ) : (
           rows.map((r) => (
             <div key={r.id} className="pricing-rule">

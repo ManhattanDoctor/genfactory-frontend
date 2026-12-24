@@ -1,3 +1,4 @@
+import { ListEmpty } from '../../components/ListEmpty';
 import { MessageAction } from '../../components/MessageAction';
 import { LoadError } from '../../components/LoadError';
 import { SectionHeading } from '../../components/SectionHeading';
@@ -445,13 +446,11 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
                 </Masonry>
               </div>
               {!visible.length && !list.hasNextPage && (
-                <p>
-                  {query || filter || tag || statusFilter
-                    ? 'Шаблоны не найдены.'
+                <ListEmpty title={query || filter || tag || statusFilter
+                    ? 'Ничего не найдено'
                     : favoritesOnly
                       ? 'В избранном пока ничего нет.'
-                      : 'Шаблонов пока нет.'}
-                </p>
+                      : 'Шаблонов пока нет.'} />
               )}
               {list.hasNextPage && (
                 <div ref={nextPage} className="template-load-marker">
