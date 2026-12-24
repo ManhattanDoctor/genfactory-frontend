@@ -1,4 +1,4 @@
-name: Catalog regression reproduction
+name: Catalog and test audit
 on:
   push:
     branches: ['**']
@@ -29,4 +29,31 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx --no-install vitest run tests/model-catalog.test.ts
+      - run: npx --no-install prettier --write tests/e2e/session.ts tests/e2e/studio.spec.ts tests/fixtures/audioModels.ts tests/model-catalog.test.ts tests/preview-catalog.test.ts tests/preview/catalog.ts tests/preview/data.ts tests/preview/serve.mjs
+      - run: npm run typecheck
+      - run: npx --no-install vitest run tests/model-catalog.test.ts tests/preview-catalog.test.ts tests/model-policy.test.ts tests/catalog-query.test.ts
+        if: always()
+      - run: npm run dev:local -- --check
+        if: always()
+      - run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/studio.spec.ts --grep 'empty active catalog|every catalog model|catalog failure|audio TTS uses catalog|media draft waits for the complete catalog' --workers=2
+        if: always()
+      - run: |
+          npx --no-install playwright test --list > inventory.txt
+          npx --no-install playwright test --list --grep @smoke > smoke.txt
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalog-check
+          path: |
+            inventory.txt
+            smoke.txt
+            test-results/**/error-context.md
+            tests/e2e/session.ts
+            tests/e2e/studio.spec.ts
+            tests/fixtures/audioModels.ts
+            tests/model-catalog.test.ts
+            tests/preview-catalog.test.ts
+            tests/preview/catalog.ts
+            tests/preview/data.ts
+            tests/preview/serve.mjs
