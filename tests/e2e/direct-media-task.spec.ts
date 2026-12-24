@@ -744,7 +744,9 @@ for (const team of [false, true]) {
     });
     await page.route('**/api/artifact?*', (route) => {
       const query = new URL(route.request().url()).searchParams;
-      const include = query.get('includeModeration') === 'true' && JSON.parse(query.get('conditions') || '{}').type === 'MODERATION';
+      const include =
+        query.get('includeModeration') === 'true' &&
+        JSON.parse(query.get('conditions') || '{}').type === 'MODERATION';
       const now = new Date().toISOString();
       const refusal = {
         id: 1,
@@ -792,11 +794,15 @@ for (const team of [false, true]) {
       await page.setViewportSize({ width, height: 844 });
       await expect(row).toHaveCount(1);
       await expect(row).toContainText('Отклонено модерацией');
-      await expect(row).toContainText('Изображение · black-forest-labs/flux.2-klein-4b');
+      await expect(row).toContainText(/Изображение · flux.2 klein 4b/i);
       await expect(row).toContainText('Без списания');
       await expect(row.getByRole('button')).toHaveCount(0);
       expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      if (!team) await history.screenshot({ animations: 'disabled', path: test.info().outputPath('history-' + width + '.png') });
+      if (!team)
+        await history.screenshot({
+          animations: 'disabled',
+          path: test.info().outputPath('history-' + width + '.png'),
+        });
     }
     await filter.selectOption('expense');
     await expect(history.getByText('Без списания')).toHaveCount(0);

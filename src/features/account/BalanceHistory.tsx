@@ -1,3 +1,4 @@
+import { modelTitle } from '../catalog/presentation';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import type { IGroupGetDtoResponse } from '../../../.gnosis-client/api/group';
@@ -40,6 +41,7 @@ function ModerationOperation({ item }: { item: IModerationArtifact }): ReactElem
       : item.reason === 'ADULT_CONTENT_RESTRICTED'
         ? 'Ограничение контента для взрослых'
         : 'Отклонено модерацией';
+  const model = modelTitle({ reference: { provider: '', model: item.name }, name: item.name });
   const type = item.workspace === 'VIDEO' ? 'Видео' : 'Изображение';
   return (
     <li className="transaction-row">
@@ -50,13 +52,17 @@ function ModerationOperation({ item }: { item: IModerationArtifact }): ReactElem
         <div className="transaction-info">
           <div>
             <h3>{title}</h3>
-            <p className="small muted">{type} · {item.name}</p>
+            <p className="small muted">
+              {type} · {model}
+            </p>
             <p className="small muted">
               <time dateTime={item.createdDate}>{new Date(item.createdDate).toLocaleString('ru-RU')}</time>
             </p>
           </div>
         </div>
-        <div className="transaction-amount"><strong>Без списания</strong></div>
+        <div className="transaction-amount">
+          <strong>Без списания</strong>
+        </div>
       </div>
     </li>
   );
@@ -119,10 +125,10 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
               setPage(0);
             }}
           >
-            <option value="all">{team ? 'Все операции' : 'Движение средств'}</option>
+            <option value="all">{team ? 'Все операции' : 'По счёту'}</option>
             <option value="expense">Списания</option>
             <option value="income">Зачисления</option>
-            {!team && <option value="moderation">Отказы модерации</option>}
+            {!team && <option value="moderation">Отказы</option>}
           </SelectControl>
 
           <SelectControl
