@@ -158,19 +158,17 @@ for (const width of [390, 768, 1440]) {
     await expect(dialog.getByText(/разбивка наценки/)).toHaveCount(0);
     await page.keyboard.press('Escape');
     await field.fill('999');
-    const empty = page.locator('.admin-operations .list-empty h2');
+    const panel = page.locator('.admin-operations');
+    const empty = panel.locator('.list-empty h2');
     await expect(empty).toHaveText('Ничего не найдено');
     await expect(empty).toHaveCSS('font-weight', '400');
     await expect(empty).toHaveCSS('color', 'rgb(154, 154, 160)');
-    await page
-      .locator('.admin-operations')
-      .screenshot({
-        animations: 'disabled',
-        path: test.info().outputPath('empty-operations-' + width + '.png'),
-      });
+    await panel.screenshot({
+      animations: 'disabled',
+      path: test.info().outputPath('empty-operations-' + width + '.png'),
+    });
     await reset.click();
     await page.getByLabel('Тип операции').selectOption('failures');
-    const panel = page.locator('.admin-operations');
     await expect(panel.locator('.transaction-row')).toHaveCount(3);
     await expect(panel.getByText('Пользователь №203 · Команда №11').first()).toBeVisible();
     await expect(panel.getByText('Пользователь №203 · Личный счёт')).toBeVisible();
