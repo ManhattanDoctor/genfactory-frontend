@@ -728,7 +728,7 @@ for (const width of [390, 1440]) {
 }
 
 for (const team of [false, true]) {
-  test('moderation history after direct generation, team ' + team, async ({ page }) => {
+  test('moderation operations after direct generation, team ' + team, async ({ page }) => {
     const state = await setup(page);
     const attempts: unknown[] = [];
     await page.route('**/api/group', (route) =>
@@ -744,7 +744,9 @@ for (const team of [false, true]) {
     });
     await page.route('**/api/artifact?*', (route) => {
       const query = new URL(route.request().url()).searchParams;
-      const include = query.get('includeModeration') === 'true' && !query.has('conditions');
+      const include =
+        query.get('includeModeration') === 'true' &&
+        JSON.parse(query.get('conditions') || '{}').type === 'MODERATION';
       const now = new Date().toISOString();
       const refusal = {
         id: 1,
@@ -767,7 +769,7 @@ for (const team of [false, true]) {
         userId: 7,
       };
       return route.fulfill({
-        json: pageOf(include && attempts.length ? [refusal, conversation] : [conversation]),
+        json: pageOf(include && attempts.length ? [refusal] : [conversation]),
       });
     });
     await page.goto('/image');
@@ -781,42 +783,29 @@ for (const team of [false, true]) {
     await page.getByRole('button', { name: 'Собрать изображение', exact: true }).click();
     await expect(page.getByText(/Провайдер отклонил запрос при модерации/).first()).toBeVisible();
     await page.goto('/artifacts');
-    const card = page.locator('.history-card').filter({ hasText: 'Без списания' });
-    await expect(card).toBeVisible();
-    await page.reload();
+    await expect(page.getByText('Подбор референсов').first()).toBeVisible();
+    await expect(page.getByText('Без списания')).toHaveCount(0);
+    await page.goto('/account');
+    const history = page.locator('#balance-history');
+    const filter = history.getByLabel('Операции', { exact: true });
+    await filter.selectOption('moderation');
+    const row = history.locator('.transaction-row');
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
-      for (const name of ['Сетка', 'Список']) {
-        await page.getByRole('button', { name, exact: true }).click();
-        await expect(card).toContainText('Отклонено модерацией');
-        await expect(card).toContainText('Без списания');
-        await expect(card.locator('.file-placeholder-label')).toHaveText('Изображение');
-        await expect(card.locator('.artifact-meta')).toHaveText('Без списания');
-        const reference = page.locator('.history-card').filter({ hasText: 'Подбор референсов' });
-        await expect(reference).toBeVisible();
-        for (const selector of ['.artifact-body', '.artifact-title', '.artifact-meta', '.artifact-date']) {
-          const styles = (el: Element) => {
-            const css = getComputedStyle(el);
-            return [
-              css.font,
-              css.color,
-              css.letterSpacing,
-              css.lineHeight,
-              css.padding,
-              css.gap,
-              css.textAlign,
-            ];
-          };
-          expect(await card.locator(selector).evaluate(styles)).toEqual(
-            await reference.locator(selector).evaluate(styles),
-          );
-        }
-        await expect(card.getByRole('button')).toHaveCount(0);
-        expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-      }
+      await expect(row).toHaveCount(1);
+      await expect(row).toContainText('Отклонено модерацией');
+      await expect(row).toContainText(/Изображение · flux.2 klein 4b/i);
+      await expect(row).toContainText('Без списания');
+      await expect(row.getByRole('button')).toHaveCount(0);
+      expect(await row.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      if (!team)
+        await history.screenshot({
+          animations: 'disabled',
+          path: test.info().outputPath('history-' + width + '.png'),
+        });
     }
-    await page.getByRole('button', { name: 'Только беседы' }).click();
-    await expect(card).toHaveCount(0);
+    await filter.selectOption('expense');
+    await expect(history.getByText('Без списания')).toHaveCount(0);
     expect(attempts).toEqual([team ? { type: 'GROUP', id: 3 } : undefined]);
     expect(state.conversationWrites).toEqual([]);
   });

@@ -331,7 +331,7 @@ export interface IFileBatchRemoveResponse {
   }>;
 }
 
-export type ArtifactType = 'FILE' | 'CONVERSATION' | 'MODERATION';
+export type ArtifactType = 'FILE' | 'CONVERSATION';
 export type ArtifactWorkspace = 'CONTENT_STUDIO' | 'IMAGE' | 'VIDEO' | 'AUDIO' | 'PROMPT' | 'SCRIPT' | 'CHAT';
 interface IArtifactBase {
   id: number;
@@ -361,7 +361,7 @@ export interface IModerationArtifact extends IArtifactBase {
   type: 'MODERATION';
   reason: string;
 }
-export type IArtifact = IFileArtifact | IConversationArtifact | IModerationArtifact;
+export type IArtifact = IFileArtifact | IConversationArtifact;
 export interface IArtifactListRequest {
   pageIndex: number;
   pageSize: number;

@@ -22,6 +22,7 @@ import type {
   IGnosisFile,
   IArtifact,
   IArtifactListRequest,
+  IModerationArtifact,
   IFileBatchRemoveResponse,
   IFileOutputSettings,
   IPreview,
@@ -207,7 +208,6 @@ export const api = {
       pageSize: String(params.pageSize),
       sort: JSON.stringify(params.sort || { activityDate: false }),
     });
-    if (!params.conditions?.type) query.set('includeModeration', 'true');
     if (params.search) query.set('search', params.search);
     if (params.conditions) query.set('conditions', JSON.stringify(params.conditions));
     return request<IPagination<IArtifact>>(`/artifact?${query}`, { signal });
@@ -248,6 +248,20 @@ export const api = {
       },
       sid,
     );
+  },
+  moderationOperations: (page: number, since: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({
+      pageIndex: String(page),
+      pageSize: '20',
+      includeModeration: 'true',
+      conditions: JSON.stringify({
+        type: 'MODERATION',
+        ...(since
+          ? { createdDate: { condition: 'MORE_OR_EQUAL', value: Date.parse(since), type: 'DATE' } }
+          : {}),
+      }),
+    });
+    return request<IPagination<IModerationArtifact>>(`/artifact?${params}`, { signal });
   },
   transactions: (
     page: number,
