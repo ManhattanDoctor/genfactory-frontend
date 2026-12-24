@@ -22,7 +22,7 @@ import type {
   IGnosisFile,
   IArtifact,
   IArtifactListRequest,
-  IModerationArtifact,
+  TaskFailure,
   IFileBatchRemoveResponse,
   IFileOutputSettings,
   IPreview,
@@ -249,19 +249,10 @@ export const api = {
       sid,
     );
   },
-  moderationOperations: (page: number, since: string, signal: AbortSignal) => {
-    const params = new URLSearchParams({
-      pageIndex: String(page),
-      pageSize: '20',
-      includeModeration: 'true',
-      conditions: JSON.stringify({
-        type: 'MODERATION',
-        ...(since
-          ? { createdDate: { condition: 'MORE_OR_EQUAL', value: Date.parse(since), type: 'DATE' } }
-          : {}),
-      }),
-    });
-    return request<IPagination<IModerationArtifact>>(`/artifact?${params}`, { signal });
+  taskFailures: (page: number, since: string, signal: AbortSignal) => {
+    const params = new URLSearchParams({ pageIndex: String(page), pageSize: '20' });
+    if (since) params.set('from', since);
+    return request<IPagination<TaskFailure>>(`/task/failure/list?${params}`, { signal });
   },
   transactions: (
     page: number,

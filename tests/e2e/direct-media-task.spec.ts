@@ -742,22 +742,22 @@ for (const team of [false, true]) {
         json: { code: 'AI_VENDOR_ERROR', details: { code: 'CONTENT_MODERATION' } },
       });
     });
-    await page.route('**/api/artifact?*', (route) => {
+    const now = new Date().toISOString();
+    const refusal = {
+      id: 1,
+      type: 'IMAGE',
+      model: 'black-forest-labs/flux.2-klein-4b',
+      reason: 'CONTENT_MODERATION',
+      createdDate: now,
+      userId: 7,
+    };
+    await page.route('**/api/task/failure/list?*', (route) => {
       const query = new URL(route.request().url()).searchParams;
-      const include =
-        query.get('includeModeration') === 'true' &&
-        JSON.parse(query.get('conditions') || '{}').type === 'MODERATION';
-      const now = new Date().toISOString();
-      const refusal = {
-        id: 1,
-        type: 'MODERATION',
-        name: 'black-forest-labs/flux.2-klein-4b',
-        workspace: 'IMAGE',
-        reason: 'CONTENT_MODERATION',
-        createdDate: now,
-        activityDate: now,
-        userId: 7,
-      };
+      const items = query.has('from') ? [{ ...refusal, type: 'VIDEO', reason: 'CANCELLED' }] : [refusal];
+      return route.fulfill({ json: pageOf(attempts.length ? items : []) });
+    });
+    await page.route('**/api/artifact?*', (route) => {
+      expect(route.request().url()).not.toContain('includeModeration');
       const conversation = {
         id: 1,
         type: 'CONVERSATION',
@@ -769,7 +769,7 @@ for (const team of [false, true]) {
         userId: 7,
       };
       return route.fulfill({
-        json: pageOf(include && attempts.length ? [refusal] : [conversation]),
+        json: pageOf([conversation]),
       });
     });
     await page.goto('/image');
@@ -788,7 +788,7 @@ for (const team of [false, true]) {
     await page.goto('/account');
     const history = page.locator('#balance-history');
     const filter = history.getByLabel('Операции', { exact: true });
-    await filter.selectOption('moderation');
+    await filter.selectOption('failures');
     const row = history.locator('.transaction-row');
     for (const width of [390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
@@ -804,6 +804,15 @@ for (const team of [false, true]) {
           path: test.info().outputPath('history-' + width + '.png'),
         });
     }
+    await history.getByLabel('Период', { exact: true }).selectOption('7');
+    await expect(row).toContainText('Отменено');
+    await expect(row).not.toContainText('Без списания');
+    await page.route('**/api/task/failure/list?*', (route) =>
+      route.fulfill({ json: pageOf([{ ...refusal, userId: 8 }]) }),
+    );
+    await history.getByLabel('Период', { exact: true }).selectOption('30');
+    await expect(history.getByText('Не удалось проверить принадлежность операций.')).toBeVisible();
+    await expect(row).toHaveCount(0);
     await filter.selectOption('expense');
     await expect(history.getByText('Без списания')).toHaveCount(0);
     expect(attempts).toEqual([team ? { type: 'GROUP', id: 3 } : undefined]);

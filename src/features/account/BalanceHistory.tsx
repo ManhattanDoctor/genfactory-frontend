@@ -9,7 +9,7 @@ import { LoadingRows } from '../../components/Skeleton';
 import type { ReactElement } from 'react';
 import { TransactionPreview } from './TransactionPreview';
 import { PreviewPlaceholder } from '../../components/FilePlaceholder';
-import type { IModerationArtifact } from '../../lib/types';
+import type { TaskFailure } from '../../lib/types';
 import { ChevronLeft, ChevronRight, ShieldAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
@@ -34,15 +34,21 @@ export function BalanceHistory({ team }: { team?: HistoryTeam }): ReactElement |
   return user ? <History key={`${user.id}:${team?.id ?? 'personal'}`} userId={user.id} team={team} /> : null;
 }
 
-function ModerationOperation({ item }: { item: IModerationArtifact }): ReactElement {
-  const title =
-    item.reason === 'CONTENT_SIMILARITY'
-      ? 'Совпадение с существующим контентом'
-      : item.reason === 'ADULT_CONTENT_RESTRICTED'
-        ? 'Ограничение контента для взрослых'
-        : 'Отклонено модерацией';
-  const model = modelTitle({ reference: { provider: '', model: item.name }, name: item.name });
-  const type = item.workspace === 'VIDEO' ? 'Видео' : 'Изображение';
+const failureTitles: Record<TaskFailure['reason'], string> = {
+  CONTENT_MODERATION: 'Отклонено модерацией',
+  VIDEO_CONTENT_MODERATION: 'Отклонено модерацией',
+  CONTENT_SIMILARITY: 'Совпадение с существующим контентом',
+  ADULT_CONTENT_RESTRICTED: 'Ограничение контента для взрослых',
+  EMPTY_RESULT: 'Модель не вернула результат',
+  SAVE_FAILED: 'Не удалось сохранить результат',
+  PROVIDER_ERROR: 'Ошибка генерации',
+  CANCELLED: 'Генерация остановлена',
+};
+
+function FailureOperation({ item }: { item: TaskFailure }): ReactElement {
+  const title = failureTitles[item.reason];
+  const model = modelTitle({ reference: { provider: '', model: item.model }, name: item.model });
+  const type = item.type === 'VIDEO' ? 'Видео' : 'Изображение';
   return (
     <li className="transaction-row">
       <div className="transaction-main">
@@ -61,7 +67,7 @@ function ModerationOperation({ item }: { item: IModerationArtifact }): ReactElem
           </div>
         </div>
         <div className="transaction-amount">
-          <strong>Без списания</strong>
+          <strong>{item.reason === 'CANCELLED' ? 'Отменено' : 'Без списания'}</strong>
         </div>
       </div>
     </li>
@@ -88,9 +94,9 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
       since,
     ],
     queryFn: async ({ signal }) => {
-      if (groupId === undefined && kind === 'moderation') {
-        const data = await api.moderationOperations(page, since, signal);
-        if (data.items.some((item) => item.type !== 'MODERATION' || item.userId !== userId))
+      if (groupId === undefined && kind === 'failures') {
+        const data = await api.taskFailures(page, since, signal);
+        if (data.items.some((item) => item.userId !== userId || !Object.hasOwn(failureTitles, item.reason)))
           throw new Error('Не удалось проверить принадлежность операций.');
         return data;
       }
@@ -128,7 +134,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
             <option value="all">{team ? 'Все операции' : 'По счёту'}</option>
             <option value="expense">Списания</option>
             <option value="income">Зачисления</option>
-            {!team && <option value="moderation">Отказы</option>}
+            {!team && <option value="failures">Отказы</option>}
           </SelectControl>
 
           <SelectControl
@@ -180,7 +186,7 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
         <>
           <ol className="transaction-list">
             {query.data.items.map((t) => {
-              if ('reason' in t) return <ModerationOperation key={`moderation:${t.id}`} item={t} />;
+              if ('reason' in t) return <FailureOperation key={`failure:${t.id}`} item={t} />;
               const link = t.userId === userId && conversationLink(t);
               const balance = groupId === undefined ? transactionBalance(t) : undefined;
               const parts = breakdown(t);
