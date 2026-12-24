@@ -1,3 +1,5 @@
+import type { ITaskFailure } from '../../.gnosis-client/api/task/ITaskFailure';
+export type TaskFailure = Omit<ITaskFailure, 'createdDate'> & { createdDate: string };
 import type { IApplicationContext } from '../../.gnosis-client/application';
 import type { IGroupGetDtoResponse } from '../../.gnosis-client/api/group';
 export enum FileReferenceType {
@@ -356,10 +358,6 @@ export interface IConversationArtifact extends IArtifactBase {
   status: IConversation['status'];
   isFavorite: boolean;
   isArchived: boolean;
-}
-export interface IModerationArtifact extends IArtifactBase {
-  type: 'MODERATION';
-  reason: string;
 }
 export type IArtifact = IFileArtifact | IConversationArtifact;
 export interface IArtifactListRequest {
