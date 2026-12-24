@@ -1,7 +1,6 @@
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { getGenfactoryApiUrl } from '../../lib/runtimeConfig';
-import { creditsBuyParam } from '../../lib/topUp';
-import { templateIdFromPath } from '../../app/templateRoute';
+import { loginDestination } from '../../app/appRoute';
 import { PermissionService } from '../../lib/PermissionService';
 import type { IOpenIdTokenRefreshable } from '@ts-core/openid-common';
 import { sessionService, TOKEN_KEY } from '../../lib/SessionService';
@@ -29,7 +28,7 @@ interface IAuth {
   balances: Record<string, string>;
   loading: boolean;
   error: Error | null;
-  signIn: () => Promise<void>;
+  signIn: (retryDestination?: string) => Promise<void>;
   signInError: string;
   signingIn: boolean;
   acceptSession: (token: IOpenIdTokenRefreshable) => void;
@@ -129,8 +128,9 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       window.removeEventListener('pageshow', restore);
     };
   }, [client]);
-  const signIn = async () => {
+  const signIn = async (retryDestination?: string) => {
     if (signInStarted.current) return;
+    const destination = retryDestination ?? location.pathname + location.search + location.hash;
     signInStarted.current = true;
     setSigningIn(true);
     setSignInError('');
@@ -145,12 +145,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
           state,
           createdAt: Date.now(),
           redirectUri,
-          templateId: templateIdFromPath(location.pathname),
-          topUp:
-            /^\/account\/?$/i.test(location.pathname) &&
-            new URLSearchParams(location.search).has(creditsBuyParam)
-              ? { search: location.search, hash: location.hash }
-              : undefined,
+          returnTo: loginDestination(destination) ? destination : undefined,
         }),
       );
       const url = new URL(

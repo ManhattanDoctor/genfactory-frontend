@@ -2009,6 +2009,54 @@ test('account balance refresh uses minor units and logout succeeds locally when 
   ).toBeFalsy();
 });
 
+for (const scenario of ['report', 'retry', 'denied', 'conversation'] as const) {
+  test('OAuth restores a protected link after login: ' + scenario, async ({ page }) => {
+    await mockApi(page, false);
+    const states: string[] = [];
+    let reads = 0;
+    await page.route('https://sso.example.test/**', async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const target = new URL(params.get('redirect_uri')!);
+      expect(target.pathname + target.search).toBe('/auth/callback');
+      const state = params.get('state')!;
+      expect(states).not.toContain(state);
+      states.push(state);
+      target.searchParams.set('state', state);
+      if (scenario === 'retry' && states.length === 1) target.searchParams.set('error', 'access_denied');
+      else target.searchParams.set('code', 'protected-link');
+      await route.fulfill({
+        contentType: 'text/html',
+        body: `<script>location.replace(${JSON.stringify(target.href)})</script>`,
+      });
+    });
+    await page.route('**/api/login', (route) => route.fulfill({ json: { token: authTokens('protected-link') } }));
+    await page.route('**/genfactory/api/session', (route) => route.fulfill({ json: {
+      user: { id: 7 }, balances: {}, groups: [],
+      resources: { gnosis: scenario === 'denied' ? [] : [{ name: 'payment-transaction', scopes: ['list'] }], genfactory: [] },
+    } }));
+    await page.route('**/genfactory/api/admin/notification/42', (route) => {
+      reads++;
+      return route.fulfill({ json: { message: 'Отчёт за день', createdDate: '2026-12-22T13:00:00Z' } });
+    });
+    if (scenario === 'conversation') {
+      await page.route('**/api/conversation/101', (route) =>
+        route.fulfill({ json: { id: 101, userId: 7, tags: ['image'], options: {} } }),
+      );
+      await page.goto('/open?conversation=101');
+      await page.locator('.page-content').getByRole('button', { name: 'Войти', exact: true }).click();
+      await expect(page).toHaveURL(/\/image\?conversation=101/);
+      return;
+    }
+    await page.goto('/admin/statistics?notification=42#report');
+    await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
+    if (scenario === 'retry') await page.getByRole('button', { name: 'Попробовать войти снова' }).click();
+    await expect(page).toHaveURL(/\/admin\/statistics\?notification=42#report$/);
+    await expect(page.getByText(scenario === 'denied' ? 'Нет доступа к аналитике.' : 'Отчёт за день', { exact: true })).toBeVisible();
+    expect(reads).toBe(scenario === 'denied' ? 0 : 1);
+    expect(await page.evaluate(() => sessionStorage.getItem('genfactory.oauth'))).toBeNull();
+  });
+}
+
 test('OAuth restores the personal top-up form from creditsBuy', { tag: '@smoke' }, async ({ page }) => {
   await mockApi(page, false);
   await page.route('https://sso.example.test/**', async (route) => {
@@ -2031,7 +2079,7 @@ test('OAuth restores the personal top-up form from creditsBuy', { tag: '@smoke' 
 });
 
 test(
-  'OAuth returns from first-time consent to the studio in one attempt',
+  'OAuth returns from first-time consent to the requested account in one attempt',
   { tag: '@smoke' },
   async ({ page }) => {
     await mockApi(page, false);
@@ -2057,8 +2105,8 @@ test(
     await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
     await page.getByRole('checkbox', { name: 'Согласие' }).check();
     await page.getByRole('button', { name: 'Дальше' }).click();
-    await expect(page).toHaveURL(/\/image(?:\?studio=advanced)?$/);
-    await expect(page.getByRole('link', { name: 'Мой аккаунт', exact: true })).toBeVisible();
+    await expect(page).toHaveURL(/\/account$/);
+    await expect(page.getByRole('button', { name: 'Выйти из аккаунта', exact: true })).toBeVisible();
     expect(exchanges).toBe(1);
   },
 );

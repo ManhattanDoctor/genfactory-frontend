@@ -3,7 +3,7 @@ import { DeferredPaymentDialog } from '../features/account/DeferredPaymentDialog
 import { customerSections } from './CustomerInfo';
 import { Notification } from '../components/Notification';
 import { LoadingIndicator } from '../components/LoadingIndicator';
-import { templateIdFromPath, templateListPath } from './templateRoute';
+import { appRoute } from './appRoute';
 import type { ReactElement } from 'react';
 import { OpenConversation } from './OpenConversation';
 import { MaintenanceNotice } from '../components/MaintenanceNotice';
@@ -47,20 +47,6 @@ const ActionJournal = lazy(() => import('../features/account/ActionJournal'));
 const AdminStatistics = lazy(() => import('../features/admin/AdminStatistics'));
 const AdminTemplates = lazy(() => import('../features/admin/AdminTemplates'));
 const AdminFinance = lazy(() => import('../features/admin/AdminFinance'));
-const privatePaths = new Set([
-  '/admin/finance',
-  '/admin/pricing',
-  '/admin/credits',
-  '/admin/actions',
-  '/admin/statistics',
-  '/admin/templates',
-  '/artifacts',
-  '/library',
-  '/account',
-  '/group/:id',
-  '/history',
-]);
-
 function AccessError({ children }: { children: string }): ReactElement {
   return (
     <div className="empty-state access-error">
@@ -101,8 +87,7 @@ export function App(): ReactElement {
     } else if (section) section.scrollIntoView();
     else window.scrollTo(0, 0);
   }, [location.pathname, location.search, location.hash]);
-  const templateId = templateIdFromPath(location.pathname);
-  const teamId = /^\/group\/([1-9]\d*)\/?$/i.exec(location.pathname)?.[1];
+  const { path, sectionPath, templateId, teamId, requiresAccount } = appRoute(location.pathname);
   const sections: Record<string, [string, ReactElement]> = {
     '/': ['GenFactory', <Home />],
     '/image': ['Изображения', <Studio key="image" kind="image" />],
@@ -201,8 +186,6 @@ export function App(): ReactElement {
     '/open': ['Беседа', <OpenConversation />],
     '/auth/callback': ['Вход', <AuthCallback />],
   };
-  const path = location.pathname.replace(/\/+$/, '').toLowerCase() || '/';
-  const sectionPath = templateId ? templateListPath : teamId ? '/group/:id' : path;
   const section = sections[sectionPath];
   const [title, content] = section ||
     editors[path] || [
@@ -215,7 +198,7 @@ export function App(): ReactElement {
         </Link>
       </div>,
     ];
-  const needsAccount = privatePaths.has(sectionPath) || (sectionPath === '/chat' && !!auth.session);
+  const needsAccount = requiresAccount || (sectionPath === '/chat' && !!auth.session);
   const page = needsAccount && !auth.user ? <SignInRequired title={title} /> : content;
   return (
     <MaintenanceNotice>
