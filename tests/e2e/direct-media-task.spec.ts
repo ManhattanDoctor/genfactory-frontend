@@ -756,7 +756,19 @@ for (const team of [false, true]) {
         activityDate: now,
         userId: 7,
       };
-      return route.fulfill({ json: pageOf(include && attempts.length ? [refusal] : []) });
+      const conversation = {
+        id: 1,
+        type: 'CONVERSATION',
+        name: 'Подбор референсов',
+        status: 'LOADED',
+        messageCount: 2,
+        createdDate: now,
+        activityDate: now,
+        userId: 7,
+      };
+      return route.fulfill({
+        json: pageOf(include && attempts.length ? [refusal, conversation] : [conversation]),
+      });
     });
     await page.goto('/image');
     if (team) {
@@ -778,8 +790,19 @@ for (const team of [false, true]) {
         await page.getByRole('button', { name, exact: true }).click();
         await expect(card).toContainText('Отклонено модерацией');
         await expect(card).toContainText('Без списания');
-        if(!team) await page.screenshot({path:test.info().outputPath('history-'+width+'-'+name+'.png')});
+        if(!team) await page.screenshot({animations:'disabled',path:test.info().outputPath('history-'+width+'-'+name+'.png')});
 
+        const reference = page.locator('.history-card').filter({ hasText: 'Подбор референсов' });
+        await expect(reference).toBeVisible();
+        for (const selector of ['.artifact-body', '.artifact-title', '.artifact-meta', '.artifact-date']) {
+          const styles = (el: Element) => {
+            const css = getComputedStyle(el);
+            return [css.font, css.color, css.letterSpacing, css.lineHeight, css.padding, css.gap, css.textAlign];
+          };
+          expect(await card.locator(selector).evaluate(styles)).toEqual(
+            await reference.locator(selector).evaluate(styles),
+          );
+        }
         await expect(card.getByRole('button')).toHaveCount(0);
         expect(await card.evaluate((el) => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
       }

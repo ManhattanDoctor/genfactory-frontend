@@ -115,7 +115,12 @@
 .artifacts-page .moderation-card .history-cover {
   cursor: default;
 }
-.gf-section-main .artifacts-page .asset-feed .moderation-card .artifact-body > :is(.artifact-title, .artifact-meta) {
+.gf-section-main
+  .artifacts-page
+  .asset-feed
+  .moderation-card
+  .artifact-body
+  > :is(.artifact-title, .artifact-meta) {
   white-space: normal;
   overflow-wrap: anywhere;
 }

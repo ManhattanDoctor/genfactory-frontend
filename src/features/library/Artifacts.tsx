@@ -13,7 +13,13 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
 import { ChevronLeft, ChevronRight, LayoutGrid, List, MessageCircle, ShieldAlert } from 'lucide-react';
 import { api, getSession } from '../../lib/api';
-import type { ArtifactType, IFileArtifact, IConversationArtifact, IGnosisFile, IModerationArtifact } from '../../lib/types';
+import type {
+  ArtifactType,
+  IFileArtifact,
+  IConversationArtifact,
+  IGnosisFile,
+  IModerationArtifact,
+} from '../../lib/types';
 import { useAuth } from '../auth/AuthProvider';
 import { FileActions } from '../../components/FileActions';
 import { FileCard } from '../../components/FileCard';
