@@ -116,7 +116,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect.poll(() => filters.at(-1)?.has('userId')).toBe(false);
 });
 
-test('empty statistics use the library text style even without currency rows', async ({ page }) => {
+test('empty statistics use the library text style even without currency rows', { tag: '@smoke' }, async ({ page }) => {
   await mockSession(page, 'statistics');
   await page.routeWebSocket('**/socket.io/**', () => {});
   await mockApi(page, (route) => {

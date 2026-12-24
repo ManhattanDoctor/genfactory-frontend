@@ -65,6 +65,7 @@ for (const width of [390, 768, 1440]) {
       await expect(page.getByRole('link', { name: 'Финансы' })).toHaveAttribute('aria-current', 'page');
       await expect(page.getByRole('link', { name: /^(Выдача кредитов|Ценообразование)$/ })).toHaveCount(0);
     }
+    await expect(tabs.locator('.studio-tab-label')).toHaveCount(3);
     await page.evaluate(() => document.fonts.ready);
     expect(
       await tabs

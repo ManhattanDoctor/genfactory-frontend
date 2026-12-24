@@ -63,11 +63,14 @@ it('accepts an empty catalogue without inventing fallback models', async () => {
   expect(fetch).toHaveBeenCalledTimes(1);
   const url = new URL(String(vi.mocked(fetch).mock.calls[0][0]), 'http://local');
   expect(url.pathname).toBe('/api/aimodels');
-  expect(JSON.parse(url.searchParams.get('conditions')!)).toEqual({ provider:'OPEN_ROUTER_IMAGE',status:'ACTIVE' });
+  expect(JSON.parse(url.searchParams.get('conditions')!)).toEqual({
+    provider: 'OPEN_ROUTER_IMAGE',
+    status: 'ACTIVE',
+  });
 });
 
-it('does not request the catalogue of an unsupported provider',async()=>{
-  vi.stubGlobal('fetch',vi.fn());
+it('does not request the catalogue of an unsupported provider', async () => {
+  vi.stubGlobal('fetch', vi.fn());
   expect(await api.catalog('OPEN_AI_CONVERSATION')).toEqual([]);
   expect(fetch).not.toHaveBeenCalled();
 });

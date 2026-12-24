@@ -12,7 +12,7 @@ export function mockTokens(id: string) {
 }
 
 export async function mockSession(page: Page, id: string): Promise<void> {
-  const token=mockTokens(id);
+  const token = mockTokens(id);
   await page.addInitScript(
     ({ id, token }) => {
       localStorage.setItem('genfactory.keycloak.tokens', JSON.stringify({ id, token }));

@@ -29,13 +29,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx --no-install prettier --write tests/e2e/session.ts tests/e2e/studio.spec.ts tests/fixtures/audioModels.ts tests/model-catalog.test.ts tests/preview-catalog.test.ts tests/preview/catalog.ts tests/preview/data.ts tests/preview/serve.mjs
+      - run: npx --no-install prettier --write tests/e2e/action-journal.spec.ts tests/e2e/admin-finance.spec.ts tests/e2e/admin-operations.spec.ts tests/e2e/payment-statistics.spec.ts tests/e2e/session.ts tests/e2e/studio.spec.ts tests/fixtures/audioModels.ts tests/model-catalog.test.ts tests/preview-catalog.test.ts tests/preview/catalog.ts tests/preview/data.ts tests/preview/serve.mjs tests/workspace.test.ts
       - run: npm run typecheck
-      - run: npx --no-install vitest run tests/model-catalog.test.ts tests/preview-catalog.test.ts tests/model-policy.test.ts tests/catalog-query.test.ts
+      - run: npx --no-install vitest run tests/workspace.test.ts
         if: always()
       - run: npm run dev:local -- --check
         if: always()
-      - run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/studio.spec.ts --grep 'empty active catalog|every catalog model|catalog failure|audio TTS uses catalog|media draft waits for the complete catalog' --workers=2
+      - run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/{studio,action-journal,admin-finance}.spec.ts --grep 'advanced editor: select arrows|фильтрует журнал|Финансы — вкладки' --workers=2
         if: always()
       - run: |
           npx --no-install playwright test --list > inventory.txt
@@ -49,6 +49,10 @@ jobs:
             inventory.txt
             smoke.txt
             test-results/**/error-context.md
+            tests/e2e/action-journal.spec.ts
+            tests/e2e/admin-finance.spec.ts
+            tests/e2e/admin-operations.spec.ts
+            tests/e2e/payment-statistics.spec.ts
             tests/e2e/session.ts
             tests/e2e/studio.spec.ts
             tests/fixtures/audioModels.ts
@@ -57,3 +61,4 @@ jobs:
             tests/preview/catalog.ts
             tests/preview/data.ts
             tests/preview/serve.mjs
+            tests/workspace.test.ts

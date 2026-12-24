@@ -3,7 +3,7 @@ import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 
 for (const width of [390, 768, 1440]) {
-  test('операции и права на расчёт при ширине ' + width, async ({ page }) => {
+  test('операции и права на расчёт при ширине ' + width, { tag: '@smoke' }, async ({ page }) => {
     const allowed = width !== 768;
     await page.setViewportSize({ width, height: 780 });
     await mockSession(page, 'admin-operations');

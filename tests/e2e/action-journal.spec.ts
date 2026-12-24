@@ -89,7 +89,9 @@ test('администратор видит действие и фильтруе
       const box = await control.boundingBox();
       expect(box!.x + box!.width).toBeLessThanOrEqual(width);
     }
-    for (const field of await page.locator('.action-filters .date-control').all()) {
+    const dates = page.locator('.action-filters .date-control');
+    await expect(dates).toHaveCount(2);
+    for (const field of await dates.all()) {
       const input = (await field.locator('input').boundingBox())!;
       const arrow = (await field.locator('.select-chevron').boundingBox())!;
       expect(input.x + input.width - arrow.x - arrow.width).toBeCloseTo(12, 0);
