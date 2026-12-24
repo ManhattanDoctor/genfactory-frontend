@@ -5570,6 +5570,7 @@ for (const pickerMode of [false, true]) {
     const search = surface.getByRole('textbox', { name: 'Поиск по всем файлам' });
     const checkBounds = async (): Promise<void> => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      if (pickerMode) await expectFooterSpacing(surface.locator('.library-selection-bar'));
       expect(await surface.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
       const input = await search.boundingBox();
       expect(input!.width).toBeGreaterThan(40);

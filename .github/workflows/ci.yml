@@ -20,7 +20,7 @@ jobs:
       - run: npm ci
       - run: npx --no-install prettier --write tests/e2e/footerSpacing.ts
       - name: Measure action footer
-        run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/admin-statistics.spec.ts tests/e2e/admin-pricing.spec.ts tests/e2e/admin-template-media.spec.ts tests/e2e/studio.spec.ts --grep 'file dialogs and active jobs|library picker keeps batch|library move picker displays|an editor can retry|management statistics|история курса и подтверждение изменения (390|1440)' --workers=1
+        run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/admin-statistics.spec.ts tests/e2e/admin-pricing.spec.ts tests/e2e/admin-template-media.spec.ts tests/e2e/studio.spec.ts --grep 'library layout stays.*picker true|pricing filters and rule editor|file dialogs and active jobs|library picker keeps batch|library move picker displays|an editor can retry|management statistics|история курса и подтверждение изменения (390|1440)' --workers=2
       - uses: actions/upload-artifact@v4
         if: always()
         with:
