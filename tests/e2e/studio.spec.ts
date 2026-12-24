@@ -1,3 +1,4 @@
+import { expectFooterSpacing } from './footerSpacing';
 import { videoBaselines } from '../fixtures/videoBaselines';
 import { mockApi as interceptApi } from './apiRoutes';
 import { withStudioContext } from '../../src/features/content-studio/studioAgent';
@@ -5462,6 +5463,7 @@ test(
         const divider = await picker
           .locator('.modal-head')
           .evaluate((el) => getComputedStyle(el).borderBottom);
+        await expectFooterSpacing(picker.locator('.modal-footer'));
         await expect(picker.locator('.modal-footer')).toHaveCSS('border-top', divider);
         const line = await picker
           .locator('.modal-head')
@@ -5789,6 +5791,7 @@ test('library move picker displays files below folders and still moves into a fo
     const row = await first.boundingBox();
     const area = await browser.boundingBox();
     const header = (await dialog.locator('.modal-head').boundingBox())!;
+    await expectFooterSpacing(dialog.locator('.modal-footer'));
     const actions = (await dialog.locator('.modal-footer').boundingBox())!;
     const inset = await dialog.evaluate((el) =>
       parseFloat(getComputedStyle(el).getPropertyValue('--modal-gutter')),
@@ -8912,6 +8915,7 @@ for (const width of [1440, 390]) {
       if (await footer.count()) {
         await expect(footer).toHaveCSS('border-top-width', '1px');
         await expect(footer).toBeInViewport();
+        await expectFooterSpacing(footer);
         const bounds = await footer.boundingBox();
         expect(bounds!.x).toBeGreaterThanOrEqual(0);
         expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(width);

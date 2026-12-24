@@ -1,3 +1,4 @@
+import { expectFooterSpacing } from './footerSpacing';
 import { test, expect, type Locator } from '@playwright/test';
 import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
@@ -8,6 +9,7 @@ async function checkForm(dialog: Locator) {
   await expect(title).toHaveCSS('font-size', '16px');
   await expect(title).toHaveCSS('font-weight', '550');
   await expect(dialog.locator('.file-form')).toHaveCSS('row-gap', '16px');
+  await expectFooterSpacing(dialog.locator('.modal-footer'));
   const action = dialog.locator('.modal-footer .button.primary');
   await expect(action).toHaveCSS('font-size', '14px');
   await expect(action).toHaveCSS('padding', '0px 14px');

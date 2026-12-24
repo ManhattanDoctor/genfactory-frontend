@@ -1,3 +1,4 @@
+import { expectFooterSpacing } from './footerSpacing';
 import { expect, test } from '@playwright/test';
 import { mockSession } from './session';
 import { mockApi } from './apiRoutes';
@@ -61,6 +62,10 @@ test('an editor can retry one video attachment and save the prepared set togethe
   await page.goto('/admin/templates');
   await page.getByRole('button', { name: 'Создать шаблон' }).click();
   const dialog = page.getByRole('dialog');
+  for (const width of [390, 1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expectFooterSpacing(dialog.locator('.modal-footer'));
+  }
   await dialog.getByLabel('Название').fill('Чашка');
   await dialog.getByLabel('Тип', { exact: true }).selectOption('video');
   const input = page.locator('input[type=file]');
