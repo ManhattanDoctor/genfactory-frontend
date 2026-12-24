@@ -35,7 +35,7 @@ jobs:
         if: always()
       - run: npm run dev:local -- --check
         if: always()
-      - run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/{studio,action-journal,admin-finance}.spec.ts --grep 'advanced editor: select arrows|фильтрует журнал|Финансы — вкладки' --workers=2
+      - run: PLAYWRIGHT_CHROME_CHANNEL=chrome npx --no-install playwright test tests/e2e/{studio,action-journal,admin-finance}.spec.ts --grep 'select arrows stay inside|фильтрует журнал|Финансы — вкладки' --workers=2
         if: always()
       - run: |
           npx --no-install playwright test --list > inventory.txt
