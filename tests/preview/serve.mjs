@@ -170,7 +170,8 @@ try {
   data = await server.ssrLoadModule('/tests/preview/data.ts');
   await server.listen();
   await data.checkPreviewCatalog(origin);
-  console.log('Каталог локального стенда проверен. Генерации отключены.');
+  await data.checkPreviewMedia(origin);
+  console.log('Локальный стенд готов. Каталог и медиа проверены. Генерации отключены.');
   if (process.argv.includes('--check')) await server.close();
   else server.printUrls();
 } catch (error) {

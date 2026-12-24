@@ -32,7 +32,10 @@ jobs:
       - run: npm run format:check
       - run: npm run build
       - run: npm test
-      - run: npm run dev:local -- --check
+      - name: Check preview startup, posters and video playback in Chrome
+        env:
+          VITE_SHOWCASE_URL: ${{ vars.DEMO_SHOWCASE_URL }}
+        run: npm run test:preview
       - name: Prepare browser
         env:
           FULL_REGRESSION: ${{ inputs.full_regression }}

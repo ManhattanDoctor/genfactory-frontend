@@ -6,6 +6,7 @@ import banana from '../fixtures/banana-catalog.json';
 import { isListedModel } from '../../src/lib/modelPolicy';
 import type { IModelDescription } from '../../src/lib/types';
 
+export { checkPreviewMedia } from './media';
 export { checkPreviewCatalog } from './catalog';
 export const id = 'local-preview';
 export const token = mockTokens(id);
