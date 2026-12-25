@@ -132,6 +132,8 @@ for (const administrator of [true, false]) {
       const area = page.locator(section);
       const note = area.locator('p').filter({ hasText: 'Курс: 1 GF = 1 руб.' });
       await expect(note).toBeVisible();
+      await expect(note.locator('br')).toHaveCount(0);
+      await expect(note).not.toContainText('Ваш баланс.');
       await expect(note).toContainText('GF — валюта сервиса, используемая для генераций.');
       await expect(area).not.toContainText('1 GF = 1 ₽');
       expect(await note.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0)).toBe(true);
