@@ -93,9 +93,7 @@ function Pricing() {
       <section className="customer-card">
         <h2>Пополнение баланса</h2>
         <p>
-          <BalanceRate />
-          <br />
-          Стоимость генерации зависит от модели и выбранных параметров.
+          <BalanceRate /> Стоимость генерации зависит от модели и выбранных параметров.
         </p>
         <table>
           <caption className="sr-only">Суммы пополнения баланса GenFactory</caption>
