@@ -1,3 +1,4 @@
+import { BalanceRate } from '../components/BalanceRate';
 import { formatNumber } from '../lib/formatNumber';
 import { Link, NavLink } from 'react-router-dom';
 import { topUpAmounts } from '../lib/money';
@@ -91,7 +92,11 @@ function Pricing() {
       </div>
       <section className="customer-card">
         <h2>Пополнение баланса</h2>
-        <p>1 GF = 1 ₽. Стоимость генерации зависит от модели и выбранных параметров.</p>
+        <p>
+          <BalanceRate />
+          <br />
+          Стоимость генерации зависит от модели и выбранных параметров.
+        </p>
         <table>
           <caption className="sr-only">Суммы пополнения баланса GenFactory</caption>
           <thead>
