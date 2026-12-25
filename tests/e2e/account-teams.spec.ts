@@ -135,7 +135,16 @@ for (const administrator of [true, false]) {
       await expect(note).toContainText('GF — валюта сервиса, используемая для генераций.');
       await expect(area).not.toContainText('1 GF = 1 ₽');
       expect(await note.evaluate(el => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth && el.getBoundingClientRect().left >= 0)).toBe(true);
-      await area.screenshot({path: 'proof/' + section.slice(1) + page.viewportSize()!.width + '.png'});
+      await page.waitForLoadState('networkidle');
+      await page.evaluate(() => document.fonts.ready);
+      const target = section === '.customer-info' ? note.locator('..') : area;
+      await target.scrollIntoViewIfNeeded();
+      await expect.poll(() => note.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        return [...range.getClientRects()].every(r => r.left >= 0 && r.right <= innerWidth && r.width <= el.clientWidth + 1);
+      })).toBe(true);
+      await target.screenshot({animations: 'disabled', path: 'proof/' + section.slice(1) + page.viewportSize()!.width + '.png'});
     }
   });
 }
