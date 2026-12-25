@@ -1,4 +1,5 @@
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
+import { BalanceRate } from '../../components/BalanceRate';
 import { LoadError } from '../../components/LoadError';
 import { PaymentStatistics } from './PaymentStatistics';
 import { ChartColumn } from 'lucide-react';
@@ -107,8 +108,8 @@ export function Account(): ReactElement {
             }}
             onRefresh={auth.refresh}
           >
-            Ваш баланс. Списания происходят только за использование инструментов для реализации генераций. Для
-            пополнения нажмите кнопку «+».
+            <BalanceRate /> Списания происходят только за использование инструментов для реализации генераций.
+            Для пополнения нажмите кнопку «+».
           </AccountBalanceCard>
         </div>
       )}
