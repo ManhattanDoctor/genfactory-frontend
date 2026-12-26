@@ -191,6 +191,8 @@ for (const kind of ['image', 'video'] as const) {
     await expect(payer).toHaveAccessibleName('Настройки результата · Личный счёт');
     await send.click();
     const payment = page.getByRole('dialog', { name: 'Пополнить баланс' });
+    await expect(payment.getByRole('button', { name: 'Оплатить' })).toHaveCount(0);
+    await expect(payment.getByLabel('Сумма, GF')).toHaveCount(0);
     await expect(payment.getByRole('combobox', { name: 'Счёт команды' })).toContainText(
       'Редакция · 450,13 GF',
     );

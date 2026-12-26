@@ -2122,7 +2122,10 @@ test('OAuth restores the personal top-up form from creditsBuy', { tag: '@smoke' 
   await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Пополнить баланс' })).toBeVisible();
   await expect(page).toHaveURL(/\/account\?creditsBuy$/);
-  await page.getByRole('button', { name: 'Отмена', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Пополнить баланс' })
+    .getByRole('button', { name: 'Закрыть' })
+    .click();
   await expect(page).toHaveURL(/\/account$/);
 });
 
@@ -6545,9 +6548,23 @@ for (const path of ['/image', '/video', '/chat']) {
     status = 'ESTIMATED';
     await Promise.all([page.waitForResponse('**/api/task/estimate'), page.reload()]);
     await expect(price).toHaveText('≈ 3 GF');
-    amount = '0.25';
+    for (const [value, expected] of [
+      ['0.40', '≈ 0,4 GF'],
+      ['0.25', '≈ 0,3 GF'],
+      ['0.01', '< 0,1 GF'],
+    ]) {
+      amount = value;
+      await Promise.all([page.waitForResponse('**/api/task/estimate'), page.reload()]);
+      await expect(price).toHaveText(expected);
+      await expect(price).toBeInViewport();
+      await expect(price.locator('+ button.generation-settings-trigger')).toBeInViewport();
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 });
+    status = 'FIXED';
+    amount = '0.40';
     await Promise.all([page.waitForResponse('**/api/task/estimate'), page.reload()]);
-    await expect(price).toHaveText('< 1 GF');
+    await expect(price).toHaveText('0,4 GF');
+    await expect(price).toBeInViewport();
     status = 'UNAVAILABLE';
     const unavailable = page.waitForResponse('**/api/task/estimate');
     await page.reload();

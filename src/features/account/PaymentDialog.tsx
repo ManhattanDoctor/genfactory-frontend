@@ -127,40 +127,49 @@ export function PaymentDialog({
         )
       ) : (
         <>
-          <div className="file-form">
+          {isCanTopUp ? (
+            <>
+              <div className="file-form">
+                <p className="form-description">
+                  Сумма зачислится на баланс после оплаты. Списания - только за успешные генерации.
+                </p>
+                <div className="amount-presets" role="group" aria-label="Быстрый выбор суммы">
+                  {topUpAmounts.map((value) => (
+                    <button
+                      key={value}
+                      disabled={busy}
+                      type="button"
+                      aria-pressed={String(value) === amount}
+                      onClick={() => changeAmount(String(value))}
+                    >
+                      {formatNumber(value)} GF
+                    </button>
+                  ))}
+                </div>
+                <label className="setting-field">
+                  <span>Сумма, GF</span>
+                  <input
+                    type="number"
+                    min="100"
+                    max="999999"
+                    disabled={busy}
+                    inputMode="numeric"
+                    step="1"
+                    value={amount}
+                    onChange={(e) => changeAmount(e.target.value)}
+                  />
+                </label>
+              </div>
+              {create.isError && (
+                <p className="inline-error" role="alert">
+                  {create.error.message}
+                </p>
+              )}
+            </>
+          ) : (
             <p className="form-description">
-              Сумма зачислится на баланс после оплаты. Списания - только за успешные генерации.
-            </p>
-            <div className="amount-presets" role="group" aria-label="Быстрый выбор суммы">
-              {topUpAmounts.map((value) => (
-                <button
-                  key={value}
-                  disabled={busy}
-                  type="button"
-                  aria-pressed={String(value) === amount}
-                  onClick={() => changeAmount(String(value))}
-                >
-                  {formatNumber(value)} GF
-                </button>
-              ))}
-            </div>
-            <label className="setting-field">
-              <span>Сумма, GF</span>
-              <input
-                type="number"
-                min="100"
-                max="999999"
-                disabled={busy}
-                inputMode="numeric"
-                step="1"
-                value={amount}
-                onChange={(e) => changeAmount(e.target.value)}
-              />
-            </label>
-          </div>
-          {create.isError && (
-            <p className="inline-error" role="alert">
-              {create.error.message}
+              Самостоятельное пополнение баланса временно недоступно. Для начисления GF обратитесь к
+              администратору.
             </p>
           )}
           {team && (
@@ -190,19 +199,21 @@ export function PaymentDialog({
               )}
             </section>
           )}
-          <ModalFooter>
-            <button className="button" disabled={busy} onClick={onClose}>
-              Отмена
-            </button>
-            <button
-              className="button primary"
-              aria-busy={create.isPending}
-              disabled={!valid || busy || !isCanTopUp}
-              onClick={() => create.mutate()}
-            >
-              Оплатить
-            </button>
-          </ModalFooter>
+          {isCanTopUp && (
+            <ModalFooter>
+              <button className="button" disabled={busy} onClick={onClose}>
+                Отмена
+              </button>
+              <button
+                className="button primary"
+                aria-busy={create.isPending}
+                disabled={!valid || busy}
+                onClick={() => create.mutate()}
+              >
+                Оплатить
+              </button>
+            </ModalFooter>
+          )}
         </>
       )}
     </Modal>

@@ -6,6 +6,8 @@ import { api } from '../lib/api';
 import { currencyLabel } from '../lib/money';
 import { useAuth } from '../features/auth/AuthProvider';
 
+const smallPriceFormat = new Intl.NumberFormat('ru-RU', { maximumFractionDigits: 1 });
+
 export type GenerationEstimateRequest = Parameters<typeof api.taskEstimate>[0];
 
 export function mediaEstimateRequest(
@@ -58,9 +60,12 @@ export function GenerationEstimate({ request }: { request: GenerationEstimateReq
   if (!total?.coinId || typeof total.amount !== 'string' || !/^\d+(\.\d+)?$/.test(total.amount)) return null;
   const [units, fraction = ''] = total.amount.split('.');
   const whole = BigInt(units);
-  const rounded = whole + (fraction.charAt(0) >= '5' ? 1n : 0n);
+  const small = whole === 0n && /[1-9]/.test(fraction);
+  const amount = small
+    ? smallPriceFormat.format(total.amount as `${number}`)
+    : formatNumber(whole + (fraction.charAt(0) >= '5' ? 1n : 0n));
   const prefix = result.status === 'ESTIMATED' ? '≈ ' : '';
-  const price = whole === 0n && /[1-9]/.test(fraction) ? '< 1' : `${prefix}${formatNumber(rounded)}`;
+  const price = small && amount === '0' ? '< 0,1' : prefix + amount;
   return (
     <span className="generation-estimate" title="Предварительная стоимость генерации">
       {price} {currencyLabel(total.coinId)}
