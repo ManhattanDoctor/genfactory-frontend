@@ -94,6 +94,7 @@ export interface IFileGeneration {
 }
 export interface IGnosisFile {
   origin?: {
+    application?: IApplicationContext;
     kind: 'UPLOAD' | 'GENERATION' | 'PROCESSING';
     generation?: IFileGeneration;
     videoWarnings?: {
@@ -291,6 +292,7 @@ export interface IConversationProgress {
 }
 
 export interface IPaymentTransaction {
+  refundTransaction?: IPaymentTransaction;
   results?: IGnosisFile[];
   operationId?: string | null;
   id: number;
@@ -305,6 +307,7 @@ export interface IPaymentTransaction {
   createdDate: string;
   activatedDate?: string | null;
   details?: {
+    refund?: import('../../.gnosis-client/payment/PaymentTransaction').IPaymentRefund;
     billing?: import('../../.gnosis-client/api/coin/IBillingRuleDto').IBillingCalculation;
     model?: string;
     options?: { model?: string; tools?: (IToolConnection | string)[] };

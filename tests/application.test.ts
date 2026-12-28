@@ -14,3 +14,21 @@ it('omits missing and invalid sources', () => {
   expect(generationContext()).toEqual({ id: 'genfactory' });
   expect(generationContext({ id: 'unknown' })).toEqual({ id: 'genfactory' });
 });
+
+it('sends an ordered mix without assigning the whole generation to one template', () => {
+  const picked = [
+    { id: '18', version: 3, prompt: 'private' },
+    { id: '4', version: 7, prompt: 'private' },
+  ];
+  expect(generationContext(undefined, { originalPrompt: 'Чашка', picked })).toEqual({
+    id: 'genfactory',
+    data: {
+      originalPrompt: 'Чашка',
+      templates: [
+        { id: '18', version: 3 },
+        { id: '4', version: 7 },
+      ],
+    },
+  });
+  expect(generationContext(undefined, { originalPrompt: 'Чашка', picked: [] })).toEqual({ id: 'genfactory' });
+});

@@ -12,7 +12,9 @@ function serial(value: bigint) {
   const fraction = (value % scale).toString().padStart(12, '0').replace(/0+$/, '');
   return `${whole}${fraction ? '.' + fraction : ''}`;
 }
-export function transactionAmount(amount: string, currency: string, precise = false) {
+export function transactionAmount(amount: string, currency: string, precise = false): string {
+  if (typeof amount === 'string' && /^-\d+(\.\d+)?$/.test(amount))
+    return '−' + transactionAmount(amount.slice(1), currency, precise);
   if (typeof amount !== 'string' || !/^\d+(\.\d+)?$/.test(amount)) return '-';
   if (!['RUB', 'USD'].includes(currency)) return `${formatDecimalAmount(amount)} ${currency}`;
   const [whole, fraction = ''] = amount.split('.');
@@ -41,7 +43,7 @@ export function transactionBalance(t: IPaymentTransaction) {
       : 'Баланс команды';
   if (t.type === 'GROUP_TOP_UP_PERSONAL') return `Личный баланс → ${team}`;
   if (t.type === 'GROUP_WITHDRAWAL') return `${team} → Личный баланс`;
-  return isGroupCharge(t) ? team : undefined;
+  return isGroupCharge(t) || (t.type === 'REFUND' && t.debet === 'GR-00') ? team : undefined;
 }
 
 export function direction(t: IPaymentTransaction, account: 'PR-00' | 'GR-00' = 'PR-00') {
@@ -175,6 +177,10 @@ export function transactionModels(t: IPaymentTransaction) {
 
 export function transactionFacts(t: IPaymentTransaction) {
   const facts: { label: string; value: string }[] = [];
+  if (t.details?.refund) facts.push({ label: 'Списание', value: '№' + t.details.refund.transactionId });
+  const order = t.details?.refund?.operationId ?? t.operationId;
+  if (order && (t.details?.refund || t.type.endsWith('_PURCHASE')))
+    facts.push({ label: 'Заказ', value: order });
   const details = t.details;
   if (details?.options?.model) {
     const model = details.options.model;

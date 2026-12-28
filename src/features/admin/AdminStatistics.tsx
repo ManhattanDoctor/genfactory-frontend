@@ -1,6 +1,7 @@
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
-import { ChartColumn, ReceiptText } from 'lucide-react';
+import { ChartColumn, ReceiptText, Layers } from 'lucide-react';
 import { IconTabs } from '../../components/IconTabs';
+import { AdminGenerations } from './AdminGenerations';
 import { AdminOperations } from './AdminOperations';
 import { NotificationDetails } from './NotificationDetails';
 import { useSearchParams } from 'react-router-dom';
@@ -27,8 +28,9 @@ function Statistics({ session, userId }: { session: string; userId: number }) {
   const tabs = [
     { key: 'statistics', name: 'Статистика', icon: <ChartColumn aria-hidden /> },
     { key: 'operations', name: 'Операции', icon: <ReceiptText aria-hidden /> },
+    { key: 'generations', name: 'Генерации', icon: <Layers aria-hidden /> },
   ] as const;
-  const tab = params.get('tab') === 'operations' ? 'operations' : 'statistics';
+  const tab = tabs.find((item) => item.key === params.get('tab'))?.key ?? 'statistics';
   const [report, setReport] = useState<Report>('all');
   const [input, setInput] = useState('');
   const [selectedUser, setSelectedUser] = useState<number>();
@@ -49,11 +51,13 @@ function Statistics({ session, userId }: { session: string; userId: number }) {
         value={tab}
         panelId="admin-report"
         onChange={(key) => {
-          if (key !== tab) setParams(key === 'operations' ? { tab: key } : {});
+          if (key !== tab) setParams(key === 'statistics' ? {} : { tab: key });
         }}
       />
       <div id="admin-report" role="tabpanel" aria-label={tabs.find((item) => item.key === tab)?.name}>
-        {tab === 'operations' ? (
+        {tab === 'generations' ? (
+          <AdminGenerations session={session} />
+        ) : tab === 'operations' ? (
           <AdminOperations
             session={session}
             initialUser={report === 'user' && selectedUser ? { id: selectedUser, input } : undefined}

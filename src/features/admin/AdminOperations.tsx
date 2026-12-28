@@ -56,6 +56,8 @@ export function AdminOperations({
   initialGroup?: AccountTarget['group'];
 }) {
   const { hasPermission, canViewStatistics } = useAuth();
+  const canRefund =
+    canViewStatistics && hasPermission(ResourceType.PAYMENT_TRANSACTION, ResourceScope.EXECUTE);
   const canRead = canViewStatistics && hasPermission(ResourceType.BILLING_RULE, ResourceScope.READ);
   const [params, setParams] = useSearchParams();
   const [type, setType] = useState('');
@@ -91,7 +93,7 @@ export function AdminOperations({
     created_date: to ? dateBound(to, 'to') : undefined,
   };
   const query = useQuery<IPagination<IPaymentTransaction | ManagementTaskFailure>>({
-    queryKey: ['admin-operations', session, canRead, conditions, page, operationId],
+    queryKey: ['admin-operations', session, canRead, canRefund, conditions, page, operationId],
     enabled: canViewStatistics && !error && !prompt,
     queryFn: ({ signal }) => {
       const search = new URLSearchParams({
@@ -105,7 +107,7 @@ export function AdminOperations({
         if (conditions.createdDate) search.set('from', new Date(conditions.createdDate.value).toISOString());
         if (conditions.created_date) search.set('to', new Date(conditions.created_date.value).toISOString());
         return request<IPagination<ManagementTaskFailure>>(
-          '/management/task/failure/list?' + search,
+          '/management/task/failure?' + search,
           { signal },
           session,
         );
@@ -277,7 +279,14 @@ export function AdminOperations({
         )}
       </section>
       {selected && (
-        <OperationDialog item={selected} canRead={canRead} onClose={() => setSelected(undefined)} />
+        <OperationDialog
+          key={selected.id}
+          session={session}
+          canRefund={canRefund}
+          item={selected}
+          canRead={canRead}
+          onClose={() => setSelected(undefined)}
+        />
       )}
     </>
   );

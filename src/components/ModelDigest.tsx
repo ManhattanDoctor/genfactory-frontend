@@ -2,7 +2,7 @@ import { ArrowLeft } from 'lucide-react';
 import { LazyImage } from './LazyImage';
 import { Masonry } from './Masonry';
 import { useId, type ReactNode } from 'react';
-import { Dialog } from './Modal';
+import { Dialog, ModalFooter } from './Modal';
 import sizes from './digestImageSizes.json';
 const gallerySizes: Record<string, number[]> = sizes;
 
@@ -77,9 +77,9 @@ export function ModelDigest({
               </div>
             ))}
             {detail.start && <p>{detail.start}</p>}
-            {children}
           </div>
         </div>
+        {children && <ModalFooter>{children}</ModalFooter>}
       </div>
     </Dialog>
   );

@@ -258,7 +258,7 @@
 .account-page div.transaction-preview {
   cursor: default;
 }
-.account-page .transaction-preview img.transaction-thumbnail,
+.account-page .transaction-preview :is(img, video).transaction-thumbnail,
 .account-page .transaction-preview .media-video-preview > .media-video-poster {
   width: 100%;
   height: 100%;
@@ -974,5 +974,21 @@
 @media (max-width: 359px) {
   .admin-operations .action-filters {
     grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.admin-generations .transaction-info h3 {
+  overflow-wrap: anywhere;
+}
+.operation-dialog .generation-result {
+  display: block;
+  width: 100%;
+  max-height: 40dvh;
+  object-fit: contain;
+  border-radius: var(--gf-radius);
+}
+@media (min-width: 1100px) {
+  .admin-generations .action-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }

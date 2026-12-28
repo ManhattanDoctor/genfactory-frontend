@@ -1,3 +1,4 @@
+import { billingRuleTitle, signedPercent } from '../admin/pricing';
 import { ListEmpty } from '../../components/ListEmpty';
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { Pagination } from '../../components/Pagination';
@@ -70,7 +71,7 @@ function settings(value?: IActionSettings) {
   const limit = value.limit;
   return [
     value.name,
-    value.percent != null && `${value.percent}%`,
+    value.percent != null && signedPercent(value.percent),
     value.description,
     value.expired &&
       `до ${new Date(value.expired).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' })} МСК`,
@@ -204,7 +205,9 @@ export default function ActionJournal({
     const d = action.details;
     return [
       action.actorId ? `Автор № ${action.actorId}` : 'Автоматически',
-      action.userId && `Пользователь № ${action.userId}`,
+      d.billingRuleId != null
+        ? billingRuleTitle(action.userId, d.billingGroupId)
+        : action.userId && `Пользователь № ${action.userId}`,
       !groupId && action.groupId && `Команда № ${action.groupId}`,
       d.fileId && [d.fileName && `«${d.fileName}»`, `Файл № ${d.fileId}`].filter(Boolean).join(' · '),
       d.userTokenId && `Ключ № ${d.userTokenId}`,

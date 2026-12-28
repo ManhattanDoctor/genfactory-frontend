@@ -125,7 +125,7 @@ const plugin = {
           tools: ['IMAGE', 'VIDEO', 'TTS', 'STT'].map((uid) => ({ uid, providers: ['OPEN_ROUTER_' + uid] })),
         });
       if (p === '/api/task' || p === '/api/group') return send([]);
-      if (p === '/api/task/failure/list')
+      if (p === '/api/task/failure')
         return page(
           failures
             .filter(
@@ -145,7 +145,7 @@ const plugin = {
       if (p.startsWith('/api/userSearch/')) return send([{ id: 203, login: 'Анна' }]);
       if (p.includes('statistics/groups/')) return send([{ id: 11, name: 'Студия' }]);
       if (p.endsWith('/statistics')) return send([]);
-      if (p === '/api/management/task/failure/list')
+      if (p === '/api/management/task/failure')
         return page(
           failures.filter(
             (t) =>

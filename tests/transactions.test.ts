@@ -161,3 +161,19 @@ it('shows one model when the requested video model matches the result and keeps 
     }).map((fact) => fact.label),
   ).toEqual(['Модель', 'Модель результата']);
 });
+
+it('links a team refund without treating it as personal income', () => {
+  const item = {
+    ...payment,
+    type: 'REFUND',
+    groupId: 11,
+    credit: 'CO-00',
+    debet: 'GR-00',
+    details: { refund: { transactionId: 501, operationId: 'task:44', automatic: true } },
+  };
+  expect(direction(item)).toBe('other');
+  expect(direction(item, 'GR-00')).toBe('income');
+  expect(transactionBalance(item)).toBe('Команда № 11');
+  expect(transactionFacts(item)).toContainEqual({ label: 'Списание', value: '№501' });
+  expect(transactionAmount('-10500', 'RUB')).toBe('−105,00 GF');
+});

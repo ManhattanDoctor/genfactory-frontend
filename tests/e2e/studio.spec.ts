@@ -686,7 +686,14 @@ test('advanced editor: invalid parameters do not create or execute a conversatio
   await expect(page.getByLabel('Модель', { exact: true })).toBeEnabled();
   await page.getByLabel('Размер', { exact: true }).fill('invalid');
   await submit(page);
-  await expect(page.getByRole('alert')).toContainText('pattern');
+  await expect(page.getByRole('alert')).toContainText('Неверный размер');
+  await expect(page.getByRole('alert')).not.toContainText(/pattern|must|options/);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const alert = page.getByRole('alert');
+  await expect(alert).toContainText('Неверный размер');
+  await expect(alert).toBeVisible();
+  expect(await alert.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
+  expect(state.tasks).toHaveLength(0);
   expect(state.creates).toHaveLength(0);
   expect(state.sends).toHaveLength(0);
 });
@@ -1561,6 +1568,7 @@ test('home model digests show customer guidance and restore focus', async ({ pag
     await expect(dialog.getByRole('heading', { name: title })).toBeVisible();
   }
   await expect(dialog.locator('.gf-detail-gallery img').first()).toBeVisible();
+  await expect(dialog.locator('.modal-footer').getByRole('link', { name: 'Изображения' })).toBeInViewport();
   await expect(dialog).toBeFocused();
   await page.keyboard.press(browserName === 'webkit' ? 'Alt+Tab' : 'Tab');
   await expect(dialog.getByRole('button', { name: 'Назад' })).toBeFocused();
@@ -1886,10 +1894,7 @@ test('library pagination, type filter, preview and original link work', async ({
   await page.getByRole('button', { name: /IMAGE page 0/ }).click();
   await openViewerActions(page);
   await openFileMenuGroup(page);
-  await expect(page.getByRole('link', { name: 'Открыть оригинал' })).toHaveAttribute(
-    'href',
-    /gallery-1.jpg$/,
-  );
+  await expect(page.getByRole('link', { name: 'Оригинал' })).toHaveAttribute('href', /gallery-1.jpg$/);
   await page.getByRole('button', { name: 'Закрыть', exact: true }).click();
   await page.getByRole('button', { name: 'Следующая страница' }).click();
   await expect(page.getByRole('button', { name: /IMAGE page 1/ })).toBeVisible();
@@ -2875,7 +2880,7 @@ test('continuation requires a visible reference choice before any paid request a
   state.messages.set(101, [{ id: 1, role: 'ASSISTANT', files: [file], createdDate: file.createdDate }]);
   await page.goto('/video?conversation=101&studio=advanced');
   await submit(page, 'Пусть над ней кружит пчела', 'video');
-  const dialog = page.getByRole('dialog', { name: 'Использовать предыдущий результат?' });
+  const dialog = page.getByRole('dialog', { name: 'Предыдущий результат' });
   await expect(dialog).toBeVisible();
   expect(state.sends).toHaveLength(0);
   expect(state.edits).toHaveLength(0);
@@ -2910,7 +2915,7 @@ test('advanced editor: fresh choice and cancelling the chooser do not submit; ch
   state.messages.set(101, [{ id: 1, role: 'ASSISTANT', files: [file], createdDate: file.createdDate }]);
   await page.goto('/image?conversation=101&studio=advanced');
   await submit(page, 'Другой сюжет');
-  const dialog = page.getByRole('dialog', { name: 'Использовать предыдущий результат?' });
+  const dialog = page.getByRole('dialog', { name: 'Предыдущий результат' });
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   expect(state.sends).toHaveLength(0);
@@ -2977,7 +2982,7 @@ test('reference chooser finds older images beyond the latest page and fits mobil
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/video?conversation=101&studio=advanced');
   await page.getByRole('button', { name: 'Выбрать из беседы', exact: true }).click();
-  const dialog = page.getByRole('dialog', { name: 'Использовать предыдущий результат?' });
+  const dialog = page.getByRole('dialog', { name: 'Предыдущий результат' });
   await expect(dialog.getByText(longFile.name)).toBeVisible();
   await page.screenshot({ path: 'test-results/reference-choice-mobile.png' });
   await dialog.getByRole('button', { name: 'Использовать', exact: true }).click();
@@ -3283,10 +3288,7 @@ test('ready previews are thumbnails while the dialog and download keep the origi
   await expect(page.getByRole('dialog').locator('img')).toHaveAttribute('src', /gallery-1.jpg$/);
   await openViewerActions(page);
   await openFileMenuGroup(page);
-  await expect(page.getByRole('link', { name: 'Открыть оригинал' })).toHaveAttribute(
-    'href',
-    /gallery-1.jpg$/,
-  );
+  await expect(page.getByRole('link', { name: 'Оригинал' })).toHaveAttribute('href', /gallery-1.jpg$/);
 });
 
 test('full-size viewer recovers an expired original using the current file details', async ({ page }) => {
@@ -5087,6 +5089,83 @@ for (const direct of [false, true])
     expect(state.uploads).toBe(0);
   });
 
+for (const width of [390, 1440]) {
+  test(
+    'content studio restores ordered templates from a result without browser history ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 880 });
+      const state = await mockApi(page);
+      state.conversations.push(savedConversation());
+      const model = catalog.find(
+        (item) => item.reference.model === 'sourceful/riverflow-v2.6-pro',
+      )!.reference;
+      const cards = ['Свет', 'Ракурс'].map((title, i) => ({
+        title,
+        kind: 'image',
+        src: file.path,
+        id: String(i + 1),
+        version: i + 1,
+        prompt: 'Описание ' + title,
+      }));
+      const data = {
+        originalPrompt: 'Моя чашка',
+        templates: [
+          { id: '2', version: 2 },
+          { id: '1', version: 1 },
+        ],
+      };
+      const result = {
+        ...file,
+        id: 13,
+        origin: {
+          kind: 'GENERATION' as const,
+          application: { id: 'genfactory', data },
+          generation: { model, prompt: 'Готовый промпт', options: { size: '1024x1536' } },
+        },
+      };
+      state.messages.set(101, [
+        { id: 1, role: 'USER', text: 'Текст сообщения', createdDate: file.createdDate },
+        { id: 2, role: 'ASSISTANT', text: 'Готово', files: [result], createdDate: file.createdDate },
+      ]);
+      await page.route('**/api/file/13', (route) => route.fulfill({ json: result }));
+      await page.route('**/genfactory/api/template?*', (route) =>
+        route.fulfill({ json: pagination(cards.map(({ prompt, ...card }) => card)) }),
+      );
+      for (const card of cards)
+        await page.route('**/genfactory/api/template/' + card.id, (route) => route.fulfill({ json: card }));
+      await page.goto('/chat?conversation=101');
+      const use = page.getByRole('button', { name: 'Использовать параметры', exact: true });
+      const draft = page.locator('#cw-draft');
+      await use.click();
+      await expect(draft).toHaveValue(data.originalPrompt);
+      await expect(page.locator('.composer-attachment-caption')).toHaveText([
+        'Шаблон: Ракурс',
+        'Шаблон: Свет',
+      ]);
+      expect(state.sends).toHaveLength(0);
+      if (width === 390) {
+        await page.getByRole('button', { name: 'Убрать Ракурс' }).click();
+        await expect(page.locator('.composer-attachment-caption')).toHaveText(['Шаблон: Свет']);
+        data.templates[0].version = 1;
+        await use.click();
+        await expect(draft).toHaveValue(result.origin.generation.prompt);
+        await expect(page.locator('.composer-attachment-caption')).toHaveCount(0);
+        await page.route('**/api/file/13', (route) => route.fulfill({ status: 404, json: { code: 404 } }));
+        await draft.fill('Сохранить этот черновик');
+        await use.click();
+        await expect(page.getByRole('alert')).toBeVisible();
+        await expect(draft).toHaveValue('Сохранить этот черновик');
+        expect(state.sends).toHaveLength(0);
+        return;
+      }
+      await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+      await expect.poll(() => state.sends.length).toBe(1);
+      expect(state.sends[0].application).toEqual({ id: 'genfactory', data });
+      expect(state.sends[0].settings.instructions).toMatch(/Описание Ракурс[\s\S]+Описание Свет/);
+    },
+  );
+}
+
 test('content studio refuses missing historical references without replacing the draft or generating', async ({
   page,
 }) => {
@@ -5236,7 +5315,9 @@ test('library shows stored generation details and handles unavailable sources wi
   await page.getByRole('button', { name: 'Параметры генерации', exact: true }).click();
   await expect(page.getByText('Historical prompt with roses', { exact: true })).toBeVisible();
   await expect(page.getByText('Исходник №999 недоступен')).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Копировать промпт' })).toBeVisible();
+  await expect(
+    page.locator('.modal-footer').getByRole('button', { name: 'Копировать промпт' }),
+  ).toBeVisible();
   const dialog = page.getByRole('dialog', { name: 'Параметры генерации' });
   const details = dialog.locator('.file-generation');
   for (const width of [1440, 390]) {
@@ -6643,7 +6724,7 @@ for (const status of ['HIDDEN', 'DISABLED'] as const) {
       expect(state.creates).toHaveLength(0);
     } else {
       const choice = page
-        .getByRole('dialog', { name: 'Использовать предыдущий результат?' })
+        .getByRole('dialog', { name: 'Предыдущий результат' })
         .getByRole('button', { name: 'Создать с нуля', exact: true });
       if (await choice.isVisible()) {
         await choice.click();
@@ -10067,7 +10148,7 @@ for (const width of [390, 1440])
       await expect(media).toBeVisible();
       await openViewerActions(page);
       await openFileMenuGroup(page);
-      await expect(dialog.getByRole('link', { name: 'Открыть оригинал' })).toHaveAttribute(
+      await expect(dialog.getByRole('link', { name: 'Оригинал' })).toHaveAttribute(
         'href',
         video ? /test-video.mp4$/ : /gallery-1.jpg$/,
       );
@@ -10811,7 +10892,7 @@ test('mobile file viewer actions and menu fit and deletion closes the viewer', a
   const header = viewer.locator('.preview-menu-panel');
   await expect(header.getByRole('button', { name: 'Скачать файл', exact: true })).toBeVisible();
   await openFileMenuGroup(page);
-  await expect(header.getByRole('link', { name: 'Открыть оригинал', exact: true })).toHaveAttribute(
+  await expect(header.getByRole('link', { name: 'Оригинал', exact: true })).toHaveAttribute(
     'target',
     '_blank',
   );
@@ -10967,13 +11048,13 @@ for (const width of [360, 1440]) {
         'Дополнительно',
       ]);
       await expect(panel.getByRole('button', { name: 'Анимировать', exact: true })).toBeHidden();
-      await expect(panel.getByRole('link', { name: 'Открыть оригинал' })).toBeHidden();
+      await expect(panel.getByRole('link', { name: 'Оригинал' })).toBeHidden();
       await expect(panel.getByRole('button', { name: 'Как референс', exact: true })).toBeHidden();
       await openFileMenuGroup(page, 'Использовать в…');
       await expect(panel.getByRole('button', { name: 'Как референс', exact: true })).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Анимировать', exact: true })).toBeVisible();
       await openFileMenuGroup(page);
-      await expect(panel.getByRole('link', { name: 'Открыть оригинал' })).toBeVisible();
+      await expect(panel.getByRole('link', { name: 'Оригинал' })).toBeVisible();
       await expect(panel.getByRole('button', { name: 'Как референс', exact: true })).toBeHidden();
       await expect(panel.getByRole('button', { name: 'Анимировать', exact: true })).toBeHidden();
       const box = await panel.boundingBox();
@@ -12128,7 +12209,11 @@ for (const path of ['/video', '/chat']) {
         .click();
       await expect.poll(() => state.tasks.length + state.sends.length).toBe(1);
       expect(direct ? state.tasks[0] : state.sends[0]).toMatchObject({
-        application: { id: 'genfactory', source: { id: formula.id, version: 7 } },
+        application: {
+          id: 'genfactory',
+          source: { id: formula.id, version: 7 },
+          data: { originalPrompt: original, inline: true, templates: [{ id: formula.id, version: 7 }] },
+        },
       });
       const reference = [{ type: 'FILE', id: file.id }];
       if (direct) {
@@ -12157,26 +12242,33 @@ for (const path of ['/video', '/chat']) {
   );
 }
 
-test('pricing uses the selected wallet for estimates', async ({ page }) => {
-  await mockApi(page);
-  await page.route('**/genfactory/api/session', (route) =>
-    route.fulfill({
-      json: {
-        user: { id: 7 },
-        balances: { RUB: '1000' },
-        resources: { gnosis: [], genfactory: [] },
-        groups: [{ id: 3, name: 'Редакция', ownerId: 7, coinId: 'RUB', budget: '500' }],
-      },
-    }),
-  );
-  await page.route('**/api/task/estimate', (route) => {
-    const amount = route.request().postDataJSON().payer?.id === 3 ? '105' : '120';
-    return route.fulfill({ json: { status: 'FIXED', total: { amount, coinId: 'RUB' } } });
-  });
-  await Promise.all([page.waitForResponse('**/api/task/estimate'), page.goto('/image')]);
-  const price = page.locator('.generation-estimate');
-  await expect(price).toHaveText('120 GF');
-  await page.getByRole('button', { name: /^Настройки результата/ }).click();
-  await page.getByRole('combobox', { name: 'Счёт списания' }).selectOption('3');
-  await expect(price).toHaveText('105 GF');
-});
+for (const path of ['/image', '/video', '/chat']) {
+  for (const width of [390, 1440]) {
+    test(`pricing uses the selected wallet for estimates on ${path} at ${width}`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      await mockApi(page);
+      await page.route('**/genfactory/api/session', (route) =>
+        route.fulfill({
+          json: {
+            user: { id: 7 },
+            balances: { RUB: '1000' },
+            resources: { gnosis: [], genfactory: [] },
+            groups: [{ id: 3, name: 'Редакция', ownerId: 7, coinId: 'RUB', budget: '500' }],
+          },
+        }),
+      );
+      await page.route('**/api/task/estimate', (route) => {
+        const amount = route.request().postDataJSON().payer?.id === 3 ? '105' : '120';
+        return route.fulfill({ json: { status: 'FIXED', total: { amount, coinId: 'RUB' } } });
+      });
+      await Promise.all([page.waitForResponse('**/api/task/estimate'), page.goto(path)]);
+      const price = page.locator('.generation-estimate');
+      await expect(price).toHaveText('120 GF');
+      await page.getByRole('button', { name: /^Настройки результата/ }).click();
+      await page.getByRole('combobox', { name: 'Счёт списания' }).selectOption('3');
+      await expect(price).toHaveText('105 GF');
+      await page.getByRole('combobox', { name: 'Счёт списания' }).selectOption('personal');
+      await expect(price).toHaveText('120 GF');
+    });
+  }
+}

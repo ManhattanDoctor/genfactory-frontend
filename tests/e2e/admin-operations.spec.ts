@@ -8,10 +8,14 @@ for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 780 });
     await mockSession(page, 'admin-operations');
     await page.routeWebSocket('**/socket.io/**', () => {});
+    const retryRefund = width === 390;
+    const refunds: unknown[] = [];
     const requests: URLSearchParams[] = [];
     const failures: URLSearchParams[] = [];
     await mockApi(page, (route) => {
       const url = new URL(route.request().url());
+      if (url.pathname === '/api/init') return route.fulfill({ json: { user: { id: 7 }, balances: {} } });
+      if (url.pathname === '/api/group') return route.fulfill({ json: [] });
       if (url.pathname === '/genfactory/api/session')
         return route.fulfill({
           json: {
@@ -21,7 +25,7 @@ for (const width of [390, 768, 1440]) {
             resources: {
               genfactory: [],
               gnosis: [
-                { name: 'payment-transaction', scopes: ['list'] },
+                { name: 'payment-transaction', scopes: allowed ? ['list', 'execute'] : ['list'] },
                 { name: 'user', scopes: ['search'] },
                 ...(allowed ? [{ name: 'billing-rule', scopes: ['read'] }] : []),
               ],
@@ -33,7 +37,7 @@ for (const width of [390, 768, 1440]) {
       if (url.pathname.includes('statistics/groups/'))
         return route.fulfill({ json: [{ id: 11, name: 'Студия' }] });
       if (url.pathname.endsWith('/statistics')) return route.fulfill({ json: [] });
-      if (url.pathname === '/api/management/task/failure/list') {
+      if (url.pathname === '/api/management/task/failure') {
         failures.push(url.searchParams);
         const item = {
           id: 64,
@@ -71,6 +75,17 @@ for (const width of [390, 768, 1440]) {
             !url.searchParams.get('operationId') || url.searchParams.get('operationId') === entry.operationId,
         );
         return route.fulfill({ json: { items, total: items.length, pages: 1 } });
+      }
+      if (url.pathname === '/api/paymentTransaction/refund') {
+        refunds.push(route.request().postDataJSON());
+        if (retryRefund && refunds.length === 1) return route.fulfill({ status: 500, json: {} });
+        return route.fulfill({
+          json: {
+            id: 700,
+            createdDate: '2026-12-22T13:30:00Z',
+            details: { refund: { transactionId: 504, automatic: false, actorId: 7, reason: 'По обращению' } },
+          },
+        });
       }
       if (url.pathname === '/api/paymentTransaction') {
         requests.push(url.searchParams);
@@ -138,7 +153,36 @@ for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 460 });
     await dialog.locator('.operation-total').scrollIntoViewIfNeeded();
     await expect(dialog.locator('.modal-head')).toBeInViewport();
-    await expect(dialog.locator('.modal-footer')).toHaveCount(0);
+    const start = dialog.getByRole('button', { name: 'Вернуть средства' });
+    await expect(start).toHaveCount(allowed ? 1 : 0);
+    if (allowed) {
+      await start.click();
+      const confirmation = page.getByRole('dialog', { name: 'Вернуть средства?' });
+      await expect(confirmation).toBeVisible();
+      await expect(confirmation).toContainText('Списание №504');
+      await expect(confirmation).toContainText('личный счёт пользователя №203');
+      await confirmation.getByRole('button', { name: 'Отмена' }).click();
+      await expect(confirmation).toHaveCount(0);
+      await expect(start).toBeFocused();
+      expect(refunds).toEqual([]);
+      await start.click();
+      const submit = confirmation.getByRole('button', { name: 'Вернуть', exact: true });
+      await expect(submit).toBeDisabled();
+      await confirmation.getByLabel(/Причина возврата/).fill(' По обращению ');
+      expect(await confirmation.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+      const payload = { transactionId: 504, reason: 'По обращению' };
+      await submit.click();
+      if (retryRefund) {
+        await expect(confirmation.getByRole('alert')).toContainText('Не удалось подтвердить возврат');
+        await expect(confirmation.getByLabel(/Причина возврата/)).toHaveValue(' По обращению ');
+        expect(refunds).toEqual([payload]);
+        await submit.click();
+      }
+      await expect(confirmation).toHaveCount(0);
+      await expect(dialog.getByText('Администратор №7')).toBeVisible();
+      await expect(start).toHaveCount(0);
+      expect(refunds).toEqual(retryRefund ? [payload, payload] : [payload]);
+    }
     const close = dialog.getByRole('button', { name: 'Закрыть', exact: true });
     await expect(close).toBeInViewport();
     for (const element of [dialog, page.locator('.admin-operations')])

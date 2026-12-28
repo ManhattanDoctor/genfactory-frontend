@@ -7,7 +7,8 @@ function csvCell(value: string) {
   return '"' + text.replaceAll('"', '""') + '"';
 }
 
-function csvAmount(amount: string, coinId: string) {
+function csvAmount(amount: string, coinId: string): string {
+  if (amount.startsWith('-')) return '-' + csvAmount(amount.slice(1), coinId);
   if (coinId !== 'RUB' && coinId !== 'USD') return amount.replace('.', ',');
   const [whole, fraction = ''] = amount.split('.');
   const cents = whole.padStart(3, '0');
@@ -17,8 +18,19 @@ function csvAmount(amount: string, coinId: string) {
 export function exportStatistics(items: PaymentTransactionStatistics[], from: Date, to: Date, scope: string) {
   const rows = [['Раздел', 'Дата и время (МСК)', 'Модель', 'Потрачено', 'Валюта', 'Списаний']];
   for (const item of items) {
-    if (!item.transactionCount) continue;
+    if (!item.transactionCount && !/[1-9]/.test(item.refunded ?? '')) continue;
     const currency = item.coinId === 'RUB' ? 'GF' : item.coinId;
+    if (item.providerCost !== undefined)
+      rows.push([
+        'Расходы поставщика по списаниям',
+        '',
+        '',
+        item.providerCost === null ? 'Нет полных данных' : csvAmount(item.providerCost, item.coinId),
+        currency,
+        '',
+      ]);
+    rows.push(['Списано', '', '', csvAmount(item.charged ?? item.amount, item.coinId), currency, '']);
+    rows.push(['Возвращено', '', '', csvAmount(item.refunded ?? '0', item.coinId), currency, '']);
     rows.push([
       'Всего',
       '',

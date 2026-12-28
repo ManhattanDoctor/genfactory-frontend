@@ -90,6 +90,46 @@ async function setup(page: Page, delayed = false, fail = false) {
   return state;
 }
 
+test('repeat restores a versioned template and editable fields from a saved video without local recipes', async ({
+  page,
+}) => {
+  const state = await setup(page);
+  const card = { id: '305', version: 7, kind: 'video', title: 'Витрина', src: '/test-video.mp4' };
+  const model = catalog.find((item: any) => item.reference.provider === 'OPEN_ROUTER_VIDEO');
+  const data = {
+    originalPrompt: 'Покажи чашку',
+    values: { PRODUCT: 'чашку' },
+    inline: true,
+    templates: [{ id: card.id, version: card.version }],
+  };
+  state.files.push({
+    id: 101,
+    userId: 7,
+    uid: 'previous-video',
+    name: 'Результат.mp4',
+    type: 'VIDEO',
+    mime: 'video/mp4',
+    path: '/test-video.mp4',
+    createdDate: new Date().toISOString(),
+    origin: {
+      kind: 'GENERATION',
+      application: { id: 'genfactory', data },
+      generation: { model: model.reference, prompt: 'Готовый промпт', options: {} },
+    },
+  });
+  await page.route('**/genfactory/api/template?*', (route) => route.fulfill({ json: pageOf([card]) }));
+  await page.route('**/genfactory/api/template/305', (route) =>
+    route.fulfill({ json: { ...card, prompt: 'Покажи {PRODUCT}', fields: {} } }),
+  );
+  await page.addInitScript(() => sessionStorage.setItem('genfactory.feed-tab.7.video', 'generations'));
+  await page.goto('/video');
+  await page.getByLabel('Действия с «Результат.mp4»').click();
+  await page.getByRole('button', { name: 'Переделать Результат.mp4' }).click();
+  await expect(page.locator('#vd-draft')).toHaveValue(/^Покажи чашку/);
+  await expect(page.locator('.composer-template-fields input').first()).toHaveValue('чашку');
+  expect(state.tasks).toHaveLength(0);
+});
+
 for (const kind of ['image', 'video'] as const) {
   test(`${kind} uses one direct task with isSaveResult and restores saved results after reload`, async ({
     page,
@@ -753,7 +793,7 @@ for (const team of [false, true]) {
       createdDate: now,
       userId: 7,
     };
-    await page.route('**/api/task/failure/list?*', (route) => {
+    await page.route('**/api/task/failure?*', (route) => {
       const query = new URL(route.request().url()).searchParams;
       const items = query.has('from') ? [{ ...refusal, type: 'VIDEO', reason: 'CANCELLED' }] : [refusal];
       return route.fulfill({ json: pageOf(attempts.length ? items : []) });
@@ -809,7 +849,7 @@ for (const team of [false, true]) {
     await history.getByLabel('Период', { exact: true }).selectOption('7');
     await expect(row).toContainText('Отменено');
     await expect(row).not.toContainText('Без списания');
-    await page.route('**/api/task/failure/list?*', (route) =>
+    await page.route('**/api/task/failure?*', (route) =>
       route.fulfill({ json: pageOf([{ ...refusal, userId: 8 }]) }),
     );
     await history.getByLabel('Период', { exact: true }).selectOption('30');

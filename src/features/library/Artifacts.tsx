@@ -356,9 +356,6 @@ export function Artifacts(): ReactElement {
             />
             {error && <p role="alert">{error}</p>}
             <ModalFooter>
-              <button className="button" disabled={acting !== undefined || name.trim().length < 2}>
-                Сохранить
-              </button>
               <button
                 className="button"
                 type="button"
@@ -366,6 +363,9 @@ export function Artifacts(): ReactElement {
                 onClick={() => setEditing(undefined)}
               >
                 Отмена
+              </button>
+              <button className="button primary" disabled={acting !== undefined || name.trim().length < 2}>
+                Сохранить
               </button>
             </ModalFooter>
           </form>

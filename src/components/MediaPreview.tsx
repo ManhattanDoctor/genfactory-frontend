@@ -21,6 +21,7 @@ export type PreviewFile = MediaFile & Partial<IGnosisFile>;
 interface MediaProps {
   file: MediaFile;
   controls?: boolean;
+  muted?: boolean;
   isPlaybackDisabled?: boolean;
   className?: string;
   frameClassName?: string;
@@ -183,6 +184,7 @@ function useMediaUrl(value: string | undefined, failedSources: string[]): string
 function MediaContent({
   file,
   controls = false,
+  muted = !controls,
   isPlaybackDisabled = false,
   className,
   autoPlay,
@@ -279,12 +281,12 @@ function MediaContent({
       onError={() => failSource(src)}
       controls={controls}
       autoPlay={autoPlay ?? (!isPlaybackDisabled && (controls || (previewActive && !!poster)))}
-      muted={!controls}
+      muted={muted}
       preload={isPlaybackDisabled ? 'none' : 'metadata'}
       playsInline
       loop={!controls}
       onMouseEnter={(event) => {
-        if (!controls && !isPlaybackDisabled && clip)
+        if (!controls && !isPlaybackDisabled && autoPlay !== false && clip)
           void event.currentTarget.play().catch(() => setPlayingSource(''));
       }}
       onMouseLeave={(event) => {
@@ -335,6 +337,7 @@ function MediaContent({
 export function MediaPreview({
   file,
   files = [],
+  management = false,
   onClose,
   onUse,
   onAnalyze,
@@ -343,6 +346,7 @@ export function MediaPreview({
 }: {
   file: PreviewFile;
   files?: IGnosisFile[];
+  management?: boolean;
   autoPlay?: boolean;
   onClose: () => void;
   onUse?: (file: IGnosisFile) => void;
@@ -432,6 +436,7 @@ export function MediaPreview({
           key={`${current.id}:${current.path}`}
           file={detail.data || current}
           variant="preview-menu"
+          management={management}
           onDeleted={onClose}
           onNavigate={onClose}
           onOpenFile={setCurrent}

@@ -1,3 +1,4 @@
+import { ResourceScope, ResourceType } from '../../.gnosis-client/Permission';
 import { VideoResultNotice } from './VideoResultNotice';
 import { formatNumber } from '../lib/formatNumber';
 import { showNotification } from './Notification';
@@ -5,7 +6,8 @@ import { LoadingIndicator } from './LoadingIndicator';
 import { api } from '../lib/api';
 import type { ReactElement } from 'react';
 import { Copy, FileImage, ArrowUpRight } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
+import { ModalFooter } from './Modal';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from '../features/auth/AuthProvider';
 import { modelTitle } from '../features/catalog/presentation';
@@ -48,20 +50,23 @@ export function GenerationSummary({ file }: { file: Pick<IGnosisFile, 'origin'> 
 function SourceFile({
   id,
   mask,
+  management,
   onOpen,
 }: {
   id: number;
   mask: boolean;
+  management: boolean;
   onOpen: (file: IGnosisFile) => void;
 }): ReactElement {
-  const { user } = useAuth();
+  const { user, hasPermission } = useAuth();
+  const canRead = management && hasPermission(ResourceType.FILE, ResourceScope.READ);
   const source = useQuery({
-    queryKey: ['generation-source', user?.id, id],
+    queryKey: ['generation-source', user?.id, id, canRead],
     queryFn: () => api.file(id),
     enabled: !!user,
     retry: false,
   });
-  const file = source.data?.userId === user?.id ? source.data : undefined;
+  const file = canRead || source.data?.userId === user?.id ? source.data : undefined;
   return (
     <li>
       {source.isPending ? (
@@ -84,31 +89,14 @@ function SourceFile({
 
 export function GenerationDetails({
   file,
-  onClose,
+  management = false,
   onOpen,
 }: {
   file: IGnosisFile;
-  onClose: () => void;
+  management?: boolean;
   onOpen: (file: IGnosisFile) => void;
 }): ReactElement | null {
   const modelName = useGenerationModelName(file);
-  const details = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const close = (event: PointerEvent | KeyboardEvent): void => {
-      if (event instanceof KeyboardEvent) {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-      } else if (details.current?.contains(event.target as Node)) return;
-      onClose();
-    };
-    document.addEventListener('pointerdown', close);
-    document.addEventListener('keydown', close, true);
-    return () => {
-      document.removeEventListener('pointerdown', close);
-      document.removeEventListener('keydown', close, true);
-    };
-  }, [onClose]);
   const [notice, setNotice] = useState('');
   const generation = file.origin?.generation;
   if (!generation) return null;
@@ -124,71 +112,81 @@ export function GenerationDetails({
   const sources = [
     ...new Set([
       ...(file.origin?.sourceFileIds || []),
+      ...(generation.references ?? []).flatMap((ref) =>
+        management && ref.type === 'FILE' && ref.id && ref.id > 0 ? [ref.id] : [],
+      ),
       ...(generation.maskFileId ? [generation.maskFileId] : []),
     ]),
   ];
   return (
-    <section ref={details} className="file-generation" aria-label="Параметры генерации">
-      <VideoResultNotice file={file} />
-      <div className="file-generation-model">
-        <span className="file-generation-label">Модель</span>
-        <strong>{modelName}</strong>
-        <span className="file-generation-identifier">
-          {generation.model.provider} / {generation.model.model}
-        </span>
-      </div>
-      <dl className="file-generation-options">
-        {Object.entries(generation.options).map(([key, value]) => (
-          <div className="file-generation-row" key={key}>
-            <dt>{labels[key] || key}</dt>
-            <dd>
-              {typeof value === 'boolean'
-                ? value
-                  ? 'Да'
-                  : 'Нет'
-                : typeof value === 'object'
-                  ? JSON.stringify(value)
-                  : String(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      <div className="file-generation-prompt-head">
+    <>
+      <section className="file-generation" aria-label="Параметры генерации">
+        <VideoResultNotice file={file} />
+        <div className="file-generation-model">
+          <span className="file-generation-label">Модель</span>
+          <strong>{modelName}</strong>
+        </div>
+        <dl className="file-generation-options">
+          {Object.entries(generation.options).map(([key, value]) => (
+            <div className="file-generation-row" key={key}>
+              <dt>{labels[key] || key}</dt>
+              <dd>
+                {typeof value === 'boolean'
+                  ? value
+                    ? 'Да'
+                    : 'Нет'
+                  : typeof value === 'object'
+                    ? JSON.stringify(value)
+                    : String(value)}
+              </dd>
+            </div>
+          ))}
+        </dl>
         <h3>Промпт</h3>
-        <button
-          type="button"
-          className="file-generation-copy"
-          aria-label="Копировать промпт"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(generation.prompt);
-              setNotice('');
-              showNotification('Промпт скопирован');
-            } catch {
-              setNotice('Не удалось скопировать. Выделите текст промпта вручную.');
-            }
-          }}
-        >
-          <Copy size={14} aria-hidden="true" />
-          Копировать
-        </button>
-      </div>
-      <p className="file-generation-prompt">{generation.prompt}</p>
-      {notice && (
-        <p className="file-generation-notice" role="status">
-          {notice}
-        </p>
+        <p className="file-generation-prompt">{generation.prompt}</p>
+        {notice && (
+          <p className="file-generation-notice" role="status">
+            {notice}
+          </p>
+        )}
+        {!!sources.length && (
+          <>
+            <h3>Исходные файлы</h3>
+            <ol>
+              {sources.map((id) => (
+                <SourceFile
+                  management={management}
+                  key={id}
+                  id={id}
+                  mask={id === generation.maskFileId}
+                  onOpen={onOpen}
+                />
+              ))}
+            </ol>
+          </>
+        )}
+      </section>
+      {generation.prompt && (
+        <ModalFooter>
+          <button
+            type="button"
+            className="button"
+            aria-label="Копировать промпт"
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(generation.prompt);
+                setNotice('');
+                showNotification('Промпт скопирован');
+              } catch {
+                setNotice('Не удалось скопировать. Выделите текст промпта вручную.');
+              }
+            }}
+          >
+            <Copy size={14} aria-hidden="true" />
+            Копировать
+          </button>
+        </ModalFooter>
       )}
-      {!!sources.length && (
-        <>
-          <h3>Исходные файлы</h3>
-          <ol>
-            {sources.map((id) => (
-              <SourceFile key={id} id={id} mask={id === generation.maskFileId} onOpen={onOpen} />
-            ))}
-          </ol>
-        </>
-      )}
-    </section>
+    </>
   );
 }

@@ -239,7 +239,7 @@ for (const width of [390, 1440]) {
     const check = async () =>
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await page.goto('/admin/statistics?notification=42');
-    await expect(page.getByRole('link', { name: 'Открыть шаблон №305' })).toHaveAttribute(
+    await expect(page.locator('.modal-footer').getByRole('link', { name: 'Шаблон №305' })).toHaveAttribute(
       'href',
       '/admin/templates/305',
     );

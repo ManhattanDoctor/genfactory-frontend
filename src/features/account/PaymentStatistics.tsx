@@ -88,6 +88,14 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
       )}
       <dl className="transaction-facts statistics-facts" aria-live="polite">
         <div>
+          <dt>Списано</dt>
+          <dd>{transactionAmount(item.charged ?? item.amount, item.coinId)}</dd>
+        </div>
+        <div>
+          <dt>Возвращено</dt>
+          <dd>{transactionAmount(item.refunded ?? '0', item.coinId)}</dd>
+        </div>
+        <div>
           <dt>Потрачено всего</dt>
           <dd>{transactionAmount(item.amount, item.coinId)}</dd>
         </div>
@@ -95,6 +103,16 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
           <dt>Списаний всего</dt>
           <dd>{formatNumber(item.transactionCount)}</dd>
         </div>
+        {item.providerCost !== undefined && (
+          <div>
+            <dt>Расходы поставщика по списаниям</dt>
+            <dd>
+              {item.providerCost === null
+                ? 'Нет полных данных'
+                : transactionAmount(item.providerCost, item.coinId, true)}
+            </dd>
+          </div>
+        )}
         {point && (
           <>
             <div>
@@ -176,7 +194,8 @@ export function PaymentStatistics({
     initiator === undefined
       ? query.data
       : queryClient.getQueryData<PaymentTransactionStatistics[]>([...reportKey, undefined]);
-  const reports = query.data?.filter((item) => item.transactionCount > 0) ?? [];
+  const reports =
+    query.data?.filter((item) => item.transactionCount > 0 || /[1-9]/.test(item.refunded ?? '')) ?? [];
   const memberIds = new Set(team?.members?.map((member) => member.userId));
   teamReport?.forEach((item) => item.users?.forEach((member) => memberIds.add(member.userId)));
   if (initiator !== undefined) memberIds.add(initiator);

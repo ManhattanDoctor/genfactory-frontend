@@ -16,11 +16,21 @@ describe('Catalog-driven request contract', () => {
   it('rejects unsupported size and incompatible transparent JPEG', () => {
     const value = request();
     value.options.size = 'cinema';
-    expect(validateRequest(model, value)).not.toEqual([]);
+    expect(validateRequest(model, value).join(' ')).toContain('размер');
     value.options.size = '1024x1024';
     value.options.background = 'transparent';
     value.options.format = 'jpeg';
     expect(validateRequest(model, value)).not.toEqual([]);
+  });
+  it('explains invalid model options without exposing validation paths', () => {
+    const value = request();
+    Object.assign(value.options, { quality: 'ultra', compression: 101, format: 'jpeg' });
+    const message = validateRequest(model, value).join(' ');
+    expect(message).toContain('Качество');
+    expect(message).toContain('Высокое');
+    expect(message).toContain('Сжатие');
+    expect(message).toContain('не больше 100');
+    expect(message).not.toMatch(/must|options|allowed|pattern|enum|additionalProperties/);
   });
   it('validates reference ownership identifiers format and reference limits', () => {
     const value = request();

@@ -252,7 +252,7 @@ export const api = {
   taskFailures: (page: number, since: string, signal: AbortSignal) => {
     const params = new URLSearchParams({ pageIndex: String(page), pageSize: '20' });
     if (since) params.set('from', since);
-    return request<IPagination<TaskFailure>>(`/task/failure/list?${params}`, { signal });
+    return request<IPagination<TaskFailure>>(`/task/failure?${params}`, { signal });
   },
   transactions: (
     page: number,

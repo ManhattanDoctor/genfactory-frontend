@@ -14,17 +14,7 @@ import { AccountTargetFields, type AccountTarget } from './AccountTarget';
 import { formatDecimalAmount } from '../../lib/formatNumber';
 import { useAuth } from '../auth/AuthProvider';
 import type { GenfactoryClient } from './GenfactoryClient';
-
-const scopes = ['Общая наценка', 'Личный кошелёк', 'Команда', 'Участник команды'];
-
-function title(userId?: number, groupId?: number) {
-  if (groupId) return 'Команда №' + groupId + (userId ? ' · участник №' + userId : '');
-  return userId ? 'Личный кошелёк №' + userId : scopes[0];
-}
-
-function signed(value: string) {
-  return (MathUtil.greaterThan(value, '0') ? '+' : '') + formatDecimalAmount(value) + '%';
-}
+import { billingRuleTitle, pricingScopes, signedPercent } from './pricing';
 
 export default function AdminPricing({ client, session }: { client: GenfactoryClient; session: string }) {
   const { hasPermission } = useAuth();
@@ -119,7 +109,7 @@ export default function AdminPricing({ client, session }: { client: GenfactoryCl
         <div className="pricing-summary">
           <div>
             <SectionHeading primary>
-              {rules.isSuccess ? 'Общая наценка ' + signed(markup) : 'Общая наценка'}
+              {rules.isSuccess ? 'Общая наценка ' + signedPercent(markup) : 'Общая наценка'}
             </SectionHeading>
             <small>
               Сначала рассчитывается розничная цена. К ней применяется одно условие выбранного кошелька.
@@ -171,7 +161,7 @@ export default function AdminPricing({ client, session }: { client: GenfactoryCl
             <div key={r.id} className="pricing-rule">
               <div>
                 <strong>
-                  {title(r.userId, r.groupId)} · {signed(r.percent)}
+                  {billingRuleTitle(r.userId, r.groupId)} · {signedPercent(r.percent)}
                 </strong>
                 {r.description && <small>{r.description}</small>}
               </div>
@@ -218,7 +208,7 @@ export default function AdminPricing({ client, session }: { client: GenfactoryCl
                   setTarget({});
                 }}
               >
-                {scopes.map((label, i) => (
+                {pricingScopes.map((label, i) => (
                   <option key={i} value={i}>
                     {label}
                   </option>
@@ -287,7 +277,7 @@ export default function AdminPricing({ client, session }: { client: GenfactoryCl
         >
           <div className="file-form">
             <strong>
-              {title(userId, groupId)} · {signed(rate)}
+              {billingRuleTitle(userId, groupId)} · {signedPercent(rate)}
             </strong>
             <p className="form-description">
               При базе 100 GF итог составит {price}. Изменения затронут только новые запуски.

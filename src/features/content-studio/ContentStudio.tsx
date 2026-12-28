@@ -15,7 +15,13 @@ import { StudioQueuePanel } from './StudioQueuePanel';
 import { AppliedTemplate } from '../../components/AppliedTemplate';
 import { MediaModelPicker } from '../catalog/MediaModelPicker';
 import { fitTemplateDuration, resolveTemplateDuration } from './templateDuration';
-import { savedTemplateId, loadTemplate, templateTagKey, templateTags } from './templateCatalog';
+import {
+  restoreGenerationTemplates,
+  savedTemplateId,
+  loadTemplate,
+  templateTagKey,
+  templateTags,
+} from './templateCatalog';
 import { useTemplateSelection } from './useTemplateSelection';
 import {
   loadReference,
@@ -789,8 +795,8 @@ export function ContentStudio(): ReactElement {
       setTemplateStartsFresh(!removedPresentation && saved.templateStartsFresh === true);
       setTemplateVideoReference(saved.templateVideoReference);
       if (Array.isArray(saved.templateIds)) {
-        const ids = new Set(saved.templateIds.map(savedTemplateId));
-        setPicked(templates.filter((item) => ids.has(item.id) && modes.some(([kind]) => kind === item.kind)));
+        const cards = new Map(templates.map((item) => [item.id, item]));
+        setPicked(saved.templateIds.flatMap((id: string) => cards.get(savedTemplateId(id)) ?? []));
       }
       setRestoredGeneration(removedPresentation ? undefined : saved.restoredGeneration);
       if (typeof saved.draft === 'string') setDraft(saved.draft);
@@ -964,6 +970,15 @@ export function ContentStudio(): ReactElement {
       if (selected.status === 'DISABLED') throw new Error('Модель отключена администратором.');
       if (!listed)
         queryClient.setQueryData(['retained-model', user.id, reference.provider, reference.model], selected);
+      const application = file.origin?.application;
+      const repeat = application?.data
+        ? await restoreGenerationTemplates(
+            (await api.file(file.id, sid)).origin?.application,
+            target,
+            templates,
+          )
+        : undefined;
+      if (!current()) return;
       const savedInput = restoredPublicReference(generation.references);
       const previousId = referenceTemplateId(savedInput);
       const publicInput = previousId ? await loadReference(previousId) : savedInput;
@@ -994,7 +1009,7 @@ export function ContentStudio(): ReactElement {
       setSelectedModel(modelKey(selected));
       setWriter(false);
       setBrand(false);
-      setPicked([]);
+      setPicked(repeat?.picked ?? []);
       setShape('');
       setSettings({
         ...initialStudioValue.current.settings,
@@ -1020,7 +1035,13 @@ export function ContentStudio(): ReactElement {
       );
       setSound(options.generateAudio === true ? 'Со звуком' : 'Без звука');
       clearTemplateFields();
-      setDraft(generation.prompt);
+      if (repeat?.inline) {
+        setTemplateId(repeat.inline.id);
+        setTemplateVersion(repeat.inline.version);
+        setAppliedTemplate(repeat.inline.title);
+        setComposerTemplate(repeat.editor);
+      }
+      setDraft(repeat?.originalPrompt ?? generation.prompt);
       setRestoredGeneration(generation);
       setTemplateVideoReference(publicInput);
       setAttachments(
@@ -1213,6 +1234,12 @@ export function ContentStudio(): ReactElement {
         fitTemplateDuration(item, duration, model),
       );
       if (!current()) return;
+      if (
+        preparedTemplates.some(
+          (item, index) => picked[index].version && picked[index].version !== item.version,
+        )
+      )
+        throw new Error('Шаблон изменился. Выберите его заново перед запуском.');
       if (preparedTemplates.some((item) => !item.prompt.trim()))
         throw new Error(
           'У выбранного шаблона нет описания для генерации. Уберите его и опишите задачу текстом.',
@@ -1257,11 +1284,16 @@ export function ContentStudio(): ReactElement {
       });
       if (!request) return;
       const { body, tools } = request;
-      // A single source cannot represent a mix of several templates.
-      const sources = templateId
-        ? [{ id: templateId, version: templateVersion }, ...preparedTemplates]
-        : preparedTemplates;
-      body.application = generationContext(sources.length === 1 ? sources[0] : undefined);
+      body.application = generationContext(
+        templateId ? { id: templateId, version: templateVersion } : undefined,
+        preparingScript || mode === 'presentation'
+          ? undefined
+          : {
+              originalPrompt: sourceDraft,
+              picked: preparedTemplates,
+              values: composerTemplate?.values,
+            },
+      );
       body.settings.payer = payer ?? null;
       const defaults = generationSettings?.fileOutput;
       const latestMessages = work.id

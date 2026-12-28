@@ -36,7 +36,7 @@ export function FailureOperation({
 }) {
   const title = failureTitles[item.reason];
   const model = failureModel(item);
-  const type = item.type === 'VIDEO' ? 'Видео' : 'Изображение';
+  const type = item.type === 'VIDEO' ? 'Видео' : item.type === 'IMAGE' ? 'Изображение' : 'Генерация';
   return (
     <li className="transaction-row">
       <div className="transaction-main">

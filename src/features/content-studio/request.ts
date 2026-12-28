@@ -16,6 +16,7 @@ import {
   referenceLimit,
   referenceMinimum,
   supportsReferences,
+  unsupportedOption,
   validateRequest,
 } from '../catalog/schema';
 
@@ -30,21 +31,26 @@ export function resolveMediaOptions(
   const properties = schema?.properties || {};
   const options = defaults(schema);
   for (const [key, value] of Object.entries(values)) {
-    if (key === 'frameImages' || key === 'inputReferences') continue;
-    if (properties[key]) options[key] = value;
+    if (value === undefined || key === 'frameImages' || key === 'inputReferences') continue;
+    if (Object.hasOwn(properties, key)) options[key] = value;
     else if (key === 'aspectRatio') {
       const size = ratioSizes(model).get(String(value));
       if (!size) throw new Error('Выбранный формат не поддерживается моделью. Выберите доступный формат.');
       options.size = size;
-    } else if (key === 'generateAudio' && value === true)
-      throw new Error('Эта модель не поддерживает настройку звука.');
+    } else throw new Error(unsupportedOption(key));
   }
   if (
     kind === 'video' &&
     new VideoInputPolicy(model).omitRatio(options.aspectRatio, fileCount, referenceMode)
   )
     delete options.aspectRatio;
-  return kind === 'image' ? normalizeImageFileOptions(schema, options) : options;
+  if (kind !== 'image') return options;
+  const normalized = normalizeImageFileOptions(schema, options);
+  if (values.format !== undefined && normalized.format !== values.format)
+    throw new Error('Выберите формат файла, доступный для выбранного фона.');
+  if (values.compression !== undefined && normalized.compression !== values.compression)
+    throw new Error('Выбранный формат файла не поддерживает сжатие.');
+  return normalized;
 }
 
 /** Validate the actual payload before creating a paid conversation message. */

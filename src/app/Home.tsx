@@ -182,7 +182,7 @@ export function Home() {
                     <LazyImage key={src} src={src} alt="" loading="lazy" />
                   ))}
                   <div className="gf-digest-hover">
-                    <span>Открыть дайджест</span>
+                    <span>Дайджест</span>
                   </div>
                 </div>
                 <h3 className="gf-digest-name">{m.title}</h3>
@@ -201,8 +201,8 @@ export function Home() {
       <CustomerLinks />
       {detail && catalog.data?.has(detail.model) && (
         <ModelDigest detail={detail} onClose={() => setDetail(undefined)}>
-          <Link className="button primary full" to={imageRoute(detail.model)}>
-            Открыть в Изображениях
+          <Link className="button primary" to={imageRoute(detail.model)}>
+            Изображения
           </Link>
         </ModelDigest>
       )}

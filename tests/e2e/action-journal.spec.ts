@@ -61,9 +61,22 @@ test('администратор видит действие и фильтруе
                 current: { permissions: ['task:execute'] },
               },
             },
+            {
+              id: 4,
+              date: '2026-12-10T09:00:00Z',
+              actorId: 8,
+              userId: 14,
+              type: 'BILLING_RULE_CHANGED',
+              details: {
+                billingRuleId: 5,
+                billingGroupId: 3,
+                previous: { percent: '-20' },
+                current: { percent: '0' },
+              },
+            },
           ],
           pages: 1,
-          total: 3,
+          total: 4,
         },
       });
     return route.fulfill({ json: { items: [], pages: 0, total: 0 } });
@@ -79,6 +92,7 @@ test('администратор видит действие и фильтруе
   await expect(page.getByText(/Ключ № 5 · Без разрешений → task:execute/)).toBeVisible();
   for (const width of [390, 768, 1440]) {
     await page.setViewportSize({ width, height: 844 });
+    await expect(page.getByText('Автор № 8 · Команда №3 · участник №14 · -20% → 0%')).toBeVisible();
     const heading = page.locator('h2.section-heading');
     await expect(heading).toHaveCSS('font-size', '16px');
     await expect(heading).toHaveCSS('font-weight', '700');

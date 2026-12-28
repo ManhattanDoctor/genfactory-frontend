@@ -41,7 +41,10 @@ function History({ userId, team }: { userId: number; team?: HistoryTeam }): Reac
   const [kind, setKind] = useState('all');
   const account = groupId === undefined ? 'PR-00' : 'GR-00';
   const operationDirection = (t: Parameters<typeof direction>[0]) =>
-    direction(t, team || isGroupCharge(t) ? 'GR-00' : 'PR-00');
+    direction(
+      t,
+      team || isGroupCharge(t) || (t.type === 'REFUND' && t.debet === 'GR-00') ? 'GR-00' : 'PR-00',
+    );
   const [since, setSince] = useState('');
   const [period, setPeriod] = useState('all');
   const query = useQuery({

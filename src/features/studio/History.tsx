@@ -298,7 +298,7 @@ export function History(): ReactElement {
                   </button>
                 ) : list.data.items.length ? (
                   <button className="button" onClick={() => setFilter('archive')}>
-                    Открыть архив
+                    К архиву
                   </button>
                 ) : (
                   <>

@@ -161,7 +161,7 @@ export function MediaModelPicker({
         <ModelDigest detail={detail} onClose={() => setInfo(undefined)}>
           <button
             type="button"
-            className="button primary full"
+            className="button primary"
             onClick={() => {
               onSelect(modelKey(info));
               close();

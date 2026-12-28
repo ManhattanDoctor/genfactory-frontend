@@ -135,23 +135,13 @@ export function TemplateEditor({
                 <p>
                   В шаблоне {formatNumber(seconds)} с, в редакторе {formatNumber(duration)} с.
                 </p>
-                <button
-                  type="button"
-                  className="button"
-                  onClick={() => {
-                    setText(adaptTemplateDuration(text, duration));
-                    setError('');
-                  }}
-                >
-                  Адаптировать под {formatNumber(duration)} с
-                </button>
               </div>
             )}
             <section className="template-preview" aria-label="Готовый промт">
               <PromptPreview parts={preview} />
             </section>
             <details>
-              <summary>Редактировать исходный шаблон</summary>
+              <summary>Редактировать шаблон</summary>
               <div>
                 <PromptSource
                   value={text}
@@ -170,7 +160,19 @@ export function TemplateEditor({
               {error || syntaxError}
             </p>
           )}
-          <p className="template-caption">Применит текст. Генерация начнётся после отправки.</p>
+          <p className="template-caption">Генерация начнётся после отправки.</p>
+          {conflict && duration !== undefined && (
+            <button
+              type="button"
+              className="button"
+              onClick={() => {
+                setText(adaptTemplateDuration(text, duration));
+                setError('');
+              }}
+            >
+              Адаптировать под {formatNumber(duration)} с
+            </button>
+          )}
           <button type="button" className="button primary" onClick={apply}>
             Применить
           </button>

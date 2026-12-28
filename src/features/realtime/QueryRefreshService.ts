@@ -9,6 +9,7 @@ import type {
   TaskEstimate,
   ITaskFinished,
 } from '../../lib/types';
+import { transactionAmount } from '../account/transactions';
 import { showNotification } from '../../components/Notification';
 import { refreshFilePreview } from './filePreviewRefresh';
 import { matchesRefresh, refreshTargets, taskConversationId, type RefreshTarget } from './refreshTargets';
@@ -25,6 +26,9 @@ export interface IRealtimeEvent {
   name?: string;
   data?: {
     id?: number | string;
+    amount?: string;
+    coinId?: string;
+    groupId?: number;
     session?: string;
     item?: RealtimeItem;
     result?: string;
@@ -347,7 +351,20 @@ export class QueryRefreshService {
     } else if (name === 'FileAddedEvent') this.schedule(['files']);
     else if (name.startsWith('File'))
       this.schedule(['files', 'file-preview', 'conversation-covers'], undefined, data.id);
-    else if (name === 'CoinBalanceChangedEvent') this.updateAccountBalance(data);
+    else if (name === 'PaymentRefundedEvent') {
+      this.schedule([
+        'account',
+        'transactions',
+        'groups',
+        'group-transactions',
+        'management-statistics',
+        'admin-operations',
+      ]);
+      if (data.amount && data.coinId) {
+        const wallet = data.groupId ? 'счёт команды №' + data.groupId : 'личный счёт';
+        showNotification('Вернули ' + transactionAmount(data.amount, data.coinId, true) + ' на ' + wallet);
+      }
+    } else if (name === 'CoinBalanceChangedEvent') this.updateAccountBalance(data);
     else if (name === 'TaskStartedEvent' || name === 'TaskFinishedEvent') {
       const conversationId = taskConversationId(data.session ?? data.item?.session);
       const canUpdateTask = hasTaskSnapshot && isTaskExecution(item) && item.id === data.id;

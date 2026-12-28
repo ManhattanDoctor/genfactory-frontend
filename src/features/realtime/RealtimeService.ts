@@ -182,6 +182,7 @@ export class RealtimeService {
       'FileRemovedEvent',
       'FilePreviewChangedEvent',
       'CoinBalanceChangedEvent',
+      'PaymentRefundedEvent',
       'AiModelChangedEvent',
     ];
 

@@ -545,7 +545,7 @@ function Jobs({
             </div>
             <ModalFooter>
               <Link to="/artifacts" className="button" onClick={() => setOpen(false)}>
-                <History size={16} aria-hidden /> Вся история
+                <History size={16} aria-hidden /> История
               </Link>
             </ModalFooter>
           </Modal>,

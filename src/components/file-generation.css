@@ -23,12 +23,6 @@
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.file-generation-identifier {
-  color: #9a9aa0;
-  font-size: 11px;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-}
 .file-generation .file-generation-options {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
@@ -64,30 +58,6 @@
   font-size: 13px;
   line-height: 1.4;
   font-weight: 500;
-}
-.file-generation-prompt-head {
-  display: flex;
-  gap: 12px;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 8px;
-}
-.file-generation-copy {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 32px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: 999px;
-  background: #2a2b30;
-  color: #f4f4f5;
-  font: inherit;
-  font-size: 12px;
-  cursor: pointer;
-}
-.file-generation-copy:hover {
-  background: #34353b;
 }
 .file-generation .file-generation-prompt {
   max-height: 220px;

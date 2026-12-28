@@ -40,12 +40,8 @@ export function ReferenceChoice({
     staleTime: 0,
   });
   return (
-    <Modal title="Использовать предыдущий результат?" onClose={onClose}>
+    <Modal title="Предыдущий результат" onClose={onClose}>
       <div className="reference-choice">
-        <p>
-          Выберите исходное изображение или создайте новый результат с нуля. После выбора проверьте запрос и
-          нажмите кнопку создания.
-        </p>
         {results.isPending && <LoadingIndicator centered label="Ищем последнее изображение в беседе…" />}
         {results.error && (
           <LoadError
@@ -67,13 +63,8 @@ export function ReferenceChoice({
             </div>
           ))}
         </div>
-        {!canUse && (
-          <p className="small muted">
-            Выбранная модель не поддерживает референсы. Закройте окно и выберите модель с поддержкой
-            изображений.
-          </p>
-        )}
-        <p className="small muted">Выбор не запускает генерацию и не списывает баланс.</p>
+        {!canUse && <p className="small muted">Модель не поддерживает референсы.</p>}
+        <p className="small muted">Генерация начнётся только после отправки.</p>
         <ModalFooter>
           <button className="button" disabled={!canUse} onClick={onOther}>
             Выбрать другой

@@ -518,7 +518,7 @@ export function FileBrowser({
               })
             }
           >
-            Открыть перемещённый файл «{movedFile.name}»
+            Файл «{movedFile.name}»
           </button>
         )}
       {!folderPicker && (

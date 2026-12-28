@@ -20,7 +20,7 @@ import {
   ScanEye,
   FileText,
 } from 'lucide-react';
-import type { IPaymentTransaction } from '../../lib/types';
+import type { IGnosisFile, IPaymentTransaction } from '../../lib/types';
 import { PreviewPlaceholder } from '../../components/FilePlaceholder';
 import type { PaymentTransactionType } from '../../../.gnosis-client/payment/PaymentTransaction';
 import { transactionTitle } from './transactions';
@@ -79,7 +79,6 @@ export function TransactionPreview({
   transaction: IPaymentTransaction;
   account?: 'PR-00' | 'GR-00';
 }): ReactElement | null {
-  const [opened, setOpened] = useState(false);
   const files = (transaction.results || []).filter((file) => file.userId === transaction.userId);
   const file = files[0];
   const preview = (
@@ -89,23 +88,52 @@ export function TransactionPreview({
     />
   );
   if (!file || account === 'GR-00') return <div className="transaction-preview">{preview}</div>;
+  return <TransactionThumbnail file={file} files={files} preview={preview} />;
+}
+
+export function TransactionThumbnail({
+  file,
+  files,
+  count = files?.length ?? 1,
+  preview,
+  management = false,
+}: {
+  file: IGnosisFile;
+  files?: IGnosisFile[];
+  count?: number;
+  preview: ReactElement;
+  management?: boolean;
+}): ReactElement {
+  const [opened, setOpened] = useState(false);
+  const videoFrame = management && file.type === 'VIDEO';
   const hasPreview =
+    videoFrame ||
     file.type === 'IMAGE' ||
     file.mime?.startsWith('image/') ||
     (file.preview?.image?.status === 'READY' && file.preview.image.url);
   return (
     <>
       <button
+        type="button"
         className="transaction-preview"
         aria-label={`Открыть результат: ${file.name}`}
         onClick={() => setOpened(true)}
       >
-        {hasPreview ? <Media file={file} className="transaction-thumbnail" isPlaybackDisabled /> : preview}
-        {files.length > 1 && (
-          <span className="transaction-preview-count">+{formatNumber(files.length - 1)}</span>
+        {hasPreview ? (
+          <Media
+            file={file}
+            className="transaction-thumbnail"
+            autoPlay={false}
+            isPlaybackDisabled={!videoFrame}
+          />
+        ) : (
+          preview
         )}
+        {count > 1 && <span className="transaction-preview-count">+{formatNumber(count - 1)}</span>}
       </button>
-      {opened && <MediaPreview file={file} files={files} onClose={() => setOpened(false)} />}
+      {opened && (
+        <MediaPreview file={file} files={files} management={management} onClose={() => setOpened(false)} />
+      )}
     </>
   );
 }

@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { LoadError } from '../../components/LoadError';
+import { ModalFooter } from '../../components/Modal';
 import { SectionHeading } from '../../components/SectionHeading';
 import { templateListPath } from '../../app/templateRoute';
 import { request } from '../../lib/api';
@@ -42,12 +43,16 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
   const item = query.data;
   const [title, ...lines] = item?.message.split('\n') ?? [];
   const { canEditTemplates } = useAuth();
+  const templates = canEditTemplates
+    ? [
+        ...new Set(
+          item?.outcomes?.flatMap(({ source }) => (source && /^[1-9]\d*$/.test(source) ? [source] : [])),
+        ),
+      ]
+    : [];
   return (
     <div className="page-content page-enter account-page">
       <section className="account-card notification-details">
-        <Link className="button" to="/admin/statistics">
-          К аналитике
-        </Link>
         {!valid ? (
           <SectionHeading>Неверная ссылка на уведомление</SectionHeading>
         ) : query.isPending ? (
@@ -82,14 +87,6 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
                     </dd>
                   </div>
                 </dl>
-                <button
-                  className="button"
-                  type="button"
-                  disabled={query.isFetching}
-                  onClick={() => void query.refetch()}
-                >
-                  Обновить статус
-                </button>
               </>
             )}
             {item.outcomes?.map((row, i) => (
@@ -101,13 +98,6 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
                       ? '№' + row.source + (row.version ? ' · версия ' + row.version : '')
                       : 'Без ID'}
                   </dd>
-                  {canEditTemplates && row.source && /^[1-9]\d*$/.test(row.source) && (
-                    <dd>
-                      <Link className="button" to={templateListPath + '/' + row.source}>
-                        Открыть шаблон №{row.source}
-                      </Link>
-                    </dd>
-                  )}
                 </div>
                 {row.failed > 0 && (
                   <div>
@@ -141,6 +131,26 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
             ))}
           </>
         )}
+        <ModalFooter className="statistics-footer">
+          <Link className="button" to="/admin/statistics">
+            Аналитика
+          </Link>
+          {item?.orderId && (
+            <button
+              className="button"
+              type="button"
+              disabled={query.isFetching}
+              onClick={() => void query.refetch()}
+            >
+              Обновить
+            </button>
+          )}
+          {templates.map((source) => (
+            <Link key={source} className="button" to={templateListPath + '/' + source}>
+              {templates.length === 1 ? 'Шаблон' : 'Шаблон №' + source}
+            </Link>
+          ))}
+        </ModalFooter>
       </section>
     </div>
   );

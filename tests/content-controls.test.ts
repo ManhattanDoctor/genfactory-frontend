@@ -29,6 +29,22 @@ describe('Content studio model settings', () => {
     );
     expect(() => mediaOptions(model, 'image', 'A cup', [], { aspectRatio: '9:16' })).toThrow('формат');
   });
+  it('rejects explicit unsupported values instead of dropping or replacing them', () => {
+    for (const [options, message] of [
+      [{ n: 2 }, 'одно изображение'],
+      [{ seed: 0 }, 'повторяемости'],
+      [{ generateAudio: false }, 'звука'],
+      [{ negativePrompt: 'текст' }, 'Негативный промпт'],
+      [{ unknown: false }, 'неизвестный параметр'],
+      [{ background: 'transparent', format: 'jpeg' }, 'формат файла'],
+      [{ format: 'png', compression: 0 }, 'сжатие'],
+    ] as const) {
+      expect(() => mediaOptions(image, 'image', 'Портрет', [], options)).toThrow(message);
+    }
+    expect(
+      mediaOptions(image, 'image', 'Портрет', [], { seed: undefined, format: 'jpeg', compression: 0 }),
+    ).toMatchObject({ compression: 0 });
+  });
   it('does not pretend an unsupported option has been applied', () => {
     expect(() => mediaOptions(image, 'image', 'A cup', [], { aspectRatio: '1:1', quality: '720p' })).toThrow(
       'Настройки',

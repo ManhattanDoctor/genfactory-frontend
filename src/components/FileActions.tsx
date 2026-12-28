@@ -21,6 +21,7 @@ export function FileActions({
   file,
   disabled = false,
   variant = 'menu',
+  management = false,
   onRepeat,
   repeatDisabled = false,
   onDeleted,
@@ -32,6 +33,7 @@ export function FileActions({
 }: {
   file: Pick<PreviewFile, 'name' | 'type'> & Partial<PreviewFile>;
   disabled?: boolean;
+  management?: boolean;
   variant?: 'menu' | 'preview-menu';
   onRepeat?: () => void;
   repeatDisabled?: boolean;
@@ -430,7 +432,7 @@ export function FileActions({
                     rel="noopener noreferrer"
                     onClick={closeMenu}
                   >
-                    <span className="menu-label">Открыть оригинал</span> <ExternalLink size={16} />
+                    <span className="menu-label">Оригинал</span> <ExternalLink size={16} />
                   </a>
                 )}
                 {manageable && (
@@ -492,8 +494,8 @@ export function FileActions({
         createPortal(
           <Modal title="Параметры генерации" onClose={() => setGenerationOpen(false)}>
             <GenerationDetails
+              management={management}
               file={current as IGnosisFile}
-              onClose={() => setGenerationOpen(false)}
               onOpen={(value) => {
                 setGenerationOpen(false);
                 if (onOpenFile) onOpenFile(value);

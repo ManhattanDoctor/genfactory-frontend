@@ -80,6 +80,7 @@ import {
   referenceLimit,
   referenceMinimum,
   supportsReferences,
+  unsupportedOption,
   validateRequest,
 } from '../catalog/schema';
 import {
@@ -303,7 +304,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     const key = qualityKeyFor(model, kind);
     const { value } = modelQuality(model, kind, storedOptions[key]);
     const selected =
-      value !== undefined && value !== storedOptions[key]
+      value !== undefined && storedOptions[key] === undefined
         ? { ...storedOptions, [key]: value }
         : storedOptions;
     return kind === 'image'
@@ -612,15 +613,9 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
     setVideoTemplateMinimum(pending.value.videoTemplateMinimum || 0);
     setImageTemplateId(savedTemplateId(pending.value.imageTemplateId || ''));
     setImageTemplateText(pending.value.imageTemplateText || '');
-    const sound = model?.schema.properties?.options?.properties?.generateAudio;
-    const fixedAudio = sound?.const ?? (sound?.enum?.length === 1 ? sound.enum[0] : undefined);
     const { isEditing, ...restoredOptions } = pending.value.options;
     editing.restore(isEditing === true);
-    setOptions(
-      kind === 'video' && typeof fixedAudio === 'boolean'
-        ? { ...restoredOptions, generateAudio: fixedAudio }
-        : restoredOptions,
-    );
+    setOptions(restoredOptions);
     setReferences(pending.files);
     setTemplateVideoReference(pending.value.templateVideoReference);
     setShot(pending.value.shot || {});
@@ -819,6 +814,25 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       return;
     }
     if (referenceError || !model || busy || uploading || submitting.current) return;
+    const properties = model.schema.properties?.options?.properties ?? {};
+    for (const [key, value] of Object.entries(storedOptions)) {
+      if (
+        value === undefined ||
+        value === '' ||
+        key === 'model' ||
+        key === 'frameImages' ||
+        key === 'inputReferences'
+      )
+        continue;
+      if (!Object.hasOwn(properties, key)) {
+        setError(unsupportedOption(key));
+        return;
+      }
+      if (value !== options[key]) {
+        setError('Проверьте совместимость фона, формата файла и сжатия.');
+        return;
+      }
+    }
     if (imageBlockedReason) {
       setError(imageBlockedReason);
       return;
@@ -863,6 +877,10 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         return;
       }
     }
+    const application = generationContext(
+      videoTemplate ?? { id: imageTemplateId },
+      videoTemplate ? { originalPrompt: prompt, values: videoTemplate.values } : undefined,
+    );
     const combinedPrompt =
       !legacy && imageTemplateId
         ? [imageTemplateText.trim(), prompt.trim()].filter(Boolean).join('\n\n')
@@ -937,7 +955,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         if (!current()) return;
         const taskBody: ITaskRequest = {
           ...body,
-          application: generationContext(videoTemplate ?? { id: imageTemplateId }),
+          application,
           isSaveResult: true,
           ...(payerId ? { payer: { type: PayerType.GROUP, id: payerId } } : {}),
           fileOutput: directOutput,
@@ -1117,7 +1135,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           referenceMode: body.task.referenceMode,
         };
       }
-      message.application = generationContext(videoTemplate ?? { id: imageTemplateId });
+      message.application = application;
       Object.assign(message.settings, fileOutput.requestSettings);
       messageSent = true;
       const response = await send.mutateAsync({ id, body: message, sid });

@@ -1,3 +1,4 @@
+import { restoreGenerationTemplates } from '../content-studio/templateCatalog';
 import type { VideoEditingControl } from './useVideoEditing';
 import { VideoResultNotice } from '../../components/VideoResultNotice';
 import { VideoInputPolicy, type VideoReferenceMode } from '../catalog/VideoInputPolicy';
@@ -53,7 +54,7 @@ import {
 } from 'react';
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { ArrowUp, Plus, Pencil, Expand, ChevronLeft, ChevronRight, ChevronDown, Info } from 'lucide-react';
-import { api } from '../../lib/api';
+import { api, getSession } from '../../lib/api';
 import type { IConversation, IGnosisFile, IModelDescription, MediaKind } from '../../lib/types';
 import { favoritesFirst, findTemplateModel, modelKey, modelTitle } from '../catalog/presentation';
 import { useConversationError } from './useConversationError';
@@ -467,7 +468,29 @@ export function MediaWorkspace({
       wall.current?.scrollTo({ top: 0, behavior: 'instant' });
     });
   };
-  const repeatFile = useEventCallback((file: IGnosisFile) => onRepeat(file, repeatInput(file)));
+  const repeatFile = useEventCallback(async (file: IGnosisFile) => {
+    if (!file.origin?.application?.data) return onRepeat(file, repeatInput(file));
+    if (!session) return;
+    try {
+      const current = await api.file(file.id, session);
+      const repeat = await restoreGenerationTemplates(current.origin?.application, kind, imageTemplates);
+      if (session !== getSession()) return;
+      onRepeat(
+        current,
+        repeat?.editor && !repeat.picked.length
+          ? {
+              idea: repeat.originalPrompt,
+              videoTemplate: repeat.editor,
+              videoTemplateMinimum: repeat.inline.references?.min,
+              templateId: '',
+              templateText: '',
+            }
+          : undefined,
+      );
+    } catch {
+      if (session === getSession()) setNotice('Результат недоступен. Обновите список файлов.');
+    }
+  });
   function applyFeedCard(card: FeedCard) {
     if (busy) return;
     const target = findTemplateModel(models, card.modelId, card.modelTitle);
@@ -760,7 +783,11 @@ export function MediaWorkspace({
                       values: boundTemplate.values,
                       onChange: (key, value) => {
                         const next = updateComposerField(boundTemplate, key, value);
-                        onComposerTemplate({ ...next, id: composerTemplate.id });
+                        onComposerTemplate({
+                          ...next,
+                          id: composerTemplate.id,
+                          version: composerTemplate.version,
+                        });
                         onPrompt(next.text);
                       },
                     }
@@ -801,6 +828,7 @@ export function MediaWorkspace({
                 onComposerTemplate({
                   ...rebaseComposerTemplate(boundTemplate, text),
                   id: composerTemplate.id,
+                  version: composerTemplate.version,
                 });
               onPrompt(text);
             }}
@@ -903,6 +931,7 @@ export function MediaWorkspace({
                       onComposerTemplate({
                         ...rebaseComposerTemplate(boundTemplate, text),
                         id: composerTemplate.id,
+                        version: composerTemplate.version,
                       });
                     }
                   }
