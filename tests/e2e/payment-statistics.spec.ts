@@ -35,6 +35,8 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
       data = [
         {
           coinId: 'RUB',
+          charged: '2090.45000000000004',
+          refunded: '500',
           amount: '1590.45000000000004',
           transactionCount: 70267,
           intervals: [
@@ -95,8 +97,17 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect.poll(() => filters.at(-1)?.get('userId')).toBe('98');
   await picker.selectOption('week');
   const facts = page.locator('.statistics-facts');
-  await expect(facts.locator('dd')).toHaveText(['15,90 GF', '70\u00a0267', '15,90 GF', '70\u00a0267']);
+  await expect(facts.locator('dd')).toHaveText([
+    '20,90 GF',
+    '5,00 GF',
+    '15,90 GF',
+    '70\u00a0267',
+    '15,90 GF',
+    '70\u00a0267',
+  ]);
   await expect(facts.locator('dt')).toHaveText([
+    'Списано',
+    'Возвращено',
     'Потрачено всего',
     'Списаний всего',
     'Потрачено',
