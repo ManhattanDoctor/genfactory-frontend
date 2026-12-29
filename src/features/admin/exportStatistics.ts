@@ -15,12 +15,28 @@ function csvAmount(amount: string, coinId: string): string {
   return cents.slice(0, -2) + ',' + cents.slice(-2) + fraction.replace(/0+$/, '');
 }
 
-export function exportStatistics(items: PaymentTransactionStatistics[], from: Date, to: Date, scope: string) {
+interface StatisticsExportOptions {
+  management: boolean;
+  groupId?: number;
+  userId?: number;
+  memberName?: (id: number) => string;
+}
+
+export function exportStatistics(
+  items: PaymentTransactionStatistics[],
+  from: Date,
+  to: Date,
+  { management, groupId, userId, memberName }: StatisticsExportOptions,
+): void {
+  const scope =
+    [groupId !== undefined && 'group-' + groupId, userId !== undefined && 'user-' + userId]
+      .filter(Boolean)
+      .join('-') || 'all';
   const rows = [['Раздел', 'Дата и время (МСК)', 'Модель', 'Потрачено', 'Валюта', 'Списаний']];
+  if (memberName) rows[0].push('ID участника', 'Участник');
   for (const item of items) {
-    if (!item.transactionCount && !/[1-9]/.test(item.refunded ?? '')) continue;
-    const currency = item.coinId === 'RUB' ? 'GF' : item.coinId;
-    if (item.providerCost !== undefined)
+    const currency = !management && item.coinId === 'RUB' ? 'GF' : item.coinId;
+    if (management && item.providerCost !== undefined)
       rows.push([
         'Расходы поставщика по списаниям',
         '',
@@ -62,8 +78,28 @@ export function exportStatistics(items: PaymentTransactionStatistics[], from: Da
         : 'Без разбивки';
       rows.push(['По моделям', '', title, csvAmount(model.amount, item.coinId), currency, '']);
     }
+    if (memberName) {
+      for (const member of item.users ?? []) {
+        if (userId !== undefined && member.userId !== userId) continue;
+        rows.push([
+          'По участникам',
+          '',
+          '',
+          csvAmount(member.amount, item.coinId),
+          currency,
+          String(member.transactionCount),
+          String(member.userId),
+          memberName(member.userId),
+        ]);
+      }
+    }
   }
-  const csv = rows.map((row) => row.map(csvCell).join(';')).join('\r\n');
+  const csv = rows
+    .map((row) => {
+      if (memberName && row.length < rows[0].length) row.push('', '');
+      return row.map(csvCell).join(';');
+    })
+    .join('\r\n');
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;

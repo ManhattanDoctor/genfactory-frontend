@@ -12,21 +12,26 @@ function serial(value: bigint) {
   const fraction = (value % scale).toString().padStart(12, '0').replace(/0+$/, '');
   return `${whole}${fraction ? '.' + fraction : ''}`;
 }
-export function transactionAmount(amount: string, currency: string, precise = false): string {
+export function transactionAmount(
+  amount: string,
+  currency: string,
+  precise = false,
+  unit = currency === 'RUB' ? 'GF' : '$',
+): string {
   if (typeof amount === 'string' && /^-\d+(\.\d+)?$/.test(amount))
-    return '−' + transactionAmount(amount.slice(1), currency, precise);
+    return '−' + transactionAmount(amount.slice(1), currency, precise, unit);
   if (typeof amount !== 'string' || !/^\d+(\.\d+)?$/.test(amount)) return '-';
   if (!['RUB', 'USD'].includes(currency)) return `${formatDecimalAmount(amount)} ${currency}`;
   const [whole, fraction = ''] = amount.split('.');
   let cents = BigInt(whole);
   if (!precise && cents === 0n && /[1-9]/.test(fraction)) {
-    return `< 0,01 ${currency === 'RUB' ? 'GF' : '$'}`;
+    return unit ? `< 0,01 ${unit}` : '< 0,01';
   }
   if (!precise && fraction.charAt(0) >= '5') cents += 1n;
   const units = formatNumber(cents / 100n);
   const decimals = (cents % 100n).toString().padStart(2, '0');
   const formatted = `${units},${decimals}${precise ? fraction.replace(/0+$/, '') : ''}`;
-  return `${formatted} ${currency === 'RUB' ? 'GF' : '$'}`;
+  return unit ? `${formatted} ${unit}` : formatted;
 }
 export function isGroupCharge(t: IPaymentTransaction) {
   return (

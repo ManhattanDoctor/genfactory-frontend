@@ -16,7 +16,8 @@ import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { savedTemplateId } from '../content-studio/templateCatalog';
 import { LazyImage } from '../../components/LazyImage';
 import { MessageAction } from '../../components/MessageAction';
-import type { VideoComposerTemplate } from './variants';
+import { useEventCallback } from '../../lib/useEventCallback';
+import type { IGenerationRecipe, VideoComposerTemplate } from './variants';
 import { FileReferenceType } from '../../lib/types';
 import { restoredPublicReference, usePublicReference } from '../content-studio/templatePublicReference';
 import { syncTemplateDuration, templateTimingError } from '../content-studio/templateRecipe';
@@ -248,8 +249,12 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const uploadScope = useRef('');
   const uploadEpoch = useRef(0);
   const repeatRequest = useRef<ITaskRequest | null>(null);
+  const [restoring, setRestoring] = useState(false);
   const busy =
-    loadingReference || creating || (legacy && (pendingSends > 0 || conversation?.status === 'LOADING'));
+    restoring ||
+    loadingReference ||
+    creating ||
+    (legacy && (pendingSends > 0 || conversation?.status === 'LOADING'));
   useEffect(() => {
     if (!focusPrompt || busy) return;
     const frame = requestAnimationFrame(() => {
@@ -758,9 +763,6 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   // The server checks the selected wallet, including fully discounted operations.
   const imageBlockedReason =
     payerId && !wallet ? 'Выбранный счёт команды недоступен. Выберите другой счёт.' : '';
-  useEffect(() => {
-    if (kind === 'video') setPrompt((value) => syncTemplateDuration(value, options.duration));
-  }, [kind, options.duration]);
   const videoShape = shot.shape || (videoTemplate ? 'template' : 'single');
   const visibleOptions = new Set((model ? optionFields(model) : []).map(([name]) => name));
   const cleanOptions = Object.fromEntries(
@@ -784,6 +786,15 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
             options.frameImages.every((frame, index) => frame.url === references[index].path),
         )
       : undefined;
+  const referenceTiming =
+    activeReferenceMode && !editing.control?.active
+      ? videoPolicy.referenceTiming(videoReferences.length, options.duration, activeReferenceMode)
+      : undefined;
+  const duration = referenceTiming?.duration ?? options.duration;
+  if (referenceTiming) cleanOptions.duration = duration;
+  useEffect(() => {
+    if (kind === 'video') setPrompt((value) => syncTemplateDuration(value, duration));
+  }, [kind, duration]);
   if (
     kind === 'video' &&
     videoPolicy.omitRatio(cleanOptions.aspectRatio, videoReferences.length, activeReferenceMode)
@@ -796,7 +807,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const videoIntent =
     kind === 'video'
       ? new VideoGenerationIntent(
-          editing.settings?.duration ?? options.duration,
+          editing.settings?.duration ?? duration,
           editing.settings?.aspectRatio ?? (options.size || options.aspectRatio),
           !editing.settings &&
             videoPolicy.omitRatio(options.aspectRatio, videoReferences.length, activeReferenceMode),
@@ -866,7 +877,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       return;
     }
     if (kind === 'video') {
-      const timingError = templateTimingError(prompt, editing.settings?.duration ?? options.duration);
+      const timingError = templateTimingError(prompt, editing.settings?.duration ?? duration);
       if (timingError) {
         setError(timingError);
         return;
@@ -1183,6 +1194,153 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       if (mounted.current) setCreating(false);
     }
   };
+  const repeatFile = useEventCallback(
+    async (
+      file: IGnosisFile,
+      input?: IGenerationRecipe['workspaceInput'],
+      fromHistory = false,
+    ): Promise<void> => {
+      const generation = file.origin?.generation;
+      if (!generation) {
+        setError('У этого результата не сохранены параметры запуска. Выберите его в библиотеке для правки.');
+        return;
+      }
+      if (
+        kind === 'video' &&
+        generation.options.inputReferences &&
+        !input?.templateVideoReference &&
+        !file.origin?.sourceFileIds?.length &&
+        !(fromHistory && generation.references?.length)
+      ) {
+        setError('Не удалось восстановить референсы этого запуска. Выберите шаблон и исходные файлы заново.');
+        return;
+      }
+      const chosen = models.find(
+        (m) => modelKey(m) === `${generation.model.provider}:${generation.model.model}`,
+      );
+      if (!chosen) {
+        setError('Модель результата сейчас недоступна. Выберите модель из каталога.');
+        return;
+      }
+      const sid = auth.session,
+        activeScope = scopeRef.current;
+      try {
+        const sources = await Promise.all(
+          [
+            ...new Set([
+              ...(file.origin?.sourceFileIds || []),
+              ...(input?.referenceFileIds || []),
+              ...(fromHistory
+                ? (generation.references || []).flatMap((ref) =>
+                    ref.type === FileReferenceType.FILE && ref.id ? [ref.id] : [],
+                  )
+                : []),
+              ...(kind === 'image' && !fromHistory ? [file.id] : []),
+            ]),
+          ].map((id) => api.file(id, sid!)),
+        );
+        if (getSession() !== sid || scopeRef.current !== activeScope || !mounted.current) return;
+        if (
+          sources.some(
+            (f) =>
+              !isLibraryFile(f, auth.user?.id) ||
+              (f.type !== 'IMAGE' && !(kind === 'video' && f.type === 'VIDEO')),
+          )
+        )
+          throw new Error('Исходные изображения недоступны.');
+        if ((sources.length && !supportsReferences(chosen)) || sources.length > referenceLimit(chosen))
+          throw new Error('Количество референсов не поддерживается текущей моделью.');
+        const values = {
+          ...(kind === 'video' ? videoDefaults(chosen) : defaults(chosen.schema.properties?.options)),
+          ...generation.options,
+          ...(kind === 'video' && generation.referenceMode === 'frames'
+            ? {
+                frameImages: sources.map((source, index) => ({
+                  url: source.path,
+                  type: index === 0 ? 'first_frame' : 'last_frame',
+                })),
+              }
+            : {}),
+          model: chosen.reference.model,
+        };
+        // Restore sources after the model switch resets the old reference scope.
+        pendingDraft.current = {
+          key: modelKey(chosen),
+          files: sources,
+          value: {
+            prompt: fromHistory
+              ? generation.prompt
+              : `${input?.idea ?? generation.prompt}\n\n${kind === 'video' ? 'Ролик не подошёл полностью. Уточните, что изменить.' : 'Последний референс — полученный результат. Исправь его с учётом моих уточнений.'}`,
+            selected: modelKey(chosen),
+            options: values,
+            references: sources,
+            templateVideoReference:
+              restoredPublicReference(generation.references) || input?.templateVideoReference,
+            shot: input?.shape ? { shape: input.shape } : {},
+            useBrand: false,
+            agentKey,
+            videoTemplate: input?.videoTemplate,
+            videoTemplateMinimum: input?.videoTemplateMinimum || 0,
+            imageTemplateId: input?.templateId || '',
+            imageTemplateText: input?.templateText || '',
+          },
+        };
+        if (modelKey(chosen) !== currentKey)
+          repeatRequest.current = {
+            model: chosen.reference.provider,
+            options: values,
+            task: { prompt: generation.prompt },
+          };
+        setSelected(modelKey(chosen));
+        if (fromHistory) {
+          imageDraftRestored.current = `${sourceScope}:${catalog.dataUpdatedAt}`;
+          navigate(location.pathname, { replace: true });
+        }
+        setNotice(`Параметры восстановлены: ${new Date().toLocaleTimeString('ru-RU')}`);
+        setError('');
+        setFocusPrompt((v) => v + 1);
+      } catch (error) {
+        if (getSession() !== sid || scopeRef.current !== activeScope || !mounted.current) return;
+        setError(
+          error instanceof Error
+            ? error.message
+            : 'Не удалось восстановить исходные файлы. Задание не изменено.',
+        );
+      }
+    },
+  );
+  const historyState = location.state as { userId?: number; repeatFileId?: number } | null;
+  const repeatId = historyState?.userId === auth.user?.id ? historyState?.repeatFileId : undefined;
+  useEffect(() => {
+    const sid = auth.session;
+    if (legacy || !sid || !repeatId || !Number.isSafeInteger(repeatId) || !catalog.isSuccess) return;
+    let active = true;
+    setRestoring(true);
+    void api
+      .file(repeatId, sid)
+      .then(async (file) => {
+        if (!active || getSession() !== sid) return;
+        if (
+          file.userId !== auth.user?.id ||
+          file.id !== repeatId ||
+          file.type !== kind.toUpperCase() ||
+          file.origin?.generation?.maskFileId
+        )
+          throw new Error('Результат недоступен для повтора.');
+        await repeatFile(file, undefined, true);
+      })
+      .catch(() => {
+        if (active && getSession() === sid)
+          setError('Не удалось восстановить результат. Вернитесь в историю и попробуйте ещё раз.');
+      })
+      .finally(() => {
+        if (active) setRestoring(false);
+      });
+    return () => {
+      active = false;
+      setRestoring(false);
+    };
+  }, [repeatId, legacy, auth.session, auth.user?.id, catalog.isSuccess, kind, repeatFile]);
   if (!legacy)
     return (
       <MediaWorkspace
@@ -1252,6 +1410,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         references={references}
         editing={editing.control}
         referenceMode={activeReferenceMode}
+        referenceDurations={referenceTiming?.values}
         templateReference={publicReference}
         onRemoveTemplateReference={() => {
           draft.changed();
@@ -1365,106 +1524,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           setPicker(true);
         }}
         onSubmit={(onStarted) => void submit(onStarted)}
-        onRepeat={async (file, input) => {
-          const generation = file.origin?.generation;
-          if (!generation) {
-            setError(
-              'У этого результата не сохранены параметры запуска. Выберите его в библиотеке для правки.',
-            );
-            return;
-          }
-          if (
-            kind === 'video' &&
-            generation.options.inputReferences &&
-            !input?.templateVideoReference &&
-            !file.origin?.sourceFileIds?.length
-          ) {
-            setError(
-              'Не удалось восстановить референсы этого запуска. Выберите шаблон и исходные файлы заново.',
-            );
-            return;
-          }
-          const chosen = models.find(
-            (m) => modelKey(m) === `${generation.model.provider}:${generation.model.model}`,
-          );
-          if (!chosen) {
-            setError('Модель результата сейчас недоступна. Выберите модель из каталога.');
-            return;
-          }
-          const sid = auth.session,
-            activeScope = scopeRef.current;
-          try {
-            const sources = await Promise.all(
-              [
-                ...new Set([
-                  ...(file.origin?.sourceFileIds || []),
-                  ...(input?.referenceFileIds || []),
-                  ...(kind === 'image' ? [file.id] : []),
-                ]),
-              ].map((id) => api.file(id, sid!)),
-            );
-            if (getSession() !== sid || scopeRef.current !== activeScope || !mounted.current) return;
-            if (
-              sources.some(
-                (f) =>
-                  !isLibraryFile(f, auth.user?.id) ||
-                  (f.type !== 'IMAGE' && !(kind === 'video' && f.type === 'VIDEO')),
-              )
-            )
-              throw new Error('Исходные изображения недоступны.');
-            if ((sources.length && !supportsReferences(chosen)) || sources.length > referenceLimit(chosen))
-              throw new Error('Количество референсов не поддерживается текущей моделью.');
-            const values = {
-              ...(kind === 'video' ? videoDefaults(chosen) : defaults(chosen.schema.properties?.options)),
-              ...generation.options,
-              ...(kind === 'video' && generation.referenceMode === 'frames'
-                ? {
-                    frameImages: sources.map((source, index) => ({
-                      url: source.path,
-                      type: index === 0 ? 'first_frame' : 'last_frame',
-                    })),
-                  }
-                : {}),
-              model: chosen.reference.model,
-            };
-            // Restore sources after the model switch resets the old reference scope.
-            pendingDraft.current = {
-              key: modelKey(chosen),
-              files: sources,
-              value: {
-                prompt: `${input?.idea ?? generation.prompt}\n\n${kind === 'video' ? 'Ролик не подошёл полностью. Уточните, что изменить.' : 'Последний референс — полученный результат. Исправь его с учётом моих уточнений.'}`,
-                selected: modelKey(chosen),
-                options: values,
-                references: sources,
-                templateVideoReference:
-                  restoredPublicReference(generation.references) || input?.templateVideoReference,
-                shot: input?.shape ? { shape: input.shape } : {},
-                useBrand: false,
-                agentKey,
-                videoTemplate: input?.videoTemplate,
-                videoTemplateMinimum: input?.videoTemplateMinimum || 0,
-                imageTemplateId: input?.templateId || '',
-                imageTemplateText: input?.templateText || '',
-              },
-            };
-            if (modelKey(chosen) !== currentKey)
-              repeatRequest.current = {
-                model: chosen.reference.provider,
-                options: values,
-                task: { prompt: generation.prompt },
-              };
-            setSelected(modelKey(chosen));
-            setNotice(`Параметры восстановлены: ${new Date().toLocaleTimeString('ru-RU')}`);
-            setError('');
-            setFocusPrompt((v) => v + 1);
-          } catch (error) {
-            setError(
-              error instanceof Error
-                ? error.message
-                : 'Не удалось восстановить исходные файлы. Задание не изменено.',
-            );
-          }
-        }}
+        onRepeat={repeatFile}
       >
         {picker && (
           <LibraryPicker

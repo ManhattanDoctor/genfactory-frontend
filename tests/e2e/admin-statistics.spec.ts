@@ -58,7 +58,31 @@ for (const allowed of [false, true]) {
                   intervals: [],
                 },
               ]
-            : [{ coinId: 'RUB', amount: '0', transactionCount: 0, models: [], intervals: [] }],
+            : [
+                {
+                  coinId: 'RUB',
+                  amount: '0',
+                  transactionCount: 0,
+                  models: [],
+                  intervals: [],
+                  dashboard: url.searchParams.has('userId')
+                    ? undefined
+                    : {
+                        registrations: 11,
+                        activeUsers: 4,
+                        starts: 8,
+                        errors: 2,
+                        models: [
+                          {
+                            model: 'vendor/very-long-name-of-a-model-in-the-catalog',
+                            starts: 8,
+                            errors: 2,
+                            amount: '0',
+                          },
+                        ],
+                      },
+                },
+              ],
         });
       }
       if (url.pathname === '/api/userSearch/Anna')
@@ -73,6 +97,10 @@ for (const allowed of [false, true]) {
       return;
     }
     await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
+    const overview = page.getByRole('region', { name: 'Сводка за период' });
+    await expect(overview.locator('dd')).toHaveText(['11', '4', '8', '2']);
+    await expect(overview.getByText('Регистрации', { exact: true })).toBeVisible();
+    await expect(overview.getByText('Маржа')).toHaveCount(0);
     expect(estimateRequests).toHaveLength(0);
     const csv = page.getByRole('button', { name: 'Экспорт в CSV' });
     await expect(csv).toHaveCount(0);
@@ -112,6 +140,7 @@ for (const allowed of [false, true]) {
     await page.getByRole('combobox', { name: 'Пользователь' }).fill('Anna');
     await page.getByRole('option', { name: /Anna/ }).click();
     await expect.poll(() => reports.at(-1)?.get('userId')).toBe('14');
+    await expect(overview).toHaveCount(0);
     await mode.selectOption('group');
     const group = page.getByRole('combobox', { name: 'Команда', exact: true });
     await group.fill('студ');
@@ -159,7 +188,7 @@ for (const allowed of [false, true]) {
     const [download] = await Promise.all([page.waitForEvent('download'), csv.click()]);
     expect(download.suggestedFilename()).toBe('genfactory-group-19-2026-11-25_2026-12-05.csv');
     const contents = await readFile((await download.path())!, 'utf8');
-    expect(contents).toContain('"По моделям";"";"Без разбивки";"12,345";"GF";""');
+    expect(contents).toContain('"По моделям";"";"Без разбивки";"12,345";"RUB";""');
     const emptyResult = page.waitForResponse((response) =>
       decodeURIComponent(new URL(response.url()).pathname).endsWith('/groups/несуществующая'),
     );
@@ -258,3 +287,117 @@ for (const width of [390, 1440]) {
     expect(reads).toBe(2);
   });
 }
+
+test('management dashboard shows model margins and unknown costs on desktop and mobile', async ({ page }) => {
+  await mockSession(page, 'admin-dashboard');
+  await page.routeWebSocket('**/socket.io/**', () => {});
+  await mockApi(page, (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/genfactory/api/session')
+      return route.fulfill({
+        json: {
+          user: { id: 8 },
+          balances: {},
+          groups: [],
+          resources: {
+            gnosis: [
+              { name: 'payment-transaction', scopes: ['list'] },
+              { name: 'billing-rule', scopes: ['read'] },
+            ],
+            genfactory: [],
+          },
+        },
+      });
+    if (path.endsWith('/paymentTransaction/statistics'))
+      return route.fulfill({
+        json: [
+          {
+            coinId: 'RUB',
+            amount: '1500',
+            transactionCount: 2,
+            models: [],
+            intervals: [
+              { date: '2026-12-01T00:00:00Z', amount: '500', transactionCount: 1 },
+              { date: '2026-12-02T00:00:00Z', amount: '1000', transactionCount: 1 },
+            ],
+            providerCost: '1200.5012',
+            dashboard: {
+              registrations: 3,
+              activeUsers: 1,
+              starts: 3,
+              errors: 1,
+              models: [
+                {
+                  model: 'vendor/long-model-name-without-spaces-2026',
+                  starts: 2,
+                  errors: 0,
+                  amount: '1500',
+                  providerCost: '1200.5012',
+                  marginPercent: '20.00',
+                },
+                {
+                  model: 'other',
+                  starts: 1,
+                  errors: 1,
+                  amount: '0',
+                  providerCost: null,
+                  marginPercent: null,
+                },
+              ],
+            },
+          },
+        ],
+      });
+    return route.fulfill({ json: { items: [], pages: 0, total: 0 } });
+  });
+  await page.goto('/admin/statistics');
+  await expect(page.getByText('12,01 ₽', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'По моделям' })).toHaveCount(0);
+  await expect(page.locator('.statistics-panel')).not.toContainText('GF');
+  await expect(page.locator('.statistics-facts').getByText('15,00 ₽').first()).toBeVisible();
+  await expect(page.getByRole('columnheader', { name: 'Потрачено, ₽' })).toBeVisible();
+  const table = page.getByRole('table', { name: 'По моделям' });
+  await expect(table.getByRole('row').nth(1).locator('td')).toHaveText(['2', '0', '15,00', '12,01', '20%']);
+  await expect(table.getByRole('row').nth(2)).toContainText('Нет полных данных');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    const summary = page.getByRole('region', { name: 'Сводка за период' });
+    for (const side of ['top', 'bottom']) {
+      await expect(summary).toHaveCSS(`border-${side}-width`, '1px');
+      await expect(summary).toHaveCSS(`padding-${side}`, '16px');
+    }
+    const chart = await page.locator('article .statistics-axis').boundingBox();
+    const box = await summary.boundingBox();
+    const totals = await page.locator('article .statistics-chart > dl[aria-live]').boundingBox();
+    expect(box!.y - chart!.y - chart!.height).toBeGreaterThanOrEqual(16);
+    expect(totals!.y - box!.y - box!.height).toBeGreaterThanOrEqual(16);
+    expect((await table.boundingBox())!.y - totals!.y - totals!.height).toBeGreaterThanOrEqual(16);
+    const region = page.getByRole('region', { name: 'Показатели моделей' });
+    await region.focus();
+    await expect(region).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const styles = await page.locator('.statistics-facts dt:first-child').evaluateAll((nodes) =>
+      nodes.map((node) => {
+        const css = getComputedStyle(node);
+        return [
+          css.fontFamily,
+          css.fontSize,
+          css.fontWeight,
+          css.lineHeight,
+          css.letterSpacing,
+          css.color,
+          css.padding,
+          css.textAlign,
+        ].join('|');
+      }),
+    );
+    expect(styles.length).toBeGreaterThan(4);
+    expect(new Set(styles).size).toBe(1);
+    expect(await region.evaluate((node) => node.scrollWidth <= node.clientWidth)).toBe(true);
+    await region.evaluate((node) => {
+      node.blur();
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    });
+    await page.screenshot({ path: test.info().outputPath('overview-' + width + '.png'), fullPage: true });
+  }
+});

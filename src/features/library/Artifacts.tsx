@@ -2,6 +2,7 @@ import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import { Masonry } from '../../components/Masonry';
 import { groupBy } from 'lodash';
+import { ArtifactFilters, type IArtifactFilters } from './ArtifactFilters';
 import { LibrarySearch } from '../../components/LibrarySearch';
 import { previewCardStyle } from '../../components/previewCardStyle';
 import { AssetCardSkeleton, Skeleton } from '../../components/Skeleton';
@@ -9,7 +10,7 @@ import { downloadFile } from '../../lib/files';
 import { Fragment, useEffect, useRef, useState, type ReactElement } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, LayoutGrid, List, MessageCircle } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LayoutGrid, List, MessageCircle, SlidersHorizontal } from 'lucide-react';
 import { api, getSession } from '../../lib/api';
 import type { ArtifactType, IFileArtifact, IConversationArtifact, IGnosisFile } from '../../lib/types';
 import { useAuth } from '../auth/AuthProvider';
@@ -97,6 +98,15 @@ export function Artifacts(): ReactElement {
   }
   const [view, setView] = useState<'grid' | 'list' | 'chat'>('grid');
   const type: ArtifactType | undefined = view === 'chat' ? 'CONVERSATION' : undefined;
+  const [filters, setFilters] = useState<IArtifactFilters>({});
+  const [filterOpen, setFilterOpen] = useState(false);
+  const filtered = Object.values(filters).some(Boolean);
+  function applyFilters(value: IArtifactFilters): void {
+    setFilters(value);
+    if (view === 'chat' && (value.fileType || value.model)) setView('grid');
+    setPage(0);
+    setFilterOpen(false);
+  }
   const [search, setSearch] = useState('');
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(0);
@@ -106,6 +116,8 @@ export function Artifacts(): ReactElement {
   const openRequest = useRef(0);
   useEffect(() => {
     setPage(0);
+    setFilters({});
+    setFilterOpen(false);
     setPreview(undefined);
     setEditing(undefined);
     setActing(undefined);
@@ -124,13 +136,26 @@ export function Artifacts(): ReactElement {
     return () => clearTimeout(timer);
   }, [search, query]);
   const list = useQuery({
-    queryKey: ['artifacts', user?.id, type, query, page],
+    queryKey: ['artifacts', user?.id, type, query, page, filters],
     enabled: !!user && !!session,
-    queryFn: ({ signal }) =>
-      api.artifacts(
-        { pageIndex: page, pageSize: 24, search: query, conditions: type ? { type } : undefined },
+    queryFn: ({ signal }) => {
+      // Match the local calendar days used by historyDay, including daylight saving changes.
+      const from = filters.from ? new Date(filters.from + 'T00:00:00') : undefined;
+      const to = filters.to ? new Date(filters.to + 'T00:00:00') : undefined;
+      if (to) to.setDate(to.getDate() + 1);
+      return api.artifacts(
+        {
+          pageIndex: page,
+          pageSize: 24,
+          search: query,
+          from,
+          to,
+          model: filters.model,
+          conditions: type || filters.fileType ? { type, fileType: filters.fileType } : undefined,
+        },
         signal,
-      ),
+      );
+    },
   });
   useEffect(() => {
     if (list.data && page > 0 && page >= list.data.pages) setPage(Math.max(0, list.data.pages - 1));
@@ -175,6 +200,16 @@ export function Artifacts(): ReactElement {
               )}
             </div>
             <div className="chips" aria-label="Тип записей истории">
+              <button
+                type="button"
+                className={`chip ${filtered ? 'active' : ''}`}
+                aria-label="Фильтры"
+                aria-haspopup="dialog"
+                aria-expanded={filterOpen}
+                onClick={() => setFilterOpen(true)}
+              >
+                <SlidersHorizontal size={18} aria-hidden="true" />
+              </button>
               {(
                 [
                   { value: 'grid', name: 'Сетка', icon: LayoutGrid },
@@ -188,6 +223,7 @@ export function Artifacts(): ReactElement {
                   aria-label={item.name}
                   aria-pressed={view === item.value}
                   onClick={() => {
+                    if (item.value === 'chat') setFilters({ from: filters.from, to: filters.to });
                     setView(item.value);
                     setPage(0);
                   }}
@@ -197,6 +233,9 @@ export function Artifacts(): ReactElement {
               ))}
             </div>
           </div>
+          {filterOpen && (
+            <ArtifactFilters value={filters} onApply={applyFilters} onClose={() => setFilterOpen(false)} />
+          )}
           {list.error && (
             <LoadError
               title="Не удалось загрузить историю"
@@ -207,7 +246,7 @@ export function Artifacts(): ReactElement {
           {error && <p role="alert">{error}</p>}
           {list.data && !list.data.items.length && (
             <div className="empty-state">
-              <h2>{query ? 'Ничего не найдено' : 'История пока пуста'}</h2>
+              <h2>{query || filtered ? 'Ничего не найдено' : 'История пока пуста'}</h2>
             </div>
           )}
           <div
@@ -256,7 +295,19 @@ export function Artifacts(): ReactElement {
                         disabled={opening === item.id}
                         onOpen={() => void openFile(item)}
                       />
-                      <FileActions file={{ id: item.id, name: item.name, type: item.fileType }} />
+                      <FileActions
+                        file={{ id: item.id, name: item.name, type: item.fileType }}
+                        onRepeat={
+                          item.generation &&
+                          !item.generation.maskFileId &&
+                          (item.fileType === 'IMAGE' || item.fileType === 'VIDEO')
+                            ? () =>
+                                navigate(item.fileType === 'IMAGE' ? '/image' : '/video', {
+                                  state: { userId: user.id, repeatFileId: item.id },
+                                })
+                            : undefined
+                        }
+                      />
                     </article>
                   ) : (
                     <ConversationCard

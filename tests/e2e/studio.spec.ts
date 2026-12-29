@@ -12272,3 +12272,210 @@ for (const path of ['/image', '/video', '/chat']) {
     });
   }
 }
+
+for (const path of ['/video', '/chat']) {
+  test('Veo reference duration on ' + path, async ({ page }) => {
+    const state = await mockApi(page);
+    const model = structuredClone(catalog.find((m) => m.reference.model === 'bytedance/seedance-2.5')!);
+    model.name = 'Veo 3.1';
+    model.reference.model = 'google/veo-3.1';
+    const { task, options } = model.schema.properties!;
+    task.properties!.referenceMode = { type: 'string', enum: ['frames', 'references'] };
+    options['x-videoInput'] = { referenceDurations: [8] };
+    options.properties!.model = {
+      type: 'string',
+      enum: [model.reference.model],
+      default: model.reference.model,
+    };
+    options.properties!.duration = { type: 'integer', enum: [4, 6, 8], default: 6 };
+    options.properties!.inputReferences = {
+      type: 'array',
+      maxItems: 3,
+      items: { type: 'object', properties: { url: { type: 'string' }, type: { const: 'image' } } },
+    };
+    await page.route('**/api/aimodels?*', (route) => {
+      const url = route.request().url();
+      const provider = catalogProvider(new URL(url));
+      if (provider !== 'OPEN_ROUTER_VIDEO' && provider !== 'OPEN_ROUTER_CONVERSATION')
+        return route.fallback();
+      return route.fulfill({
+        json: catalogResponse(url, provider === 'OPEN_ROUTER_VIDEO' ? [model] : [agent]),
+      });
+    });
+    const chat = path === '/chat';
+    await page.goto(path);
+    if (chat) await page.getByRole('button', { name: 'Видео', exact: true }).click();
+    const settings = page.locator('.image-aspect-trigger');
+    const group = page.getByRole('group', { name: 'Длительность', exact: true });
+    const four = group.getByRole('radio', { name: '4 с', exact: true });
+    const eight = group.getByRole('radio', { name: '8 с', exact: true });
+    const attach = async (): Promise<void> => {
+      await page
+        .getByRole('button', {
+          name: chat ? 'Добавить файл' : /^Добавить (кадр|фото или видео)$/,
+          exact: true,
+        })
+        .click();
+      await selectLibraryFile(page, 'Test result');
+    };
+    await settings.click();
+    await four.locator('..').click();
+    await page.keyboard.press('Escape');
+    await attach();
+    await settings.click();
+    for (const width of [1440, 390]) {
+      await page.setViewportSize({ width, height: 900 });
+      await expect(group).toBeInViewport();
+      await expect(group.getByRole('radio')).toHaveCount(1);
+      await expect(eight).toBeChecked();
+      await expect(eight).toBeDisabled();
+    }
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Убрать Test result', exact: true }).click();
+    await settings.click();
+    await expect(group.getByRole('radio')).toHaveCount(3);
+    await expect(four).toBeChecked();
+    await page.keyboard.press('Escape');
+    await attach();
+    if (chat) {
+      await page.locator('#cw-draft').fill('Оживи фото');
+      await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+      await expect.poll(() => state.sends.length).toBe(1);
+      expect(state.sends[0].settings.tools[0].settings.options.duration).toBe(8);
+    } else {
+      await submit(page, 'Оживи фото', 'video');
+      await expect.poll(() => state.tasks.length).toBe(1);
+      expect(state.tasks[0].task.referenceMode).toBe('references');
+      expect(state.tasks[0].options.duration).toBe(8);
+    }
+  });
+}
+
+test('artifact filters combine search, local days, model and file type before paging', async ({
+  page,
+}, testInfo) => {
+  await mockApi(page);
+  const requests: URLSearchParams[] = [];
+  await page.route('**/api/artifact?*', (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    requests.push(params);
+    return route.fulfill({
+      json: { ...pagination([]), pageIndex: Number(params.get('pageIndex')), pages: 2, total: 25 },
+    });
+  });
+  await page.goto('/artifacts');
+  await page.getByRole('textbox', { name: 'Поиск по истории' }).fill('чашка');
+  await expect.poll(() => requests.at(-1)?.get('search')).toBe('чашка');
+  await page.getByRole('button', { name: 'Следующая страница' }).click();
+  await expect.poll(() => requests.at(-1)?.get('pageIndex')).toBe('1');
+  const open = page.getByRole('button', { name: 'Фильтры', exact: true });
+  await open.click();
+  const dialog = page.getByRole('dialog', { name: 'Фильтры' });
+  await dialog.getByLabel('Дата начала').fill('2026-12-12');
+  await dialog.getByLabel('Дата окончания').fill('2026-12-12');
+  await dialog.getByLabel('Тип файла').selectOption('VIDEO');
+  await dialog.getByLabel('Модель').fill('Veo 3.1');
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    await expect(dialog.getByRole('button', { name: 'Применить' })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    await page.screenshot({ path: testInfo.outputPath('filters-' + width + '.png') });
+  }
+  await dialog.getByRole('button', { name: 'Применить' }).click();
+  await expect.poll(() => requests.at(-1)?.get('model')).toBe('Veo 3.1');
+  const [from, to] = await page.evaluate(() => [12, 13].map((day) => new Date(2026, 11, day).toISOString()));
+  expect(Object.fromEntries(requests.at(-1)!)).toMatchObject({
+    pageIndex: '0',
+    search: 'чашка',
+    from,
+    to,
+    conditions: JSON.stringify({ fileType: 'VIDEO' }),
+  });
+  await open.click();
+  await dialog.getByRole('button', { name: 'Сбросить' }).click();
+  await expect(open).not.toHaveClass(/active/);
+  const search = page.getByRole('textbox', { name: 'Поиск по истории' });
+  await expect(search).toHaveValue('чашка');
+  await search.fill('кувшин');
+  await expect.poll(() => requests.at(-1)?.get('search')).toBe('кувшин');
+  expect(requests.at(-1)?.has('model')).toBe(false);
+  for (const key of ['from', 'to', 'conditions']) expect(requests.at(-1)?.has(key)).toBe(false);
+});
+
+for (const kind of ['IMAGE', 'VIDEO'] as const) {
+  test(
+    'artifact repeat opens editable ' + kind + ' with original sources and no automatic charge',
+    async ({ page }, testInfo) => {
+      const state = await mockApi(page);
+      const video = kind === 'VIDEO';
+      if (video) await page.setViewportSize({ width: 390, height: 844 });
+      const model = catalog.find((item) => item.reference.provider === 'OPEN_ROUTER_' + kind)!;
+      const generation = {
+        model: model.reference,
+        prompt: 'Керамическая чашка на столе',
+        options: video ? { duration: 8 } : { resolution: '2K' },
+      };
+      const result = {
+        ...file,
+        id: 21,
+        name: 'Чашка',
+        type: kind,
+        mime: video ? 'video/mp4' : 'image/png',
+        origin: { kind: 'GENERATION', sourceFileIds: [12], generation },
+      };
+      await page.route('**/api/file/21', (route) => route.fulfill({ json: result }));
+      await page.route('**/api/artifact?*', (route) =>
+        route.fulfill({
+          json: pagination([
+            { ...result, type: 'FILE', fileType: kind, activityDate: file.createdDate, generation },
+          ]),
+        }),
+      );
+      await page.goto('/artifacts');
+      await page.getByLabel('Действия с «Чашка»', { exact: true }).click();
+      await page.getByRole('button', { name: 'Переделать Чашка', exact: true }).click();
+      const draft = page.locator(video ? '#vd-draft' : '#img-draft');
+      await expect(draft).toHaveValue(generation.prompt);
+      await expect(page.getByRole('button', { name: 'Убрать Test result', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Убрать Чашка', exact: true })).toHaveCount(0);
+      await expect(draft).toBeEditable();
+      await page.locator('.img-dock').screenshot({ path: testInfo.outputPath('repeat-' + kind + '.png') });
+      await draft.fill('Чашка в солнечном свете');
+      await expect.poll(() => page.evaluate(() => history.state?.usr?.repeatFileId)).toBeUndefined();
+      await page.reload();
+      await expect(draft).toHaveValue('Чашка в солнечном свете');
+      expect(state.tasks).toHaveLength(0);
+      expect(state.sends).toHaveLength(0);
+      await submit(page, 'Чашка в солнечном свете', kind.toLowerCase());
+      await expect.poll(() => state.tasks.length).toBe(1);
+      expect(state.tasks[0].options).toMatchObject({ ...generation.options, model: model.reference.model });
+      expect(state.tasks[0].task.references).toEqual([{ type: 'FILE', id: 12 }]);
+    },
+  );
+}
+test('artifact repeat refuses a missing original without a paid request', async ({ page }) => {
+  const state = await mockApi(page);
+  const generation = {
+    model: catalog.find((item) => item.reference.provider === 'OPEN_ROUTER_IMAGE')!.reference,
+    prompt: 'Оживить фото',
+    options: {},
+  };
+  const result = { ...file, origin: { kind: 'GENERATION', sourceFileIds: [41], generation } };
+  await page.route('**/api/file/12', (route) => route.fulfill({ json: result }));
+  await page.route('**/api/file/41', (route) =>
+    route.fulfill({ status: 404, json: { code: 'FILE_NOT_FOUND' } }),
+  );
+  await page.route('**/api/artifact?*', (route) =>
+    route.fulfill({
+      json: pagination([
+        { ...result, type: 'FILE', fileType: 'IMAGE', activityDate: file.createdDate, generation },
+      ]),
+    }),
+  );
+  await page.goto('/artifacts');
+  await page.getByLabel('Действия с «Test result»', { exact: true }).click();
+  await page.getByRole('button', { name: 'Переделать Test result', exact: true }).click();
+  await expect(page.getByRole('alert').first()).toBeVisible();
+  await expect(page.locator('#img-draft')).toHaveValue('');
+  expect(state.tasks).toHaveLength(0);
+});

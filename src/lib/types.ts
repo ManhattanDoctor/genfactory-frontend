@@ -368,6 +368,9 @@ export interface IArtifactListRequest {
   pageIndex: number;
   pageSize: number;
   search?: string;
-  conditions?: { type?: ArtifactType };
+  from?: Date;
+  to?: Date;
+  model?: string;
+  conditions?: { type?: ArtifactType; fileType?: IFileArtifact['fileType'] };
   sort?: { activityDate: boolean };
 }

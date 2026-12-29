@@ -201,6 +201,10 @@ it('uses catalog rules for an unfamiliar video model without changing its durati
     referenceDurations: [5, 9],
   };
   const policy = new VideoInputPolicy(model);
+  expect(policy.referenceTiming(0, 8)).toBeUndefined();
+  expect(policy.referenceTiming(1, 8, 'frames')).toBeUndefined();
+  expect(policy.referenceTiming(1, 8)).toEqual({ values: [5, 9], duration: 5 });
+  expect(policy.referenceTiming(2, 9)?.duration).toBe(9);
   expect(policy.supportsAutoRatio).toBe(true);
   expect(policy.omitRatio('auto', 1)).toBe(true);
   expect(policy.omitRatio('16:9', 1, 'references')).toBe(false);
@@ -215,6 +219,7 @@ it('uses catalog rules for an unfamiliar video model without changing its durati
 
 it('does not advertise automatic ratios or a crop warning without a catalog rule', () => {
   const policy = new VideoInputPolicy(seedance);
+  expect(policy.referenceTiming(1, 4)).toBeUndefined();
   expect(policy.supportsAutoRatio).toBe(false);
   expect(policy.photoHint()).toBeUndefined();
   expect(policy.durationError({ inputReferences: [{}], duration: 3 })).toBeUndefined();

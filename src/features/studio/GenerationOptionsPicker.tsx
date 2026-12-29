@@ -26,6 +26,7 @@ export function GenerationOptionsPicker({
   kind,
   options,
   editing,
+  referenceDurations,
   referenceRatio,
   describe,
   shape,
@@ -37,6 +38,7 @@ export function GenerationOptionsPicker({
   kind: MediaKind;
   options: Record<string, unknown>;
   editing?: VideoEditingControl;
+  referenceDurations?: number[];
   referenceRatio: boolean;
   describe: boolean;
   shape: string;
@@ -57,7 +59,9 @@ export function GenerationOptionsPicker({
   const qualityKey = qualityKeyFor(model, kind);
   const quality = modelQuality(model, kind, options[qualityKey]);
   const video = kind === 'video';
-  const durations = [...new Set(choices(fields.duration, [4, 6, 8, 10, 15]))].sort((a, b) => a - b);
+  const durations = [...new Set(referenceDurations ?? choices(fields.duration, [4, 6, 8, 10, 15]))].sort(
+    (a, b) => a - b,
+  );
   const duration = Number(options.duration ?? fields.duration?.default);
   const selectedDuration = durations.includes(duration) ? duration : durations[0];
   const audio = choices(fields.generateAudio, [false, true]);
@@ -159,14 +163,14 @@ export function GenerationOptionsPicker({
               )}
               {video &&
                 !editing?.active &&
-                durations.length > 1 &&
+                (durations.length > 1 || (durations.length === 1 && !!referenceDurations)) &&
                 (durations.length <= 4 ? (
                   <GenerationOptionTiles
                     title="Длительность"
                     field="duration"
                     values={durations.map(String)}
                     value={String(selectedDuration)}
-                    disabled={disabled}
+                    disabled={disabled || durations.length === 1}
                     compact
                     onChange={(value) => onChange('duration', Number(value))}
                   />

@@ -425,19 +425,25 @@ export function ContentStudio(): ReactElement {
     soundOptions,
     effectiveSound,
   } = controls;
-  const duration = durationOverride || controls.defaults.duration;
-  const photoHint =
-    mode === 'video' && !writer && model
-      ? attachments.some((item) => item.type.startsWith('image/'))
-        ? new VideoInputPolicy(model).photoHint()
-        : !attachments.length &&
-            !publicReference &&
-            work.thread.messages.data?.items.some((message) =>
-              message.files?.some((file) => file.type === 'IMAGE'),
-            )
-          ? new VideoInputPolicy(model).photoHint(true)
-          : undefined
-      : undefined;
+  const preferredDuration = durationOverride || controls.defaults.duration;
+  const videoPolicy = mode === 'video' && !writer && model ? new VideoInputPolicy(model) : undefined;
+  const referenceTiming = videoPolicy?.referenceTiming(
+    attachments.length + (publicReference ? 1 : 0),
+    preferredDuration,
+    attachments.some((item) => item.slot) ? 'frames' : undefined,
+  );
+  const duration = referenceTiming?.duration ?? preferredDuration;
+  const photoHint = videoPolicy
+    ? attachments.some((item) => item.type.startsWith('image/'))
+      ? videoPolicy.photoHint()
+      : !attachments.length &&
+          !publicReference &&
+          work.thread.messages.data?.items.some((message) =>
+            message.files?.some((file) => file.type === 'IMAGE'),
+          )
+        ? videoPolicy.photoHint(true)
+        : undefined
+    : undefined;
   useEffect(() => {
     if (mode === 'video') setDraft((value) => syncTemplateDuration(value, duration));
   }, [mode, duration]);
@@ -1430,6 +1436,7 @@ export function ContentStudio(): ReactElement {
       kind={mode}
       model={model}
       disabled={editorBusy}
+      referenceDurations={referenceTiming?.values}
       referenceRatio={referenceRatio}
       describe={!attachments.length && !publicReference && !currentTemplate}
       options={{

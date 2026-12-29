@@ -1,5 +1,6 @@
+import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { LoadError } from '../../components/LoadError';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 interface Checkout {
   render(id: string): Promise<void>;
@@ -8,6 +9,9 @@ interface Checkout {
 type WidgetConstructor = new (options: {
   confirmation_token: string;
   return_url: string;
+  customization: {
+    colors: { background: string; control_primary: string; control_primary_content: string };
+  };
   error_callback: () => void;
 }) => Checkout;
 
@@ -36,39 +40,67 @@ function loadWidget() {
 
 export function PaymentWidget({ token, orderId }: { token: string; orderId: string }) {
   const id = 'payment-' + useId().replace(/[^a-zA-Z0-9_-]/g, '');
-  const [failed, setFailed] = useState(false);
+  const container = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState<'loading' | 'ready' | 'failed'>('loading');
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
+    const element = container.current!;
     let active = true;
+    setState('loading');
+    let timer: number | undefined;
+    // The widget adjusts its height several times while loading payment methods.
+    const observer = new ResizeObserver(() => {
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        observer.disconnect();
+        if (active) setState('ready');
+      }, 200);
+    });
     let widget: Checkout | undefined;
     const fail = () => {
-      if (active) setFailed(true);
+      if (!active) return;
+      active = false;
+      observer.disconnect();
+      window.clearTimeout(timer);
+      setState('failed');
     };
     const url = new URL('/account', location.origin);
     url.searchParams.set('payment', orderId);
     void loadWidget()
       .then(async (Widget) => {
         if (!active) return;
-        widget = new Widget({ confirmation_token: token, return_url: url.href, error_callback: fail });
+        const theme = getComputedStyle(element);
+        widget = new Widget({
+          confirmation_token: token,
+          return_url: url.href,
+          error_callback: fail,
+          customization: {
+            colors: {
+              background: theme.getPropertyValue('--raised').trim(),
+              control_primary: theme.getPropertyValue('--gf-accent').trim(),
+              control_primary_content: theme.getPropertyValue('--gf-accent-ink').trim(),
+            },
+          },
+        });
         await widget.render(id);
+        if (active) observer.observe(element);
       })
       .catch(fail);
     return () => {
       active = false;
+      observer.disconnect();
+      window.clearTimeout(timer);
       widget?.destroy();
     };
   }, [id, token, orderId, attempt]);
   return (
     <>
-      <div id={id} />
-      {failed && (
-        <LoadError
-          title="Не удалось открыть форму ЮKassa"
-          onRetry={() => {
-            setFailed(false);
-            setAttempt(attempt + 1);
-          }}
-        />
+      <div className="payment-widget" data-state={state}>
+        <div ref={container} id={id} />
+      </div>
+      {state === 'loading' && <LoadingIndicator centered label="Загружаем форму оплаты" />}
+      {state === 'failed' && (
+        <LoadError title="Не удалось открыть форму ЮKassa" onRetry={() => setAttempt(attempt + 1)} />
       )}
     </>
   );

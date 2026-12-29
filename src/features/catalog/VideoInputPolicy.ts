@@ -61,6 +61,17 @@ export class VideoInputPolicy {
     return (value === 'auto' && this.supportsAutoRatio) || this.followsFrameRatio(count, mode);
   }
 
+  referenceTiming(
+    count: number,
+    selected: unknown,
+    mode = this.mode(count),
+  ): { values: number[]; duration: number } | undefined {
+    const values = this.rules.referenceDurations;
+    if (!count || mode !== 'references' || !values?.length) return;
+    const duration = Number(selected);
+    return { values, duration: values.includes(duration) ? duration : values[0] };
+  }
+
   durationError(options: Record<string, unknown>): string | undefined {
     const durations = this.rules.referenceDurations;
     if (!Array.isArray(options.inputReferences) || !options.inputReferences.length || !durations?.length)

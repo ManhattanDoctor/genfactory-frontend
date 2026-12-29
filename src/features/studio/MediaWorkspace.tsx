@@ -96,6 +96,7 @@ export function MediaWorkspace({
   references,
   editing,
   referenceMode,
+  referenceDurations,
   templateReference,
   onRemoveTemplateReference,
   conversation,
@@ -139,6 +140,7 @@ export function MediaWorkspace({
   references: IGnosisFile[];
   editing?: VideoEditingControl;
   referenceMode?: VideoReferenceMode;
+  referenceDurations?: number[];
   templateReference?: TemplatePublicReference;
   onRemoveTemplateReference?: () => void;
   conversation?: IConversation;
@@ -907,6 +909,7 @@ export function MediaWorkspace({
                 options={options}
                 disabled={busy}
                 editing={editing}
+                referenceDurations={referenceDurations}
                 referenceRatio={referenceRatio}
                 describe={!references.length && !templateReference && !templateCard && !selected}
                 shape={shape}

@@ -992,3 +992,79 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
+
+.statistics-summary {
+  margin-top: var(--space-4);
+  padding-block: var(--space-4);
+  border-block: var(--modal-divider);
+  font-variant-numeric: tabular-nums;
+}
+.statistics-summary > .statistics-facts {
+  margin-top: 0;
+}
+.statistics-currency:has(> .statistics-models) {
+  margin-top: var(--space-4);
+}
+.statistics-models {
+  min-width: 0;
+  overflow-x: auto;
+}
+.statistics-models table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: right;
+}
+.statistics-models :is(th, td) {
+  padding: 14px 8px;
+  white-space: nowrap;
+}
+.statistics-models th {
+  font-weight: inherit;
+}
+.statistics-models thead,
+.statistics-models td::before {
+  font-size: 14px;
+  line-height: 20px;
+  color: var(--gf-text-2);
+}
+.statistics-models tbody tr {
+  border-top: var(--modal-divider);
+}
+.statistics-models th:first-child {
+  text-align: left;
+  min-width: 9rem;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@container (max-width: 700px) {
+  .statistics-models thead {
+    position: absolute;
+    clip-path: inset(50%);
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+  }
+  .statistics-models :is(table, tbody, tr) {
+    display: block;
+  }
+  .statistics-models th[scope='row'] {
+    display: block;
+    padding: 12px 0 6px;
+    font-weight: 600;
+  }
+  .statistics-models td {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    padding: 4px 0;
+  }
+  .statistics-models td::before {
+    content: attr(data-label);
+    flex-shrink: 0;
+  }
+  .statistics-models td:last-child {
+    padding-bottom: 12px;
+  }
+}

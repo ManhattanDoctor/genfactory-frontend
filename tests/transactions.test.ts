@@ -60,6 +60,12 @@ describe('balance amounts and attribution', () => {
     expect(transactionTitle({ ...payment, details: { model: 'OPEN_ROUTER_VIDEO' } })).toBe('Создание видео');
     expect(transactionTitle(payment)).toBe('Изображение');
   });
+  it('rounds provider costs to kopecks and preserves the requested unit below one kopeck', () => {
+    expect(transactionAmount('14469.39', 'RUB', false, '')).toBe('144,69');
+    expect(transactionAmount('31558.92', 'RUB', false, '₽')).toBe('315,59 ₽');
+    expect(transactionAmount('0.2', 'RUB', false, '')).toBe('< 0,01');
+    expect(transactionAmount('0.2', 'RUB', false, '₽')).toBe('< 0,01 ₽');
+  });
   it('keeps every decimal digit in exact amounts and rounds only the summary', () => {
     expect(transactionAmount('1590.45000000000004', 'RUB')).toBe('15,90 GF');
     expect(transactionAmount('1590.45000000000004', 'RUB', true)).toBe('15,9045000000000004 GF');

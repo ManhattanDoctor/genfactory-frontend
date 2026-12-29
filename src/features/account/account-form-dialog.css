@@ -60,3 +60,24 @@
   height: var(--control-height);
   text-overflow: ellipsis;
 }
+
+.account-form-dialog[open]:has(.amount-presets, .payment-widget) {
+  display: flex;
+  flex-direction: column;
+  height: 490px;
+}
+.account-form-dialog:has(.amount-presets) .file-form {
+  flex: 1 0 auto;
+  align-content: space-evenly;
+}
+.payment-widget {
+  flex: none;
+}
+.payment-widget:not([data-state='ready']) {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+}
+.payment-widget + .loading-region {
+  flex: 1;
+}

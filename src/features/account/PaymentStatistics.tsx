@@ -1,3 +1,4 @@
+import { StatisticsDashboard, StatisticsModels } from '../admin/StatisticsDashboard';
 import { ListEmpty } from '../../components/ListEmpty';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
@@ -24,6 +25,10 @@ import {
 } from './statisticsPeriod';
 import { transactionAmount } from './transactions';
 
+function statisticsAmount(value: string, coinId: string, management: boolean): string {
+  return transactionAmount(value, coinId, false, management && coinId === 'RUB' ? '₽' : undefined);
+}
+
 function SpendingChartSkeleton() {
   return (
     <div role="status" aria-label="Загружаем аналитику…">
@@ -44,7 +49,18 @@ function SpendingChartSkeleton() {
   );
 }
 
-function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; period: TimePeriod }) {
+function SpendingChart({
+  item,
+  period,
+  management,
+  children,
+}: {
+  children?: ReactNode;
+  management: boolean;
+  item: PaymentTransactionStatistics;
+  period: TimePeriod;
+}) {
+  const amount = (value: string) => statisticsAmount(value, item.coinId, management);
   const options: Intl.DateTimeFormatOptions =
     period === TimePeriod.DAY
       ? { hour: '2-digit', minute: '2-digit' }
@@ -64,7 +80,7 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
           <div className="statistics-bars" role="group" aria-label="Расход по времени">
             {item.intervals.map((row, i) => {
               const label = formatDate(new Date(row.date), options);
-              const title = label + ' · ' + transactionAmount(row.amount, item.coinId);
+              const title = label + ' · ' + amount(row.amount);
               return (
                 <button
                   type="button"
@@ -86,30 +102,33 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
           </div>
         </>
       )}
+      {children}
       <dl className="transaction-facts statistics-facts" aria-live="polite">
         <div>
           <dt>Списано</dt>
-          <dd>{transactionAmount(item.charged ?? item.amount, item.coinId)}</dd>
+          <dd>{amount(item.charged ?? item.amount)}</dd>
         </div>
         <div>
           <dt>Возвращено</dt>
-          <dd>{transactionAmount(item.refunded ?? '0', item.coinId)}</dd>
+          <dd>{amount(item.refunded ?? '0')}</dd>
         </div>
         <div>
           <dt>Потрачено всего</dt>
-          <dd>{transactionAmount(item.amount, item.coinId)}</dd>
+          <dd>{amount(item.amount)}</dd>
         </div>
         <div>
           <dt>Списаний всего</dt>
           <dd>{formatNumber(item.transactionCount)}</dd>
         </div>
-        {item.providerCost !== undefined && (
+        {management && item.providerCost !== undefined && (
           <div>
             <dt>Расходы поставщика по списаниям</dt>
             <dd>
               {item.providerCost === null
                 ? 'Нет полных данных'
-                : transactionAmount(item.providerCost, item.coinId, true)}
+                : item.coinId === 'RUB'
+                  ? amount(item.providerCost)
+                  : transactionAmount(item.providerCost, item.coinId, true)}
             </dd>
           </div>
         )}
@@ -117,7 +136,7 @@ function SpendingChart({ item, period }: { item: PaymentTransactionStatistics; p
           <>
             <div>
               <dt>Потрачено</dt>
-              <dd>{transactionAmount(point.amount, item.coinId)}</dd>
+              <dd>{amount(point.amount)}</dd>
             </div>
             <div>
               <dt>Списаний</dt>
@@ -196,6 +215,10 @@ export function PaymentStatistics({
       : queryClient.getQueryData<PaymentTransactionStatistics[]>([...reportKey, undefined]);
   const reports =
     query.data?.filter((item) => item.transactionCount > 0 || /[1-9]/.test(item.refunded ?? '')) ?? [];
+  const dashboard =
+    management && !management.prompt && management.userId === undefined && management.groupId === undefined
+      ? query.data?.find((item) => item.dashboard)?.dashboard
+      : undefined;
   const memberIds = new Set(team?.members?.map((member) => member.userId));
   teamReport?.forEach((item) => item.users?.forEach((member) => memberIds.add(member.userId)));
   if (initiator !== undefined) memberIds.add(initiator);
@@ -257,47 +280,50 @@ export function PaymentStatistics({
         <SpendingChartSkeleton />
       ) : query.isError ? (
         <LoadError title="Не удалось загрузить аналитику" onRetry={() => void query.refetch()} />
-      ) : !reports.length ? (
-        <ListEmpty title="За этот период списаний нет." />
       ) : (
         <>
-          {reports.map((item) => (
+          {!reports.length && <ListEmpty title="За этот период списаний нет." />}
+          {reports.map((item, index) => (
             <article key={item.coinId} className="statistics-currency">
               <SpendingChart
                 key={JSON.stringify([from, to, period, initiator, management?.userId, management?.groupId])}
+                management={!!management}
                 item={item}
                 period={period}
-              />
-              <ul className="statistics-list" aria-label="Расход по моделям">
-                {item.models.map((model) => (
-                  <li key={JSON.stringify(model.reference) ?? 'unknown'}>
-                    <span>
-                      {model.reference
-                        ? modelTitle({ reference: model.reference, name: model.reference.model })
-                        : 'Без разбивки'}
-                    </span>
-                    <b>{transactionAmount(model.amount, item.coinId)}</b>
-                  </li>
-                ))}
-              </ul>
+              >
+                {index === 0 && dashboard && <StatisticsDashboard dashboard={dashboard} />}
+              </SpendingChart>
+              {!(dashboard && item.dashboard) && (
+                <ul className="statistics-list" aria-label="Расход по моделям">
+                  {item.models.map((model) => (
+                    <li key={JSON.stringify(model.reference) ?? 'unknown'}>
+                      <span>
+                        {model.reference
+                          ? modelTitle({ reference: model.reference, name: model.reference.model })
+                          : 'Без разбивки'}
+                      </span>
+                      <b>{statisticsAmount(model.amount, item.coinId, !!management)}</b>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </article>
           ))}
-          {management && (
+          {!reports.length && dashboard && <StatisticsDashboard dashboard={dashboard} />}
+          {dashboard && <StatisticsModels models={dashboard.models} />}
+          {reports.length > 0 && (
             <ModalFooter className="statistics-footer">
               <button
                 type="button"
                 className="button"
+                disabled={query.isFetching}
                 onClick={() =>
-                  exportStatistics(
-                    query.data,
-                    from,
-                    to,
-                    management.groupId !== undefined
-                      ? 'group-' + management.groupId
-                      : management.userId !== undefined
-                        ? 'user-' + management.userId
-                        : 'all',
-                  )
+                  exportStatistics(reports, from, to, {
+                    management: !!management,
+                    groupId: management?.groupId ?? groupId,
+                    userId: management ? management.userId : team ? initiator : userId,
+                    memberName: team ? name : undefined,
+                  })
                 }
               >
                 Экспорт в CSV

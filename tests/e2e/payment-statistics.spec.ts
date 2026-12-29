@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
@@ -13,7 +14,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
     coinId: 'RUB',
     budget: '500',
     member: { userId: 7, role: 'ADMIN' },
-    members: [],
+    members: [{ userId: 14, user: { preferences: { name: '=Иван "А"' } } }],
   };
   const account = {
     user: { id: 7 },
@@ -35,6 +36,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
       data = [
         {
           coinId: 'RUB',
+          providerCost: '100',
           charged: '2090.45000000000004',
           refunded: '500',
           amount: '1590.45000000000004',
@@ -50,7 +52,14 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
             { amount: '590.45000000000004' },
           ],
           ...(path.startsWith('/api/group/')
-            ? { users: [{ userId: 98, amount: '1590.45000000000004', transactionCount: 70267 }] }
+            ? {
+                users: url.searchParams.has('userId')
+                  ? [{ userId: 98, amount: '1590.45000000000004', transactionCount: 70267 }]
+                  : [
+                      { userId: 14, amount: '1000', transactionCount: 1 },
+                      { userId: 98, amount: '590.45000000000004', transactionCount: 70266 },
+                    ],
+              }
             : {}),
         },
       ];
@@ -62,6 +71,20 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   });
   await page.goto('/account#statistics');
   await expect(page.getByText('Без разбивки')).toBeVisible();
+  const csv = page.getByRole('button', { name: 'Экспорт в CSV' });
+  const downloadReport = async (filename: string): Promise<string> => {
+    await csv.scrollIntoViewIfNeeded();
+    await expect(csv).toBeInViewport({ ratio: 1 });
+    const [download] = await Promise.all([page.waitForEvent('download'), csv.click()]);
+    expect(download.suggestedFilename()).toBe(filename);
+    const text = await readFile(await download.path(), 'utf8');
+    expect(text).not.toContain('Расходы поставщика');
+    expect(text).toContain('"Всего";"";"";"15,9045000000000004";"GF";"70267"');
+    return text;
+  };
+  const personal = await downloadReport('genfactory-user-7-2026-12-01_2026-12-31.csv');
+  expect(personal).not.toContain('Участник');
+  expect(personal).toContain('"Возвращено";"";"";"5,00"');
   const viewport = page.viewportSize()!;
   await page.setViewportSize({ width: 320, height: 700 });
   const amount = page.getByRole('list', { name: 'Расход по моделям' }).locator('b').first();
@@ -92,6 +115,14 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect(page.getByText('Без разбивки')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   await expect(page.getByRole('list', { name: 'Расходы участников' })).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const group = await downloadReport('genfactory-group-8-2026-12-01_2026-12-31.csv');
+  expect(group).toContain('"ID участника";"Участник"');
+  expect(group).toContain(`"10,00";"GF";"1";"14";"'=Иван ""А"""`);
+  expect(group).toContain('"5,9045000000000004";"GF";"70266";"98";"Пользователь № 98"');
+  expect(group.split('\r\n').every((row) => row.split(';').length === 8)).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.setViewportSize(viewport);
   const participant = page.getByRole('combobox', { name: 'Участник команды' });
   await participant.selectOption({ label: 'Пользователь № 98' });
   await expect.poll(() => filters.at(-1)?.get('userId')).toBe('98');
@@ -118,6 +149,9 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   expect(columns).toBe(page.viewportSize()!.width <= 780 ? 2 : 4);
   await expect.poll(() => filters.at(-1)?.get('period')).toBe('week');
   expect(filters.at(-1)?.get('userId')).toBe('98');
+  const selected = await downloadReport('genfactory-group-8-user-98-2026-12-07_2026-12-13.csv');
+  expect(selected).toContain('"98";"Пользователь № 98"');
+  expect(selected).not.toContain('Иван');
   await expect(picker.locator('option[value=custom]')).toHaveCount(0);
   await picker.selectOption('day');
   await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
