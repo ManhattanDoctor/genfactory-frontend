@@ -1,10 +1,19 @@
-name: GHCR - Read verified release image
-on: [workflow_dispatch]
+name: GHCR - Verify or version a dev image
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Existing Git tag vX.Y.Z matching the deployed commit (empty for read-only inspection)
+        required: false
+        type: string
+env:
+  IMAGE: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend
 permissions:
   contents: read
   packages: read
 jobs:
   inspect:
+    if: inputs.version == ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,5 +22,20 @@ jobs:
       - name: Verify that demo and latest refer to the same image
         env:
           GHCR_TOKEN: ${{ github.token }}
-          IMAGE: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend
         run: python3 .github/scripts/registry.py inspect
+  version:
+    if: inputs.version != ''
+    runs-on: ubuntu-latest
+    concurrency: ghcr-version
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+      - name: Tag the verified dev image without rebuilding
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: python3 .github/scripts/registry.py version
