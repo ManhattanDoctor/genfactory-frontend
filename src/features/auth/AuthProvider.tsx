@@ -1,3 +1,4 @@
+import { clearOAuthAttempts, saveOAuthAttempt } from './oauthAttempt';
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
 import { getGenfactoryApiUrl } from '../../lib/runtimeConfig';
 import { loginDestination } from '../../app/appRoute';
@@ -139,15 +140,6 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
       const { keycloak } = await api.config();
       const state = crypto.randomUUID();
       const redirectUri = `${location.origin}/auth/callback`;
-      sessionStorage.setItem(
-        'genfactory.oauth',
-        JSON.stringify({
-          state,
-          createdAt: Date.now(),
-          redirectUri,
-          returnTo: loginDestination(destination) ? destination : undefined,
-        }),
-      );
       const url = new URL(
         `${keycloak.url.replace(/\/$/, '')}/realms/${encodeURIComponent(keycloak.realm)}/protocol/openid-connect/auth`,
       );
@@ -159,6 +151,12 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
         state,
         theme: 'genfactory',
       }).toString();
+      saveOAuthAttempt({
+        state,
+        createdAt: Date.now(),
+        redirectUri,
+        returnTo: loginDestination(destination) ? destination : undefined,
+      });
       location.assign(url.href);
     } catch {
       try {
@@ -179,6 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }): ReactElemen
     changeSession(null);
     sessionStorage.removeItem('genfactory.idToken');
     sessionStorage.removeItem('genfactory.oauth');
+    clearOAuthAttempts();
     client.clear();
     // Finish both sessions: a failed API logout must not leave browser SSO active.
     const [config] = await Promise.all([api.config(), api.logout(token?.refresh).catch(() => undefined)]);

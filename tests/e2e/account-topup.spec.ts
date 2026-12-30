@@ -86,6 +86,7 @@ test(
     await pay.click();
     await expect(dialog.getByText('Средства зачислены на ваш баланс.')).toBeVisible();
     expect(orders).toEqual([orders[0], orders[0]]);
+    await expect(dialog).toHaveCount(0, { timeout: 6000 });
     await expect(page.locator('.balance-row')).toContainText('2 700,00');
     await expect.poll(() => page.evaluate(() => sessionStorage.getItem('genfactory.payment.7'))).toBeNull();
   },
@@ -280,6 +281,104 @@ for (const width of [390, 1440]) {
       await expect(page.locator('.bank-challenge')).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Пополнить баланс' })).toBeEnabled();
       expect(orders).toBe(1);
+    },
+  );
+}
+
+for (const width of [390, 1440]) {
+  test(
+    'pending payment explains the delay and can be closed without paying again at ' + width,
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockSession(page, 'topup-pending');
+      await page.routeWebSocket('**/socket.io/**', () => {});
+      const payments: string[] = [];
+      await mockApi(page, (route) => {
+        const req = route.request();
+        const path = new URL(req.url()).pathname;
+        if (path.startsWith('/genfactory/api/payment')) {
+          payments.push(req.method() + ' ' + path);
+          return route.fulfill({ json: { status: 'pending' } });
+        }
+        if (path === '/genfactory/api/session' || path === '/api/init')
+          return route.fulfill({
+            json: {
+              user: { id: 7 },
+              balances: { RUB: '0' },
+              groups: [],
+              isCanTopUp: true,
+              resources: { gnosis: [], genfactory: [] },
+            },
+          });
+        return route.fulfill({ json: path === '/api/task' ? [] : { items: [], pages: 0, total: 0 } });
+      });
+      await page.clock.install();
+      await page.goto('/account?payment=order-7');
+      const dialog = page.getByRole('dialog', { name: 'Пополнить баланс' });
+      await expect(dialog.getByText('Ждём подтверждения платежа')).toBeVisible();
+      await expect(dialog.getByRole('status', { name: 'Проверяем платёж' })).toBeVisible();
+      await page.clock.fastForward(31000);
+      await expect(dialog.getByText('Подтверждение задерживается')).toBeVisible();
+      await expect(dialog.getByText(/не платите повторно/)).toBeVisible();
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+      await page.clock.fastForward(31000);
+      await expect(dialog.getByText('Зачисление пока не подтверждено')).toBeVisible();
+      await expect(dialog.locator('.spinner')).toHaveCount(0);
+      const count = payments.length;
+      await page.clock.fastForward(15000);
+      expect(payments.length).toBe(count);
+      await dialog.getByRole('button', { name: 'Проверить ещё раз' }).click();
+      await expect.poll(() => payments.length).toBeGreaterThan(count);
+      await expect(dialog.getByText('Ждём подтверждения платежа')).toBeVisible();
+      await dialog.getByRole('button', { name: 'Понятно' }).click();
+      await expect(page).toHaveURL(/\/account$/);
+      await expect(dialog).toHaveCount(0);
+      expect([...new Set(payments)]).toEqual([
+        'GET /genfactory/api/payment/order-7',
+        'POST /genfactory/api/payment/order-7/check',
+      ]);
+    },
+  );
+}
+
+for (const available of [true, false]) {
+  test(
+    'checkout return checks the saved order and survives provider check failure: ' + available,
+    async ({ page }) => {
+      await mockSession(page, 'topup-return');
+      await page.routeWebSocket('**/socket.io/**', () => {});
+      await page.addInitScript(() => sessionStorage.setItem('genfactory.payment.7', '500/order-7'));
+      const payments: string[] = [];
+      let credited = false;
+      await mockApi(page, (route) => {
+        const req = route.request();
+        const path = new URL(req.url()).pathname;
+        if (path.startsWith('/genfactory/api/payment')) {
+          payments.push(req.method() + ' ' + path);
+          if (!available && path.endsWith('/check')) return route.fulfill({ status: 503, json: {} });
+          credited = true;
+          return route.fulfill({ json: { status: 'credited' } });
+        }
+        if (path === '/genfactory/api/session' || path === '/api/init')
+          return route.fulfill({
+            json: {
+              user: { id: 7 },
+              balances: { RUB: credited ? '50000' : '0' },
+              groups: [],
+              isCanTopUp: true,
+              resources: { gnosis: [], genfactory: [] },
+            },
+          });
+        return route.fulfill({ json: path === '/api/task' ? [] : { items: [], pages: 0, total: 0 } });
+      });
+      await page.goto('/account?payment=order-7');
+      await expect(page.getByText('Средства зачислены на ваш баланс.')).toBeVisible();
+      await expect(page.locator('.balance-row')).toContainText('500,00');
+      await expect(page).toHaveURL(/\/account$/);
+      expect(payments).toEqual([
+        'POST /genfactory/api/payment/order-7/check',
+        ...(available ? [] : ['GET /genfactory/api/payment/order-7']),
+      ]);
     },
   );
 }

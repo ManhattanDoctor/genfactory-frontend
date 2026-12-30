@@ -84,3 +84,18 @@
 .payment-widget + .loading-region {
   flex: 1;
 }
+
+.account-form-dialog .payment-progress {
+  justify-items: center;
+  text-align: center;
+  padding-block: var(--space-4);
+}
+.payment-progress .section-heading {
+  justify-content: center;
+}
+.payment-progress .loading-region {
+  min-height: 0;
+}
+.payment-progress .form-description {
+  margin-top: var(--space-2);
+}

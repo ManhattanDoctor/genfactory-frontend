@@ -4113,6 +4113,31 @@ for (const invalid of [
   });
 }
 
+test(
+  'OAuth email confirmation in a new tab consumes the attempt once',
+  { tag: '@smoke' },
+  async ({ page, context }) => {
+    await mockApi(page, false);
+    await page.goto('/account');
+    await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
+    await expect(page).toHaveURL(/sso\.example\.test.*openid-connect\/auth/);
+    const state = new URL(page.url()).searchParams.get('state');
+    const callback = `/auth/callback?state=${state}&code=confirmed`;
+    const tab = await context.newPage();
+    await mockApi(tab, false);
+    let exchanges = 0;
+    await tab.route('**/api/login', (route) => {
+      exchanges++;
+      return route.fulfill({ json: { token: authTokens('confirmed') } });
+    });
+    await tab.goto(callback);
+    await expect(tab).toHaveURL(/\/account$/);
+    await tab.goto(callback);
+    await expect(tab.getByRole('heading', { name: 'Не удалось войти' })).toBeVisible();
+    expect(exchanges).toBe(1);
+  },
+);
+
 test('OAuth redirect login does not use popup windows', { tag: '@smoke' }, async ({ page }) => {
   await mockApi(page, false);
   await page.goto('/account');

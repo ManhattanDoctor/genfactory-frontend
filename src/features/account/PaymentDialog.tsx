@@ -1,8 +1,10 @@
 import { getGenfactoryApiUrl } from '../../lib/runtimeConfig';
+import { LoadingIndicator } from '../../components/LoadingIndicator';
+import { SectionHeading } from '../../components/SectionHeading';
 import { LoadError } from '../../components/LoadError';
 import { formatNumber } from '../../lib/formatNumber';
 import './account-form-dialog.css';
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Modal, ModalFooter } from '../../components/Modal';
 import { ApiError, request } from '../../lib/api';
@@ -15,6 +17,52 @@ import { PaymentWidget } from './PaymentWidget';
 interface PaymentResult {
   status: 'pending' | 'credited' | 'canceled' | 'review';
   confirmationToken?: string;
+}
+
+type PaymentPhase = 'waiting' | 'delayed' | 'paused';
+
+function PendingPayment({
+  phase,
+  onCheck,
+  onClose,
+}: {
+  phase: PaymentPhase;
+  onCheck: () => void;
+  onClose: () => void;
+}) {
+  const paused = phase === 'paused';
+
+  return (
+    <>
+      <div className="file-form payment-progress">
+        {!paused && <LoadingIndicator centered label="Проверяем платёж" />}
+        <div aria-live="polite">
+          <SectionHeading primary>
+            {phase === 'waiting'
+              ? 'Ждём подтверждения платежа'
+              : paused
+                ? 'Зачисление пока не подтверждено'
+                : 'Подтверждение задерживается'}
+          </SectionHeading>
+          <p className="form-description">
+            {phase !== 'waiting'
+              ? 'Если ЮKасса подтвердила оплату, не платите повторно. Мы продолжим проверку после закрытия окна.'
+              : 'Можно закрыть окно. После зачисления баланс обновится, а платёж появится в операциях.'}
+          </p>
+        </div>
+      </div>
+      <ModalFooter>
+        {paused && (
+          <button type="button" className="button" onClick={onCheck}>
+            Проверить ещё раз
+          </button>
+        )}
+        <button type="button" className="button primary" onClick={onClose}>
+          Понятно
+        </button>
+      </ModalFooter>
+    </>
+  );
 }
 
 export function PaymentDialog({
@@ -53,21 +101,51 @@ export function PaymentDialog({
   const [orderId, setOrderId] = useState(returnedId);
   const [token, setToken] = useState<string>();
   const cache = useQueryClient();
+  const [phase, setPhase] = useState<PaymentPhase>('waiting');
+  const checkProvider = useRef(
+    !!returnedId && sessionStorage.getItem(storageKey)?.endsWith('/' + returnedId),
+  );
   const status = useQuery({
     queryKey: ['payment', userId, orderId],
-    enabled: !!orderId && !token,
-    queryFn: ({ signal }) =>
-      request<PaymentResult>(
-        '/payment/' + encodeURIComponent(orderId!),
-        { signal },
-        session,
-        'json',
-        getGenfactoryApiUrl,
-      ),
+    enabled: !!orderId && !token && phase !== 'paused',
+    queryFn: async ({ signal }) => {
+      const path = '/payment/' + encodeURIComponent(orderId!);
+      const fetchStatus = (check: boolean) =>
+        request<PaymentResult>(
+          check ? path + '/check' : path,
+          { method: check ? 'POST' : 'GET', signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]) },
+          session,
+          'json',
+          getGenfactoryApiUrl,
+        );
+      if (checkProvider.current) {
+        try {
+          const payment = await fetchStatus(true);
+          checkProvider.current = false;
+          return payment;
+        } catch (error) {
+          if (signal.aborted || (error instanceof ApiError && error.status === 401)) throw error;
+          checkProvider.current = false;
+        }
+      }
+      return fetchStatus(false);
+    },
     refetchInterval: (query) => (query.state.data?.status === 'pending' ? 3500 : false),
     retry: false,
   });
   const result = status.data?.status;
+  const closeAfterCredit = useEffectEvent(onClose);
+  const waiting = !!orderId && !token && !status.isError && (!result || result === 'pending');
+  useEffect(() => {
+    if (result !== 'credited') return;
+    const timer = window.setTimeout(() => closeAfterCredit(), 3000);
+    return () => window.clearTimeout(timer);
+  }, [result]);
+  useEffect(() => {
+    if (!waiting || phase === 'paused') return;
+    const timer = window.setTimeout(() => setPhase(phase === 'waiting' ? 'delayed' : 'paused'), 30000);
+    return () => window.clearTimeout(timer);
+  }, [waiting, phase]);
   useEffect(() => {
     if (result === 'credited') {
       void cache.invalidateQueries({ queryKey: ['account', session] });
@@ -129,7 +207,14 @@ export function PaymentDialog({
         ) : status.isError ? (
           <LoadError title="Не удалось получить статус платежа" onRetry={() => void status.refetch()} />
         ) : (
-          <p role="status">Проверяем статус платежа…</p>
+          <PendingPayment
+            phase={phase}
+            onCheck={() => {
+              checkProvider.current = true;
+              setPhase('waiting');
+            }}
+            onClose={onClose}
+          />
         )
       ) : (
         <>

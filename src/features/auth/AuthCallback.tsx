@@ -1,3 +1,4 @@
+import { takeOAuthAttempt } from './oauthAttempt';
 import { loginDestination } from '../../app/appRoute';
 import { creditsBuyParam } from '../../lib/topUp';
 import { templateListPath } from '../../app/templateRoute';
@@ -17,21 +18,9 @@ export function AuthCallback() {
     void (async () => {
       try {
         const params = new URLSearchParams(location.search);
-        const raw = sessionStorage.getItem('genfactory.oauth');
-        sessionStorage.removeItem('genfactory.oauth');
         history.replaceState(null, '', '/auth/callback');
-        const stored = JSON.parse(raw || 'null');
-        if (
-          !stored ||
-          typeof stored.state !== 'string' ||
-          !stored.state ||
-          params.get('state') !== stored.state ||
-          !Number.isFinite(stored.createdAt) ||
-          stored.createdAt > Date.now() ||
-          Date.now() - stored.createdAt >= 10 * 60_000 ||
-          stored.redirectUri !== `${location.origin}/auth/callback`
-        )
-          throw new Error('Сессия входа истекла. Начните вход заново.');
+        const stored = await takeOAuthAttempt(params.get('state'));
+        if (!stored) throw new Error('Сессия входа истекла. Начните вход заново.');
         const destination = loginDestination(stored.returnTo);
         if (destination) retryDestination.current = stored.returnTo;
         if (params.has('error') || !params.get('code'))
