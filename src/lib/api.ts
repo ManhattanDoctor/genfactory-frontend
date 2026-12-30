@@ -102,7 +102,8 @@ export async function request<T>(
     if (timing) timing.status = res.status;
     if (!res.ok) {
       const data = (await res.json().catch(() => null)) || {};
-      if (res.status === 401 && sid === getSession())
+      // A model provider can reject its own API key while the user session is valid.
+      if (res.status === 401 && data?.code !== 'AI_VENDOR_ERROR' && sid === getSession())
         window.dispatchEvent(new Event('genfactory:unauthorized'));
       if (data.code === 'GENERATION_DRAINING') window.dispatchEvent(new Event('genfactory:maintenance'));
       const message = apiErrorMessage(data, res.status);

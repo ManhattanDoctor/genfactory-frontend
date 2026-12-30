@@ -8949,6 +8949,31 @@ for (const kind of ['image', 'video'] as const)
     });
   }
 
+test(
+  'image provider 401 preserves the session and draft without resubmitting',
+  { tag: '@smoke' },
+  async ({ page }) => {
+    await mockApi(page);
+    let sends = 0;
+    await page.route('**/api/task', async (route) => {
+      if (route.request().method() !== 'POST') return route.fallback();
+      sends++;
+      await route.fulfill({
+        status: 401,
+        json: { code: 'AI_VENDOR_ERROR', details: { code: 'PROVIDER_ACCESS_DENIED', status: 401 } },
+      });
+    });
+    await page.goto('/image');
+    const account = page.getByRole('button', { name: /Активные работы:/ });
+    await expect(account).toBeVisible();
+    await submit(page, 'Проверка доступа к модели', 'image');
+    await expect(page.getByRole('alert')).toContainText('Сервису временно недоступна эта модель');
+    await expect(account).toBeVisible();
+    await expect(page.locator('#img-draft')).toHaveValue('Проверка доступа к модели');
+    expect(sends).toBe(1);
+  },
+);
+
 test('studio preserves the provider status and reason after reloading a saved conversation', async ({
   page,
 }) => {
