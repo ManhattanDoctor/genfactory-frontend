@@ -89,7 +89,7 @@ export const StudioTemplateGallery = memo(function StudioTemplateGallery({
         {loading && <LoadingIndicator centered label="Загружаем шаблоны" />}
         {!loading && !visible.length && (
           <p className="cw-gallery-empty">
-            {favoritesOnly ? 'В избранном пока ничего нет.' : 'Таких шаблонов нет.'}
+            {favoritesOnly ? 'В избранном пока ничего нет' : 'Таких шаблонов нет'}
           </p>
         )}
       </div>

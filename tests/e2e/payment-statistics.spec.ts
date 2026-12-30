@@ -103,7 +103,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   await expect(picker.locator('option[value=custom]')).toHaveCount(0);
   await picker.selectOption('day');
   await expect(picker.locator('option:checked')).toHaveText('09.11.2026');
-  await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
+  await expect(page.getByText('За этот период списаний нет', { exact: true })).toBeVisible();
   await expect(page.locator('.statistics-facts')).toHaveCount(0);
   await picker.selectOption('quarter');
   await expect(picker.locator('option:checked')).toHaveText('4 квартал 2026');
@@ -154,7 +154,7 @@ test('wallet statistics navigation, periods and team payer scope', async ({ page
   expect(selected).not.toContain('Иван');
   await expect(picker.locator('option[value=custom]')).toHaveCount(0);
   await picker.selectOption('day');
-  await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
+  await expect(page.getByText('За этот период списаний нет', { exact: true })).toBeVisible();
   await expect(page.locator('.statistics-facts')).toHaveCount(0);
   await expect(participant).toHaveValue('98');
   await participant.selectOption({ label: 'Все участники' });
@@ -184,7 +184,7 @@ test(
     await page.goto('/account#statistics');
     const panel = page.locator('.statistics-panel');
     const message = panel.locator('.list-empty h2');
-    await expect(message).toHaveText('За этот период списаний нет.');
+    await expect(message).toHaveText('За этот период списаний нет');
     await expect(panel.locator('.statistics-chart,.statistics-list,.statistics-footer')).toHaveCount(0);
     for (const width of [1440, 390]) {
       await page.setViewportSize({ width, height: 900 });

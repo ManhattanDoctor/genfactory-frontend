@@ -252,7 +252,7 @@ for (const administrator of [true, false]) {
     await expect(page.getByRole('tabpanel', { name: 'Приглашения' })).toContainText('Администратор');
     await page.getByRole('button', { name: 'Отозвать приглашение: invitee@example.test' }).click();
     await page.getByRole('button', { name: 'Отозвать', exact: true }).click();
-    await expect(page.getByText('Нет ожидающих приглашений.')).toBeVisible();
+    await expect(page.getByText('Нет ожидающих приглашений', { exact: true })).toBeVisible();
     await page.getByRole('tab', { name: 'Операции' }).click();
     const first = page.locator('#balance-history .transaction-row').first();
     await expect(first).toContainText('+12,50 GF');
@@ -346,7 +346,12 @@ for (const canCreate of [false, true]) {
     await expect(tabs.getByRole('tab', { name: 'Аналитика' })).toBeVisible();
     await expect(tabs.getByRole('tab', { name: 'Команды' })).toHaveCount(canCreate ? 1 : 0);
     await expect(page.getByRole('heading', { name: 'Операции', exact: true })).toBeVisible();
-    if (canCreate) await page.getByRole('tab', { name: 'Команды' }).click();
+    if (canCreate) {
+      await page.getByRole('tab', { name: 'Команды' }).click();
+      await expect(
+        page.getByRole('heading', { name: 'Вы пока не состоите в командах', exact: true }),
+      ).toBeVisible();
+    }
     await expect(page.getByRole('button', { name: 'Создать команду' })).toHaveCount(canCreate ? 1 : 0);
   });
 }

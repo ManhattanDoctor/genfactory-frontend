@@ -103,7 +103,7 @@ export function AccountTeams({
           ))}
         </div>
       ) : (
-        <ListEmpty title="Вы пока не состоите в командах." />
+        <ListEmpty title="Вы пока не состоите в командах" />
       )}
       {creating && canCreate && (
         <TeamEditor
@@ -455,7 +455,7 @@ function TeamInvitations({
           </div>
         ))
       ) : (
-        <ListEmpty title="Нет ожидающих приглашений." />
+        <ListEmpty title="Нет ожидающих приглашений" />
       )}
     </section>
   );

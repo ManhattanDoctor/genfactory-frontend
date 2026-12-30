@@ -74,7 +74,7 @@ export function ConversationResults({
           <MessageAction onClick={() => void messages.refetch()}>Обновить</MessageAction>
         </p>
       )}
-      {messages.data && !messages.data.items.length && <p className="muted">В беседе пока нет сообщений.</p>}
+      {messages.data && !messages.data.items.length && <p className="muted">В беседе пока нет сообщений</p>}
       {copyNotice && (
         <p role="status" className="small muted">
           {copyNotice}

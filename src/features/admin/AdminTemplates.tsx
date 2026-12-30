@@ -451,8 +451,8 @@ export default function AdminTemplates({ session, id }: { session: string; id?: 
                     query || filter || tag || statusFilter
                       ? 'Ничего не найдено'
                       : favoritesOnly
-                        ? 'В избранном пока ничего нет.'
-                        : 'Шаблонов пока нет.'
+                        ? 'В избранном пока ничего нет'
+                        : 'Шаблонов пока нет'
                   }
                 />
               )}

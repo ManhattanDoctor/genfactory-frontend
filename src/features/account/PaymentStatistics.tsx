@@ -282,7 +282,7 @@ export function PaymentStatistics({
         <LoadError title="Не удалось загрузить аналитику" onRetry={() => void query.refetch()} />
       ) : (
         <>
-          {!reports.length && <ListEmpty title="За этот период списаний нет." />}
+          {!reports.length && <ListEmpty title="За этот период списаний нет" />}
           {reports.map((item, index) => (
             <article key={item.coinId} className="statistics-currency">
               <SpendingChart

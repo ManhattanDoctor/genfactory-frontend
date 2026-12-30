@@ -129,7 +129,7 @@ export function GenerationDialog({
               })
             ) : (
               <p className="small muted">
-                {item.status === 'PROCESSING' ? 'Генерация ещё выполняется.' : 'Сохранённого файла нет.'}
+                {item.status === 'PROCESSING' ? 'Генерация ещё выполняется' : 'Сохранённого файла нет'}
               </p>
             )
           ) : (

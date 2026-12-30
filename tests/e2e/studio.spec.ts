@@ -1825,7 +1825,7 @@ test('empty library search explains that no matching files were found', async ({
   await expect(page.getByRole('button', { name: /Test result/ })).toBeVisible();
   await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([]) }));
   await page.getByLabel('Поиск по всем файлам').fill('no-such-file');
-  await expect(page.getByText('По вашему запросу ничего не найдено.')).toBeVisible();
+  await expect(page.getByText('По вашему запросу ничего не найдено', { exact: true })).toBeVisible();
 });
 
 test('advanced editor: invalid and missing conversations do not show an endless loading indicator', async ({
@@ -3579,7 +3579,7 @@ test('file search is server-side across folders and handles an empty result', as
   });
   await page.goto('/library');
   await page.getByLabel('Поиск по всем файлам').fill('missing');
-  await expect(page.getByText('По вашему запросу ничего не найдено.')).toBeVisible();
+  await expect(page.getByText('По вашему запросу ничего не найдено', { exact: true })).toBeVisible();
   expect(queries.at(-1)).toEqual({ name: { condition: 'CONTAINS', type: 'STRING', value: '%missing%' } });
 });
 
@@ -5765,7 +5765,7 @@ for (const pickerMode of [false, true]) {
     await page.setViewportSize({ width: 320, height: 430 });
     await checkBounds();
     await search.fill('Нет такого файла');
-    await expect(surface.getByText('По вашему запросу ничего не найдено.', { exact: true })).toBeVisible();
+    await expect(surface.getByText('По вашему запросу ничего не найдено', { exact: true })).toBeVisible();
     await expect(search).toBeFocused();
     await checkBounds();
     await search.fill('');

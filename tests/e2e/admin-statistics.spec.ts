@@ -96,7 +96,7 @@ for (const allowed of [false, true]) {
       expect(reports).toHaveLength(0);
       return;
     }
-    await expect(page.getByText('За этот период списаний нет.')).toBeVisible();
+    await expect(page.getByText('За этот период списаний нет', { exact: true })).toBeVisible();
     const overview = page.getByRole('region', { name: 'Сводка за период' });
     await expect(overview.locator('dd')).toHaveText(['11', '4', '8', '2']);
     await expect(overview.getByText('Регистрации', { exact: true })).toBeVisible();

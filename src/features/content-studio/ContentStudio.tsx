@@ -1573,7 +1573,7 @@ export function ContentStudio(): ReactElement {
               </div>
             )}
             {mode === 'presentation' ? (
-              <p className="cw-settings-empty">Для презентации дополнительных настроек съёмки нет.</p>
+              <p className="cw-settings-empty">Для презентации дополнительных настроек съёмки нет</p>
             ) : (
               <div className="studio-setting-list">
                 {mode === 'video' &&
