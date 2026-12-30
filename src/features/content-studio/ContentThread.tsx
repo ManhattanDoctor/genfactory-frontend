@@ -427,9 +427,7 @@ export function ContentThread({
           {needsPersonalTopUp(conversation.error) && (
             <>
               {' '}
-              <button type="button" className="button" onClick={() => openConversationTopUp(conversation.id)}>
-                Пополнить
-              </button>
+              <MessageAction onClick={() => openConversationTopUp(conversation.id)}>Пополнить</MessageAction>
             </>
           )}
         </p>

@@ -11522,20 +11522,21 @@ for (const width of [390, 1440]) {
     await expect(skip).toBeEnabled();
     await check.focus();
     await expect(check).toBeFocused();
-    const styles = (button: HTMLElement | SVGElement) => {
-      const style = getComputedStyle(button);
-      return [
-        style.fontFamily,
-        style.fontSize,
-        style.fontWeight,
-        style.lineHeight,
-        style.letterSpacing,
-        style.color,
-        style.padding,
-        style.textAlign,
-      ];
-    };
-    expect(await check.evaluate(styles)).toEqual(await skip.evaluate(styles));
+    await expect(check).toHaveClass(/primary/);
+    const notice = page.locator('.cw-queue-notice');
+    await expect(page.locator('.cw-queue')).toHaveCSS('margin-top', '12px');
+    const actions = notice.locator('.as-actions');
+    const statusBox = (await notice.getByRole('status').boundingBox())!;
+    const actionsBox = (await actions.boundingBox())!;
+    expect(actionsBox.y - statusBox.y - statusBox.height).toBeCloseTo(12, 0);
+    const first = (await skip.boundingBox())!;
+    const last = (await check.boundingBox())!;
+    expect(first.height).toBeGreaterThanOrEqual(44);
+    expect(last.height).toBe(first.height);
+    expect(
+      last.y === first.y ? last.x - first.x - first.width : last.y - first.y - first.height,
+    ).toBeGreaterThanOrEqual(8);
+    expect(await notice.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
     state.messages.set(101, [message]);
     if (width === 390) await page.reload();
     else {

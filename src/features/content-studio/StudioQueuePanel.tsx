@@ -42,19 +42,26 @@ export function StudioQueuePanel({
         </>
       )}
       {pause && (
-        <>
-          <p role="status">
-            {pause} {sending && sending.title}
-          </p>
-          {sending && (
-            <button type="button" className="button" onClick={() => void queue.checkHistory()}>
-              Сверить с историей
+        <div className="cw-queue-notice">
+          <div role="status">
+            <p>{pause}</p>
+            {sending && (
+              <p className="cw-queue-title" title={sending.title}>
+                {sending.title}
+              </p>
+            )}
+          </div>
+          <div className="as-actions">
+            <button type="button" className="button" onClick={() => queue.resume()}>
+              {sending ? 'Пропустить запрос' : waiting.length ? 'Продолжить очередь' : 'Закрыть'}
             </button>
-          )}
-          <button type="button" className="button" onClick={() => queue.resume()}>
-            {sending ? 'Пропустить запрос' : waiting.length ? 'Продолжить очередь' : 'Закрыть'}
-          </button>
-        </>
+            {sending && (
+              <button type="button" className="button primary" onClick={() => void queue.checkHistory()}>
+                Сверить с историей
+              </button>
+            )}
+          </div>
+        </div>
       )}
     </section>
   );
