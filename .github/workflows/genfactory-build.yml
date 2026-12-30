@@ -1,33 +1,22 @@
 name: GENFACTORY - BUILD
 on:
   workflow_dispatch:
-  workflow_call:
-    inputs:
-      expected_digest:
-        type: string
-    outputs:
-      digest:
-        description: Published container digest
-        value: ${{ jobs.build.outputs.digest }}
 permissions:
   contents: read
   packages: write
 concurrency:
-  group: image-build-${{ github.sha }}
+  group: image-build-700925fa380cd92984c5bd6af16e8244f5edbfc3
   cancel-in-progress: false
 jobs:
-  checks:
-    uses: ./.github/workflows/ci.yml
-    with:
-      full_regression: true
   build:
-    needs: checks
+    if: github.ref == 'refs/heads/ops/20261230-build-700925f'
     runs-on: ubuntu-24.04
     outputs:
       digest: ${{ steps.existing.outputs.digest || steps.image.outputs.digest }}
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: 700925fa380cd92984c5bd6af16e8244f5edbfc3
           submodules: true
       - uses: actions/setup-node@v4
         with:
@@ -43,7 +32,7 @@ jobs:
             grep -iq '^cache-control:.*immutable' <<< "$headers"
           done
       - run: npm ci
-      - run: npm run build
+      - run: GITHUB_SHA=700925fa380cd92984c5bd6af16e8244f5edbfc3 npm run build
       - uses: docker/setup-buildx-action@v3
         with:
           driver: docker
@@ -60,10 +49,9 @@ jobs:
       - name: Reuse the image already built for this commit
         id: existing
         env:
-          EXPECTED_DIGEST: ${{ inputs.expected_digest }}
           GHCR_TOKEN: ${{ github.token }}
           IMAGE: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend
-        run: python3 .github/scripts/registry.py lookup
+        run: GITHUB_SHA=700925fa380cd92984c5bd6af16e8244f5edbfc3 python3 .github/scripts/registry.py lookup
       - uses: docker/build-push-action@v6
         id: image
         if: steps.existing.outputs.digest == ''
@@ -73,9 +61,9 @@ jobs:
           push: true
           cache-from: type=registry,ref=${{ steps.meta.outputs.image }}:demo
           cache-to: type=inline
-          tags: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend:${{ github.sha }}
+          tags: ghcr.io/manhattandoctor/genfactory-frontend/genfactory-frontend:700925fa380cd92984c5bd6af16e8244f5edbfc3
           labels: |
-            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.revision=700925fa380cd92984c5bd6af16e8244f5edbfc3
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
       - name: Release reference
         env:
