@@ -38,6 +38,11 @@ export function stripStudioContext(text: string): string {
   const start = text.lastIndexOf(CONTEXT_START);
   return start >= 0 && text.endsWith(CONTEXT_END) ? text.slice(0, start).trimEnd() : text;
 }
+export function messageReferences(message?: IConversationMessage): IFileReference[] | undefined {
+  return (
+    message?.references ?? message?.files?.map((file) => ({ type: FileReferenceType.FILE, id: file.id }))
+  );
+}
 export function parseStudioQuestion(
   text?: string,
   requestText?: string | IConversationMessage,
@@ -63,8 +68,7 @@ export function parseStudioQuestion(
       return;
     const message = typeof requestText === 'object' ? requestText : undefined;
     const connection = message?.settings?.tools?.find((tool) => ['IMAGE', 'VIDEO'].includes(tool.uid));
-    const references =
-      message?.references ?? message?.files?.map((file) => ({ type: FileReferenceType.FILE, id: file.id }));
+    const references = messageReferences(message);
     const context =
       connection && references
         ? {

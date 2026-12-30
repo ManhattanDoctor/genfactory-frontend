@@ -8,6 +8,7 @@ import type {
   IToolConnection,
 } from '../../lib/types';
 import { scheduleRefresh } from '../realtime/queryRefresh';
+import { messageReferences } from './studioAgent';
 import { prepareStudioConversation } from './prepareStudioConversation';
 
 interface Entry {
@@ -39,10 +40,11 @@ export class ConversationQueue {
     if (message.role !== 'USER' || message.id <= afterMessageId || message.text !== request.text)
       return false;
     const references = request.references ?? [];
+    const savedReferences = messageReferences(message) ?? [];
     return (
-      (message.references?.length ?? 0) === references.length &&
+      savedReferences.length === references.length &&
       references.every((reference, index) => {
-        const saved = message.references?.[index];
+        const saved = savedReferences[index];
         return saved?.type === reference.type && saved.id === reference.id && saved.url === reference.url;
       })
     );
