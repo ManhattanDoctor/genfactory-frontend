@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.error
 import urllib.request
@@ -74,11 +75,25 @@ def main():
         if existing:
             print('Reusing', registry.image + '@' + existing)
         return
-    if action == 'inspect':
+    if action in ('inspect', 'version'):
         verified = registry.read('demo')[0]
         if registry.read('latest')[0] != verified:
             raise RuntimeError('The deployment tags differ. Wait for the deployment to finish.')
         print('DEMO_IMAGE=' + registry.image + '@' + verified)
+        if action == 'version':
+            tag = os.environ['VERSION']
+            if not re.fullmatch(r'v(?:0|[1-9][0-9]*)(?:[.](?:0|[1-9][0-9]*)){2}', tag) or len(tag) > 128:
+                raise ValueError('Expected vMAJOR.MINOR.PATCH')
+            subprocess.run(['git', 'fetch', '--depth=1', '--no-tags', 'origin', 'refs/tags/' + tag], check=True)
+            commit = subprocess.check_output(['git', 'rev-parse', 'FETCH_HEAD^{commit}'], text=True).strip()
+            if registry.lookup(commit) != verified:
+                raise RuntimeError('The Git tag does not identify the verified dev image')
+            existing = registry.lookup(tag)
+            if existing is None:
+                registry.publish(verified, tag)
+            elif existing != verified:
+                raise RuntimeError('Refusing to overwrite an existing version')
+            print(f'VERSION_IMAGE={registry.image}:{tag}@{verified} commit={commit}')
         return
     digest = os.environ['DIGEST']
     if not re.fullmatch('sha256:[a-f0-9]{64}', digest):
