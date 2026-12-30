@@ -144,7 +144,7 @@ for (const width of [390, 1440]) {
 
 for (const width of [390, 1440]) {
   test(
-    'checkout keeps the dark dialog and widget position stable at ' + width,
+    'checkout stays stable while loading and grows to fit the payment form at ' + width,
     { tag: ['@smoke', '@mobile-layout'] },
     async ({ page }) => {
       await page.setViewportSize({ width, height: 844 });
@@ -264,6 +264,13 @@ for (const width of [390, 1440]) {
       await frame.evaluate((el) => (el.style.height = '355px'));
       expect((await frame.boundingBox())!.y).toBe(top);
       await frame.evaluate((el) => (el.style.height = '650px'));
+      expect((await dialog.boundingBox())!.height).toBeGreaterThan(initial!.height);
+      expect(await dialog.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThan(2);
+      await expect(frame).toBeInViewport({ ratio: 1 });
+      await frame.evaluate((el) => (el.style.height = '1000px'));
+      expect((await dialog.boundingBox())!.height).toBeLessThanOrEqual(844 - 32);
+      expect(await dialog.evaluate((el) => el.scrollHeight)).toBeGreaterThan(1000);
+      await frame.evaluate((el) => (el.style.height = '320px'));
       expect(await dialog.boundingBox()).toEqual(initial);
       await submit.click();
       await expect(code).toBeVisible();

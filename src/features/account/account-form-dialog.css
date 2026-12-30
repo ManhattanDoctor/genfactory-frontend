@@ -64,7 +64,7 @@
 .account-form-dialog[open]:has(.amount-presets, .payment-widget) {
   display: flex;
   flex-direction: column;
-  height: 490px;
+  min-height: min(490px, calc(100dvh - 32px));
   max-width: calc(100vw - 32px);
   color: var(--gf-text);
   --raised: var(--gf-raised);
