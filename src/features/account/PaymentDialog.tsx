@@ -110,7 +110,13 @@ export function PaymentDialog({
   const busy = create.isPending || selectTeam.isPending;
   const valid = /^\d+$/.test(amount) && Number(amount) >= 100 && Number(amount) <= 999999;
   return (
-    <Modal title="Пополнить баланс" className="account-form-dialog" closeDisabled={busy} onClose={onClose}>
+    <Modal
+      allowExternalOverlay={!!token && !!orderId && (!result || result === 'pending')}
+      title="Пополнить баланс"
+      className="account-form-dialog"
+      closeDisabled={busy}
+      onClose={onClose}
+    >
       {orderId ? (
         result === 'credited' ? (
           <p role="status">Средства зачислены на ваш баланс.</p>

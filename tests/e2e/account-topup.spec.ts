@@ -142,27 +142,33 @@ for (const width of [390, 1440]) {
 }
 
 for (const width of [390, 1440]) {
-  test('checkout keeps the dark dialog and widget position stable at ' + width, async ({ page }) => {
-    await page.setViewportSize({ width, height: 844 });
-    await mockSession(page, 'topup-widget');
-    await page.routeWebSocket('**/socket.io/**', () => {});
-    await mockApi(page, (route) => {
-      const path = new URL(route.request().url()).pathname;
-      if (path === '/genfactory/api/session')
-        return route.fulfill({ json: { isCanTopUp: true, resources: { gnosis: [], genfactory: [] } } });
-      if (path === '/api/init')
-        return route.fulfill({ json: { user: { id: 7 }, balances: { RUB: '100000' } } });
-      if (path === '/genfactory/api/payment')
-        return route.fulfill({ json: { status: 'pending', confirmationToken: 'test' } });
-      return route.fulfill({ json: path === '/api/task' ? [] : { items: [], pages: 0, total: 0 } });
-    });
-    let release!: () => void;
-    const ready = new Promise<void>((resolve) => (release = resolve));
-    await page.route('https://yookassa.ru/checkout-widget/**', async (route) => {
-      await ready;
-      await route.fulfill({
-        contentType: 'application/javascript',
-        body: `window.YooMoneyCheckoutWidget = class {
+  test(
+    'checkout keeps the dark dialog and widget position stable at ' + width,
+    { tag: ['@smoke', '@mobile-layout'] },
+    async ({ page }) => {
+      await page.setViewportSize({ width, height: 844 });
+      await mockSession(page, 'topup-widget');
+      let orders = 0;
+      await page.routeWebSocket('**/socket.io/**', () => {});
+      await mockApi(page, (route) => {
+        const path = new URL(route.request().url()).pathname;
+        if (path === '/genfactory/api/session')
+          return route.fulfill({ json: { isCanTopUp: true, resources: { gnosis: [], genfactory: [] } } });
+        if (path === '/api/init')
+          return route.fulfill({ json: { user: { id: 7 }, balances: { RUB: '100000' } } });
+        if (path === '/genfactory/api/payment') {
+          orders++;
+          return route.fulfill({ json: { status: 'pending', confirmationToken: 'test' } });
+        }
+        return route.fulfill({ json: path === '/api/task' ? [] : { items: [], pages: 0, total: 0 } });
+      });
+      let release!: () => void;
+      const ready = new Promise<void>((resolve) => (release = resolve));
+      await page.route('https://yookassa.ru/checkout-widget/**', async (route) => {
+        await ready;
+        await route.fulfill({
+          contentType: 'application/javascript',
+          body: `window.YooMoneyCheckoutWidget = class {
           constructor(options) {
             this.colors = options.customization.colors;
             window.failCheckout = options.error_callback;
@@ -175,47 +181,105 @@ for (const width of [390, 1440]) {
               '<p>Завершите платёж</p><button style="background:' + this.colors.control_primary +
               ';color:' + this.colors.control_primary_content + '">Заплатить</button></body>';
             setTimeout(() => (frame.style.height = '320px'), 80);
+            frame.onload = () => {
+              frame.contentDocument.querySelector('button').onclick = () => {
+                const overlay = document.createElement('div');
+                overlay.className = 'bank-challenge';
+                overlay.style.cssText = 'position:fixed;inset:0;display:grid;place-items:center;z-index:2147483647';
+                const bank = document.createElement('iframe');
+                bank.title = '3-D Secure';
+                bank.srcdoc = '<input aria-label="Код"><button>Confirm</button><button>Отмена</button>';
+                bank.onload = () => {
+                  const doc = bank.contentDocument;
+                  doc.querySelector('button').onclick = () => {
+                    if (doc.querySelector('input').value === '123456') overlay.remove();
+                  };
+                  doc.querySelector('button:last-child').onclick = () => overlay.remove();
+                };
+                overlay.append(bank);
+                document.body.append(overlay);
+                this.overlay = overlay;
+              };
+            };
             document.getElementById(id).append(frame);
           }
-          destroy() { this.frame.remove(); }
+          destroy() { this.overlay?.remove(); this.frame.remove(); }
         }`,
+        });
       });
-    });
-    await page.goto('/account?creditsBuy');
-    const dialog = page.getByRole('dialog', { name: 'Пополнить баланс' });
-    const pay = dialog.getByRole('button', { name: 'Оплатить' });
-    await expect(pay).toBeEnabled();
-    await page.evaluate(() => document.fonts.ready);
-    const initial = await dialog.boundingBox();
-    await pay.click();
-    const spinner = dialog.getByRole('status', { name: 'Загружаем форму оплаты' });
-    await expect(spinner).toBeVisible();
-    const loading = await dialog.boundingBox();
-    release();
-    const frame = dialog.locator('iframe');
-    await expect(frame).toBeVisible();
-    await expect(spinner).toBeHidden();
-    expect(loading).toEqual(initial);
-    expect(await dialog.boundingBox()).toEqual(initial);
-    const checkout = dialog.frameLocator('iframe');
-    await expect(checkout.locator('body')).toHaveCSS('background-color', /^rgb\((26, 26, 30|32, 33, 35)\)$/);
-    const submit = checkout.getByRole('button', { name: 'Заплатить' });
-    await expect(submit).toHaveCSS('background-color', 'rgb(221, 249, 74)');
-    await expect(submit).toHaveCSS('color', 'rgb(17, 17, 17)');
-    const top = (await frame.boundingBox())!.y;
-    await frame.evaluate((el) => (el.style.height = '355px'));
-    expect((await frame.boundingBox())!.y).toBe(top);
-    await frame.evaluate((el) => (el.style.height = '650px'));
-    expect(await dialog.boundingBox()).toEqual(initial);
-    await page.evaluate('window.failCheckout()');
-    await dialog.getByRole('button', { name: 'Повторить' }).click();
-    await expect(frame).toBeVisible();
-    expect(await dialog.boundingBox()).toEqual(initial);
-    await page.setViewportSize({ width, height: 360 });
-    await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight));
-    expect(await dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
-    expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
-    await page.keyboard.press('Escape');
-    await expect(dialog).toHaveCount(0);
-  });
+      await page.goto('/account?creditsBuy');
+      const dialog = page.getByRole('dialog', { name: 'Пополнить баланс' });
+      const pay = dialog.getByRole('button', { name: 'Оплатить' });
+      await expect(pay).toBeEnabled();
+      await page.evaluate(() => document.fonts.ready);
+      const headingStyle = () =>
+        dialog.getByRole('heading').evaluate((node) => {
+          const css = getComputedStyle(node);
+          return [
+            css.fontFamily,
+            css.fontSize,
+            css.fontWeight,
+            css.lineHeight,
+            css.letterSpacing,
+            css.color,
+            css.padding,
+            css.textAlign,
+          ];
+        });
+      const heading = await headingStyle();
+      const initial = await dialog.boundingBox();
+      await pay.click();
+      const spinner = dialog.getByRole('status', { name: 'Загружаем форму оплаты' });
+      await expect(spinner).toBeVisible();
+      const loading = await dialog.boundingBox();
+      release();
+      const frame = dialog.locator('iframe');
+      await expect(frame).toBeVisible();
+      await expect(spinner).toBeHidden();
+      expect(loading).toEqual(initial);
+      expect(await dialog.boundingBox()).toEqual(initial);
+      const checkout = dialog.frameLocator('iframe');
+      await expect(checkout.locator('body')).toHaveCSS(
+        'background-color',
+        /^rgb\((26, 26, 30|32, 33, 35)\)$/,
+      );
+      const submit = checkout.getByRole('button', { name: 'Заплатить' });
+      await expect(submit).toHaveCSS('background-color', 'rgb(221, 249, 74)');
+      await expect(submit).toHaveCSS('color', 'rgb(17, 17, 17)');
+      await submit.click();
+      const bank = page.frameLocator('iframe[title="3-D Secure"]');
+      const code = bank.getByLabel('Код');
+      await code.click({ timeout: 3500 });
+      await expect(code).toBeFocused();
+      await code.fill('123456');
+      await bank.getByRole('button', { name: 'Confirm' }).click();
+      await expect(page.locator('.bank-challenge')).toHaveCount(0);
+      expect(await headingStyle()).toEqual(heading);
+      await submit.click();
+      await bank.getByRole('button', { name: 'Отмена' }).click();
+      await expect(page.locator('.bank-challenge')).toHaveCount(0);
+      await expect(submit).toBeVisible();
+      const top = (await frame.boundingBox())!.y;
+      await frame.evaluate((el) => (el.style.height = '355px'));
+      expect((await frame.boundingBox())!.y).toBe(top);
+      await frame.evaluate((el) => (el.style.height = '650px'));
+      expect(await dialog.boundingBox()).toEqual(initial);
+      await submit.click();
+      await expect(code).toBeVisible();
+      await page.evaluate('window.failCheckout()');
+      await expect(page.locator('.bank-challenge')).toHaveCount(0);
+      await dialog.getByRole('button', { name: 'Повторить' }).click();
+      await expect(frame).toBeVisible();
+      expect(await dialog.boundingBox()).toEqual(initial);
+      await page.setViewportSize({ width, height: 360 });
+      await dialog.evaluate((el) => (el.scrollTop = el.scrollHeight));
+      expect(await dialog.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+      expect(await dialog.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThan(2);
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(page.locator('.bank-challenge')).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Пополнить баланс' })).toBeEnabled();
+      expect(orders).toBe(1);
+    },
+  );
 }

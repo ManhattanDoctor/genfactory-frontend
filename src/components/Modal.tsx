@@ -1,4 +1,5 @@
 import './modal-footer.css';
+import { createPortal } from 'react-dom';
 import { useEffect, useRef, useId, type ReactNode, type ReactElement } from 'react';
 import { X } from 'lucide-react';
 export function Dialog({
@@ -6,10 +7,12 @@ export function Dialog({
   onClose,
   children,
   swipeToClose = false,
+  allowExternalOverlay = false,
   ...attributes
 }: {
   open?: boolean;
   swipeToClose?: boolean;
+  allowExternalOverlay?: boolean;
   onClose: () => void;
   children: ReactNode;
   className: string;
@@ -23,14 +26,32 @@ export function Dialog({
     if (!open || !dialog) return;
     const trigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     dialog.autofocus = !dialog.querySelector('[autofocus]');
-    dialog.showModal();
+    // A native modal makes sibling frames such as bank authentication inert.
+    const root = allowExternalOverlay ? document.getElementById('root') : null;
+    const wasInert = root?.inert;
+    if (allowExternalOverlay) {
+      if (root) root.inert = true;
+      dialog.show();
+    } else dialog.showModal();
     if (dialog.autofocus && document.activeElement !== dialog) dialog.focus({ preventScroll: true });
     return () => {
       dialog.close();
+      if (root) root.inert = !!wasInert;
       if (trigger?.isConnected) trigger.focus({ preventScroll: true });
     };
-  }, [open]);
-  return (
+  }, [open, allowExternalOverlay]);
+  useEffect(() => {
+    if (!allowExternalOverlay || !open) return;
+    const escape = (event: KeyboardEvent): void => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      if (event.target !== document.body && !ref.current?.contains(event.target as Node)) return;
+      event.preventDefault();
+      onClose();
+    };
+    document.addEventListener('keydown', escape);
+    return () => document.removeEventListener('keydown', escape);
+  }, [allowExternalOverlay, open, onClose]);
+  const content = (
     <dialog
       ref={ref}
       {...attributes}
@@ -70,6 +91,18 @@ export function Dialog({
       {children}
     </dialog>
   );
+  if (!allowExternalOverlay || !open) return content;
+  return createPortal(
+    <div
+      className="modal-backdrop"
+      onClick={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      {content}
+    </div>,
+    document.body,
+  );
 }
 
 export function CloseButton({
@@ -105,6 +138,7 @@ export function Modal({
   hideHeader = false,
   className = '',
   swipeToClose = false,
+  allowExternalOverlay = false,
 }: {
   className?: string;
   title: string;
@@ -115,6 +149,7 @@ export function Modal({
   open?: boolean;
   headerActions?: ReactNode;
   swipeToClose?: boolean;
+  allowExternalOverlay?: boolean;
   hideHeader?: boolean;
 }): ReactElement {
   const titleId = useId();
@@ -132,6 +167,7 @@ export function Modal({
     <Dialog
       open={open}
       swipeToClose={swipeToClose}
+      allowExternalOverlay={allowExternalOverlay}
       onClose={close}
       aria-labelledby={hideHeader ? undefined : titleId}
       aria-label={hideHeader ? title : undefined}

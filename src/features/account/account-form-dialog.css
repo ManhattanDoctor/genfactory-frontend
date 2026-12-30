@@ -65,6 +65,9 @@
   display: flex;
   flex-direction: column;
   height: 490px;
+  max-width: calc(100vw - 32px);
+  color: var(--gf-text);
+  --raised: var(--gf-raised);
 }
 .account-form-dialog:has(.amount-presets) .file-form {
   flex: 1 0 auto;

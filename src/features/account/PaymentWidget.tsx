@@ -57,11 +57,17 @@ export function PaymentWidget({ token, orderId }: { token: string; orderId: stri
       }, 200);
     });
     let widget: Checkout | undefined;
-    const fail = () => {
-      if (!active) return;
+    const dispose = () => {
       active = false;
       observer.disconnect();
       window.clearTimeout(timer);
+      const current = widget;
+      widget = undefined;
+      current?.destroy();
+    };
+    const fail = () => {
+      if (!active) return;
+      dispose();
       setState('failed');
     };
     const url = new URL('/account', location.origin);
@@ -82,16 +88,12 @@ export function PaymentWidget({ token, orderId }: { token: string; orderId: stri
             },
           },
         });
+        if (!active) return dispose();
         await widget.render(id);
         if (active) observer.observe(element);
       })
       .catch(fail);
-    return () => {
-      active = false;
-      observer.disconnect();
-      window.clearTimeout(timer);
-      widget?.destroy();
-    };
+    return dispose;
   }, [id, token, orderId, attempt]);
   return (
     <>

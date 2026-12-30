@@ -19,6 +19,8 @@
   --field-inactive-background: #1a1b1d;
   --field-inactive-border: #303337;
   --muted: #97999f;
+  --gf-text: #f4f4f0;
+  --gf-raised: #1a1a1e;
   --gf-accent: #ddf94a;
   --gf-accent-ink: #111111;
   --accent: #d1fe17;
@@ -850,6 +852,22 @@ p.empty-state,
   max-height: calc(100dvh - 32px);
   box-shadow: 0 40px 160px #0009;
 }
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  overscroll-behavior: contain;
+  overflow: auto;
+}
+.modal-backdrop > .modal {
+  position: relative;
+  inset: auto;
+  margin: 0;
+  overflow-y: auto;
+}
+.modal-backdrop,
 .modal::backdrop {
   background: #000b;
   backdrop-filter: blur(5px);
