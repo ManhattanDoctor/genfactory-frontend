@@ -142,3 +142,28 @@ it('does not persist a malformed refresh response', async () => {
   await expect(sessionService.access(id)).rejects.toThrow();
   expect(sessionService.getTokens()).toEqual(initial);
 });
+
+it('links the generation response to its server timing without storing the prompt', async () => {
+  const id = '7dbdf6d2-8b5a-4573-b049-c6dd79dd291e';
+  vi.stubGlobal('crypto', { randomUUID: () => id });
+  const fetch = vi.fn().mockResolvedValue(new Response('{"ok":true}'));
+  vi.stubGlobal('fetch', fetch);
+  const measure = vi.fn();
+  vi.stubGlobal('performance', { now: () => 15, clearMeasures: vi.fn(), measure });
+  await request('/task', { method: 'POST', body: 'private-prompt', outcomeHint: 'unknown' }, null);
+  expect(fetch.mock.calls[0][1].headers.get('X-Request-Id')).toBe(id);
+  expect(measure).toHaveBeenCalledWith('genfactory.generation', {
+    start: 15,
+    detail: { requestId: id, status: 200 },
+  });
+});
+
+it('sends the request once when browser timing is unavailable', async () => {
+  vi.stubGlobal('crypto', {});
+  const fetch = vi.fn().mockResolvedValue(new Response('{"ok":true}'));
+  vi.stubGlobal('fetch', fetch);
+  await expect(request('/task', { method: 'POST', outcomeHint: 'unknown' }, null)).resolves.toEqual({
+    ok: true,
+  });
+  expect(fetch).toHaveBeenCalledOnce();
+});

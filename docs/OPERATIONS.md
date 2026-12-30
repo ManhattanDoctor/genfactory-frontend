@@ -19,7 +19,7 @@
 - Разрешить CORS с домена фронтенда для обоих API, включая заголовок Authorization.
 - Отдавать frontend по HTTPS и делать SPA fallback на `index.html` только для маршрутов интерфейса.
 - На домене Gnosis проксировать `/socket.io/` с WebSocket Upgrade к тому же gnosis; namespace `/gnosisai`, SID передаётся в auth, не URL. При недоступном socket frontend продолжает GET polling.
-- На домене Gnosis направлять `/api/` в gnosis без fallback на HTML. POST сообщения беседы может ожидать генерацию видео: нужны согласованные upstream/client таймауты не меньше 20 минут. Чтение состояния и истории использует отдельные короткие GET-запросы.
+- На домене Gnosis направлять `/api/` в gnosis без fallback на HTML. Для POST сообщения беседы и задачи настроить ожидание ответа upstream на 23 минуты (AI_HTTP_TIMEOUT). Браузер ждёт 24 минуты (AI_CLIENT_TIMEOUT). После изменения проверить фактические лимиты на всех прокси до Gnosis. Чтение состояния и истории использует отдельные короткие GET-запросы.
 - Не записывать Authorization, cookies, OAuth code, промпты или содержимое сообщений в access/error logs.
 - Возвращать корректный cache policy: hashed assets — immutable, `index.html` — revalidate, персональные API — private/no-store.
 - Ограничить размер загрузки и частоту запросов в соответствии с backend. UI-ограничение в 20 МБ для референса не заменяет серверное.

@@ -1,10 +1,20 @@
 import { formatNumber } from '../../lib/formatNumber';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { X } from 'lucide-react';
+import type { IConversationMessage, IPagination } from '../../lib/types';
 import type { ConversationQueue } from './ConversationQueue';
 
-export function StudioQueuePanel({ queue }: { queue: ConversationQueue }) {
+export function StudioQueuePanel({
+  queue,
+  history,
+}: {
+  queue: ConversationQueue;
+  history?: IPagination<IConversationMessage>;
+}) {
   const { waiting, sending, pause } = useSyncExternalStore(queue.subscribe, queue.snapshot);
+  useEffect(() => {
+    if (sending && pause && history) void queue.checkHistory(history);
+  }, [queue, sending, pause, history]);
   if (!pause && !waiting.length) return null;
   return (
     <section className="cw-queue" aria-label="Очередь запросов">

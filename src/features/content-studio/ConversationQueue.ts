@@ -1,6 +1,12 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { api, getSession } from '../../lib/api';
-import type { IFileOutputSettings, IMessageCreate, IToolConnection } from '../../lib/types';
+import { api, getSession, RequestOutcomeError } from '../../lib/api';
+import type {
+  IConversationMessage,
+  IFileOutputSettings,
+  IMessageCreate,
+  IPagination,
+  IToolConnection,
+} from '../../lib/types';
 import { scheduleRefresh } from '../realtime/queryRefresh';
 import { prepareStudioConversation } from './prepareStudioConversation';
 
@@ -19,13 +25,48 @@ interface State {
 }
 
 export class ConversationQueue {
+  // --------------------------------------------------------------------------
+  //
+  //  Static Methods
+  //
+  // --------------------------------------------------------------------------
+
+  public static matches(
+    message: IConversationMessage,
+    request: Pick<IMessageCreate, 'text' | 'references'>,
+    afterMessageId: number,
+  ): boolean {
+    if (message.role !== 'USER' || message.id <= afterMessageId || message.text !== request.text)
+      return false;
+    const references = request.references ?? [];
+    return (
+      (message.references?.length ?? 0) === references.length &&
+      references.every((reference, index) => {
+        const saved = message.references?.[index];
+        return saved?.type === reference.type && saved.id === reference.id && saved.url === reference.url;
+      })
+    );
+  }
+
+  // --------------------------------------------------------------------------
+  //
+  //  Properties
+  //
+  // --------------------------------------------------------------------------
+
   private state: State = { waiting: [] };
-  private running = false;
-  private allowPreviousError = false;
-  private listeners = new Set<() => void>();
+  private running: boolean = false;
+  private allowPreviousError: boolean = false;
+  private readonly listeners: Set<() => void> = new Set();
   private readonly key: string;
 
-  constructor(
+  // --------------------------------------------------------------------------
+  //
+  //  Constructor
+  //
+  // --------------------------------------------------------------------------
+
+  public constructor(
     private client: QueryClient,
     private user: number,
     private id: number,
@@ -41,38 +82,41 @@ export class ConversationQueue {
     }
   }
 
-  get occupied() {
+  // --------------------------------------------------------------------------
+  //
+  //  Public Methods
+  //
+  // --------------------------------------------------------------------------
+
+  public get occupied(): boolean {
     return !!(this.state.waiting.length || this.state.sending || this.state.pause);
   }
 
-  pauseAfterFailure() {
+  public pauseAfterFailure(): void {
     if (this.occupied)
       this.save({ ...this.state, pause: 'Предыдущий запрос прерван. Проверьте результат в истории.' });
   }
 
-  snapshot = () => this.state;
-  subscribe = (listener: () => void) => {
+  public readonly snapshot = (): State => this.state;
+  public readonly subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
       this.listeners.delete(listener);
     };
   };
 
-  private save(state: State) {
-    if (state.waiting.length || state.sending || state.pause)
-      sessionStorage.setItem(this.key, JSON.stringify(state));
-    else sessionStorage.removeItem(this.key);
-    this.state = state;
-    this.listeners.forEach((listener) => listener());
-  }
-
-  add(title: string, body: IMessageCreate, tools: IToolConnection[], fileOutput?: IFileOutputSettings) {
+  public add(
+    title: string,
+    body: IMessageCreate,
+    tools: IToolConnection[],
+    fileOutput?: IFileOutputSettings,
+  ): void {
     const entry = structuredClone({ id: crypto.randomUUID(), title, body, tools, fileOutput });
     this.save({ ...this.state, waiting: [...this.state.waiting, entry] });
     void this.run();
   }
 
-  remove(id: string) {
+  public remove(id: string): void {
     const waiting = this.state.waiting.filter((item) => item.id !== id);
     this.save({
       ...this.state,
@@ -81,24 +125,23 @@ export class ConversationQueue {
     });
   }
 
-  async checkHistory() {
+  public async checkHistory(firstPage?: IPagination<IConversationMessage>): Promise<void> {
     const item = this.state.sending;
-    if (!item || !this.state.pause) return;
+    if (!item || !this.state.pause || getSession() !== this.sid) return;
     try {
       for (let page = 0; ; page++) {
-        const messages = await api.messages(this.id, page, undefined, this.sid);
+        const messages =
+          page === 0 && firstPage ? firstPage : await api.messages(this.id, page, undefined, this.sid);
         if (getSession() !== this.sid || this.state.sending !== item) return;
-        const accepted = messages.items.some(
-          (message) =>
-            message.id > item.afterMessageId &&
-            message.role === 'USER' &&
-            message.text === item.body.text &&
-            JSON.stringify(message.references || []) === JSON.stringify(item.body.references || []),
+        const accepted = messages.items.some((message) =>
+          ConversationQueue.matches(message, item.body, item.afterMessageId),
         );
         if (accepted) {
           this.save({
             waiting: this.state.waiting,
-            pause: 'Сообщение с этим текстом и вложениями есть в истории.',
+            pause: this.state.waiting.length
+              ? 'Сообщение с этим текстом и вложениями есть в истории.'
+              : undefined,
           });
           return;
         }
@@ -109,23 +152,38 @@ export class ConversationQueue {
         )
           break;
       }
+      if (firstPage) return;
       this.save({
         ...this.state,
         pause: 'Подтверждения в истории пока нет. Можно проверить ещё раз или пропустить запрос.',
       });
     } catch {
-      if (getSession() === this.sid && this.state.sending === item)
+      if (!firstPage && getSession() === this.sid && this.state.sending === item)
         this.save({ ...this.state, pause: 'Не удалось проверить историю беседы.' });
     }
   }
 
-  resume() {
+  public resume(): void {
     this.save({ waiting: this.state.waiting });
     this.allowPreviousError = true;
     void this.run();
   }
 
-  private async run() {
+  // --------------------------------------------------------------------------
+  //
+  //  Private Methods
+  //
+  // --------------------------------------------------------------------------
+
+  private save(state: State): void {
+    if (state.waiting.length || state.sending || state.pause)
+      sessionStorage.setItem(this.key, JSON.stringify(state));
+    else sessionStorage.removeItem(this.key);
+    this.state = state;
+    this.listeners.forEach((listener) => listener());
+  }
+
+  private async run(): Promise<void> {
     if (this.running || this.state.pause) return;
     this.running = true;
     const current = () => getSession() === this.sid;
@@ -193,16 +251,14 @@ export class ConversationQueue {
         if (current()) this.save({ waiting: this.state.waiting });
       }
     } catch (error) {
-      if (current())
+      if (current()) {
+        const sending = error instanceof RequestOutcomeError ? this.state.sending : undefined;
         this.save({
-          ...this.state,
-          pause: [
-            error instanceof Error ? error.message : 'Не удалось отправить запрос.',
-            this.state.sending ? 'Проверьте результат в истории.' : '',
-          ]
-            .join(' ')
-            .trim(),
+          waiting: this.state.waiting,
+          sending,
+          pause: error instanceof Error ? error.message : 'Не удалось отправить запрос.',
         });
+      }
     } finally {
       this.running = false;
     }
@@ -211,7 +267,12 @@ export class ConversationQueue {
 
 const queues = new Map<number, ConversationQueue>();
 let session: string | undefined;
-export function conversationQueue(client: QueryClient, user: number, id: number, sid: string) {
+export function conversationQueue(
+  client: QueryClient,
+  user: number,
+  id: number,
+  sid: string,
+): ConversationQueue {
   if (session !== sid) {
     queues.clear();
     session = sid;

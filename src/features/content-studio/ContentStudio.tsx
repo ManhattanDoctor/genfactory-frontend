@@ -11,6 +11,7 @@ import { ComposerTextarea } from '../../components/ComposerTextarea';
 import { LazyImage } from '../../components/LazyImage';
 import { Dialog } from '../../components/Modal';
 import { GenerationOptionsPicker } from '../studio/GenerationOptionsPicker';
+import { ConversationQueue } from './ConversationQueue';
 import { StudioQueuePanel } from './StudioQueuePanel';
 import { AppliedTemplate } from '../../components/AppliedTemplate';
 import { MediaModelPicker } from '../catalog/MediaModelPicker';
@@ -109,6 +110,7 @@ interface ISubmittedDraft {
   conversationId?: number;
   session: string;
   text: string;
+  references: IFileReference[];
   afterMessageId: number;
   clear: () => void;
 }
@@ -125,16 +127,15 @@ export function ContentStudio(): ReactElement {
     scope: object;
     text: string;
     attachments: IAttachment[];
-    afterMessageId?: number;
-    serverText?: string;
+    request?: Pick<ISubmittedDraft, 'text' | 'references' | 'afterMessageId'>;
     status: 'sending' | 'accepted' | 'failed';
   }>();
   const localMessage = outgoing?.scope === work.scope ? outgoing : undefined;
-  const afterMessageId = localMessage?.afterMessageId;
+  const request = localMessage?.request;
   const visibleOnServer =
-    afterMessageId !== undefined &&
-    work.thread.messages.data?.items.some(
-      (item) => item.role === 'USER' && item.id > afterMessageId && item.text === localMessage?.serverText,
+    request &&
+    work.thread.messages.data?.items.some((item) =>
+      ConversationQueue.matches(item, request, request.afterMessageId),
     );
   useEffect(() => {
     if (visibleOnServer) setOutgoing(undefined);
@@ -1310,6 +1311,7 @@ export function ContentStudio(): ReactElement {
         conversationId: work.id,
         session: sid,
         text: body.text,
+        references: body.references,
         afterMessageId: Math.max(0, ...(latestMessages?.items.map((message) => message.id) ?? [])),
         clear: () => {
           submitting.current = undefined;
@@ -1345,7 +1347,14 @@ export function ContentStudio(): ReactElement {
       }
       setOutgoing((item) =>
         item && item.scope === submissionScope
-          ? { ...item, serverText: body.text, afterMessageId: pending.afterMessageId }
+          ? {
+              ...item,
+              request: {
+                text: body.text,
+                references: body.references,
+                afterMessageId: pending.afterMessageId,
+              },
+            }
           : item,
       );
       submittedDraft.current = pending;
@@ -1865,8 +1874,7 @@ export function ContentStudio(): ReactElement {
                         !pending ||
                         pending.session !== session ||
                         pending.conversationId !== work.id ||
-                        ask.id <= pending.afterMessageId ||
-                        ask.text !== pending.text
+                        !ConversationQueue.matches(ask, pending, pending.afterMessageId)
                       )
                         return;
                       submittedDraft.current = undefined;
@@ -2096,7 +2104,7 @@ export function ContentStudio(): ReactElement {
                     </button>
                   </div>
                 </div>
-                {work.queue && <StudioQueuePanel queue={work.queue} />}
+                {work.queue && <StudioQueuePanel queue={work.queue} history={work.thread.messages.data} />}
                 {(referenceError ||
                   (work.error && !(work.isExecutionError && work.conversation?.status === 'ERROR'))) && (
                   <p className="content-feedback error" role="alert">

@@ -11445,6 +11445,96 @@ for (const reload of [false, true]) {
   });
 }
 
+for (const width of [390, 1440]) {
+  test(`@smoke conversation queue restores only the matching accepted message at ${width}`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await mockApi(page);
+    const conversation = savedConversation();
+    conversation.status = 'LOADING';
+    state.conversations.push(conversation);
+    const text = 'Изменить одежду на фотографии';
+    const message: IConversationMessage = {
+      id: 41,
+      role: 'USER',
+      text,
+      references: [{ id: file.id, type: FileReferenceType.FILE, mime: file.mime }],
+      createdDate: file.createdDate,
+    };
+    state.messages.set(101, [
+      { ...message, id: 40 },
+      { ...message, references: [{ type: FileReferenceType.FILE, id: 99 }] },
+    ]);
+    await page.goto('/chat?conversation=101');
+    await expect(page.locator('#cw-draft')).toBeVisible();
+    await page.evaluate(
+      ({ text, id }) => {
+        sessionStorage.setItem(
+          'genfactory.chat.queue.7.101',
+          JSON.stringify({
+            waiting: [],
+            sending: {
+              id: 'pending',
+              title: text,
+              afterMessageId: 40,
+              body: { text, references: [{ type: 'FILE', id }] },
+            },
+          }),
+        );
+      },
+      { text, id: file.id },
+    );
+    await page.reload();
+    const check = page.getByRole('button', { name: 'Сверить с историей' });
+    await expect(check).toBeVisible();
+    await check.click();
+    await expect(page.getByRole('region', { name: 'Очередь запросов' })).toContainText(
+      'Подтверждения в истории пока нет',
+    );
+    expect(await check.evaluate((button) => button.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    const skip = page.getByRole('button', { name: 'Пропустить запрос' });
+    await expect(skip).toBeEnabled();
+    await check.focus();
+    await expect(check).toBeFocused();
+    const styles = (button: HTMLElement | SVGElement) => {
+      const style = getComputedStyle(button);
+      return [
+        style.fontFamily,
+        style.fontSize,
+        style.fontWeight,
+        style.lineHeight,
+        style.letterSpacing,
+        style.color,
+        style.padding,
+        style.textAlign,
+      ];
+    };
+    expect(await check.evaluate(styles)).toEqual(await skip.evaluate(styles));
+    state.messages.set(101, [message]);
+    if (width === 390) await page.reload();
+    else {
+      await expect.poll(() => state.joinedRooms.includes('conversation101') && !!state.socket).toBe(true);
+      state.socket!.send(
+        '42/gnosisai,' +
+          JSON.stringify([
+            'transportSocketEvent',
+            {
+              uid: crypto.randomUUID(),
+              name: 'ConversationMessageAddedEvent',
+              data: { id: 101, message },
+            },
+          ]),
+      );
+    }
+    await expect
+      .poll(() => page.evaluate(() => sessionStorage.getItem('genfactory.chat.queue.7.101')))
+      .toBeNull();
+    await expect(check).toHaveCount(0);
+    expect(state.sends).toHaveLength(0);
+  });
+}
+
 test('conversation queue reconciles an interrupted send before continuing', async ({ page }) => {
   const state = await mockApi(page);
   const conversation = savedConversation();
@@ -11467,8 +11557,8 @@ test('conversation queue reconciles an interrupted send before continuing', asyn
     await expect(page.getByRole('button', { name: 'Убрать из очереди: ' + title })).toBeVisible();
   }
   conversation.status = 'LOADED';
-  await page.getByRole('button', { name: 'Сверить с историей' }).click();
   await expect(page.getByText('Сообщение с этим текстом и вложениями есть в истории.')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Сверить с историей' })).toHaveCount(0);
   expect(posts).toHaveLength(1);
   await page.getByRole('button', { name: 'Продолжить очередь' }).click();
   await expect.poll(() => posts.length).toBe(2);

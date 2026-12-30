@@ -4,7 +4,7 @@ import type { PaymentTransactionStatistics } from '../../.gnosis-client/api/paym
 import { networkErrorMessage, throwNetworkError } from './networkError';
 import { openConversationTopUp } from './topUp';
 import { getGnosisApiUrl } from './runtimeConfig';
-import { AI_MODEL_TIMEOUT } from '../../vendor/gnosis-common/ai/requestTimeout.json';
+import { AI_CLIENT_TIMEOUT } from '../../vendor/gnosis-common/ai/requestTimeout.json';
 import { sessionService, SESSION_KEY } from './SessionService';
 export { SESSION_KEY };
 export { sessionService } from './SessionService';
@@ -83,13 +83,23 @@ export async function request<T>(
     notifyWrites();
   }
   let dispatched = false;
+  let timing: { requestId: string; start: number; status?: number } | undefined;
   try {
     const base = await getBase();
     const headers = new Headers(init.headers);
     if (sid) headers.set('Authorization', `Bearer ${await sessionService.access(sid)}`);
     if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
+    if (outcomeHint) {
+      try {
+        timing = { requestId: crypto.randomUUID(), start: performance.now() };
+        headers.set('X-Request-Id', timing.requestId);
+      } catch {
+        // The server assigns a request ID when the browser cannot generate one.
+      }
+    }
     dispatched = true;
     const res = await fetch(`${base}${path}`, { ...init, headers });
+    if (timing) timing.status = res.status;
     if (!res.ok) {
       const data = (await res.json().catch(() => null)) || {};
       if (res.status === 401 && sid === getSession())
@@ -121,6 +131,15 @@ export async function request<T>(
       );
     return throwNetworkError(error);
   } finally {
+    if (timing) {
+      try {
+        const { start, requestId, status } = timing;
+        performance.clearMeasures('genfactory.generation');
+        performance.measure('genfactory.generation', { start, detail: { requestId, status } });
+      } catch {
+        // Older browsers may not support User Timing Level 3.
+      }
+    }
     if (writing) {
       pendingWrites--;
       notifyWrites();
@@ -241,7 +260,7 @@ export const api = {
       '/task',
       {
         method: 'POST',
-        signal: AbortSignal.timeout(AI_MODEL_TIMEOUT),
+        signal: AbortSignal.timeout(AI_CLIENT_TIMEOUT),
         outcomeHint: 'Проверьте результат перед повторной отправкой.',
         body: JSON.stringify({
           ...body,
@@ -461,7 +480,7 @@ export const api = {
       `/conversation/${id}/message`,
       {
         method: 'POST',
-        signal: AbortSignal.timeout(AI_MODEL_TIMEOUT),
+        signal: AbortSignal.timeout(AI_CLIENT_TIMEOUT),
         outcomeHint: 'Проверьте историю перед повторной отправкой.',
         body: JSON.stringify({
           ...body,
