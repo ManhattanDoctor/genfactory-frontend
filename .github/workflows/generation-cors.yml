@@ -1,0 +1,34 @@
+name: Generation CORS
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        description: Public environment to verify without starting generations
+        type: choice
+        required: true
+        default: test
+        options: [dev, test, prod]
+  push:
+    branches: ['**']
+    paths:
+      - 'src/lib/api.ts'
+      - 'tests/audit/generation-cors.test.mjs'
+      - '.github/workflows/generation-cors.yml'
+permissions:
+  contents: read
+jobs:
+  preflight:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    strategy:
+      fail-fast: false
+      matrix:
+        stage: ${{ github.event_name == 'workflow_dispatch' && fromJSON(format('["{0}"]', inputs.stage)) || fromJSON('["dev","test"]') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/audit/generation-cors.test.mjs
+        env:
+          GENFACTORY_STAGE: ${{ matrix.stage }}
