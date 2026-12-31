@@ -2085,9 +2085,22 @@ for (const scenario of ['report', 'retry', 'denied', 'conversation'] as const) {
         },
       }),
     );
-    await page.route('**/genfactory/api/admin/notification/42', (route) => {
+    await page.route('**/genfactory/api/admin/notification/list?*', (route) =>
+      route.fulfill({ json: { items: [], pages: 0, total: 0 } }),
+    );
+    await page.route('**/genfactory/api/admin/notification/get?id=42', (route) => {
       reads++;
-      return route.fulfill({ json: { message: 'Отчёт за день', createdDate: '2026-12-22T13:00:00Z' } });
+      return route.fulfill({
+        json: {
+          id: 42,
+          level: 3,
+          status: 'SENT',
+          attempts: 1,
+          sentDate: '2026-12-22T13:00:01Z',
+          message: 'Отчёт за день',
+          createdDate: '2026-12-22T13:00:00Z',
+        },
+      });
     });
     if (scenario === 'conversation') {
       await page.route('**/api/conversation/101', (route) =>
@@ -2098,10 +2111,14 @@ for (const scenario of ['report', 'retry', 'denied', 'conversation'] as const) {
       await expect(page).toHaveURL(/\/image\?conversation=101/);
       return;
     }
-    await page.goto('/admin/statistics?notification=42#report');
+    const target =
+      scenario === 'report'
+        ? '/admin/statistics?notification=42#report'
+        : '/admin/statistics?tab=notifications&notification=42#report';
+    await page.goto(target);
     await page.getByRole('button', { name: 'Войти в аккаунт', exact: true }).click();
     if (scenario === 'retry') await page.getByRole('button', { name: 'Попробовать войти снова' }).click();
-    await expect(page).toHaveURL(/\/admin\/statistics\?notification=42#report$/);
+    await expect(page).toHaveURL(target);
     await expect(
       page.getByText(scenario === 'denied' ? 'Нет доступа к аналитике.' : 'Отчёт за день', { exact: true }),
     ).toBeVisible();
