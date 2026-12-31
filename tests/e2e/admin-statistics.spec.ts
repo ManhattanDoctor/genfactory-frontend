@@ -311,10 +311,14 @@ for (const width of [390, 1440]) {
     await history.getByRole('combobox', { name: 'Доставка в Telegram' }).selectOption('FAILED');
     await expect(history.getByText('Ничего не найдено')).toBeVisible();
     await history.getByRole('button', { name: 'Сбросить' }).click();
+    await expect(history.getByText('Отклонения видео')).toBeVisible();
     await history.getByRole('combobox', { name: 'Важность' }).selectOption('4');
+    await expect(page).toHaveURL(/tab=notifications&level=4$/);
     await history.getByPlaceholder('Текст или номер').fill('видео');
     await history.getByRole('button', { name: 'Найти' }).click();
+    await expect(page).toHaveURL((url) => url.searchParams.get('search') === 'видео');
     await history.getByRole('button', { name: 'Следующая страница' }).click();
+    await expect(history.getByText('2 / 2')).toBeVisible();
     await history.getByRole('link', { name: /Уведомление №42/ }).click();
     await expect(page.getByText('Попыток отправки')).toBeVisible();
     await expect(page.locator('.modal-footer').getByRole('link', { name: 'Шаблон №305' })).toHaveAttribute(
