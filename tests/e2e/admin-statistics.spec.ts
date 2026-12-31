@@ -212,7 +212,11 @@ for (const width of [390, 1440]) {
     await page.routeWebSocket('**/socket.io/**', () => {});
     let allowed = true;
     let reads = 0;
-    await mockApi(page, (route) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await mockApi(page, async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/genfactory/api/session')
         return route.fulfill({
@@ -249,6 +253,7 @@ for (const width of [390, 1440]) {
         });
       }
       if (path === '/genfactory/api/admin/notification/get') {
+        await gate;
         reads++;
         return route.fulfill({
           json: {
@@ -320,6 +325,25 @@ for (const width of [390, 1440]) {
     await history.getByRole('button', { name: 'Следующая страница' }).click();
     await expect(history.getByText('2 / 2')).toBeVisible();
     await history.getByRole('link', { name: /Уведомление №42/ }).click();
+    const loader = page.getByRole('status', { name: 'Загружаем уведомление' });
+    try {
+      await expect(loader).toBeVisible();
+      await expect(loader).toHaveCSS('width', '32px');
+      const offset = await loader.evaluate((element) => {
+        const body = element.closest('.operation-body')!.getBoundingClientRect();
+        const icon = element.getBoundingClientRect();
+        return (
+          Math.max(
+            Math.abs(icon.left + icon.right - body.left - body.right),
+            Math.abs(icon.top + icon.bottom - body.top - body.bottom),
+          ) / 2
+        );
+      });
+      expect(offset).toBeLessThan(1);
+      await page.getByRole('dialog').screenshot({ path: test.info().outputPath('loading.png') });
+    } finally {
+      release();
+    }
     await expect(page.getByText('Попыток отправки')).toBeVisible();
     await expect(page.locator('.modal-footer').getByRole('link', { name: 'Шаблон №305' })).toHaveAttribute(
       'href',

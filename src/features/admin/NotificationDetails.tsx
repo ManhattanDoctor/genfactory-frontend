@@ -74,7 +74,7 @@ export function NotificationDetails({
         {!valid ? (
           <SectionHeading>Неверная ссылка на уведомление</SectionHeading>
         ) : query.isPending ? (
-          <LoadingIndicator label="Загружаем уведомление" />
+          <LoadingIndicator centered label="Загружаем уведомление" />
         ) : query.isError || !item ? (
           <LoadError title="Не удалось открыть уведомление" onRetry={() => void query.refetch()} />
         ) : (
