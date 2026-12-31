@@ -3849,6 +3849,8 @@ test('audio restores a running job and receives the result over the socket witho
   page,
 }) => {
   const state = await mockAudio(page);
+  const audio = { ...file, type: 'AUDIO', mime: 'audio/wav', path: '/test-audio.wav', name: 'Озвучка.wav' };
+  await page.route('**/api/file/' + audio.id, (route) => route.fulfill({ json: audio }));
   await page.route('**/test-audio.wav', (route) =>
     route.fulfill({
       contentType: 'audio/wav',
@@ -3880,7 +3882,7 @@ test('audio restores a running job and receives the result over the socket witho
       id: 1,
       role: 'ASSISTANT',
       text: 'Озвучка получена по сокету.',
-      files: [{ ...file, type: 'AUDIO', mime: 'audio/wav', path: '/test-audio.wav', name: 'Озвучка.mp3' }],
+      files: [audio],
       createdDate: file.createdDate,
     },
   ]);
@@ -3897,7 +3899,7 @@ test('audio restores a running job and receives the result over the socket witho
       ]),
   );
   await expect(page.getByText('Озвучка получена по сокету.', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Открыть Озвучка.mp3' }).click();
+  await page.getByRole('button', { name: 'Открыть ' + audio.name }).click();
   await expect(page.getByRole('dialog').locator('audio')).toBeVisible();
   expect(state.sends).toHaveLength(0);
 });
@@ -10687,7 +10689,10 @@ for (const path of ['/chat', '/image']) {
     const title = 'Главное фото на белом фоне (маркетплейс)';
     if (path === '/chat') await page.getByRole('button', { name: 'Развернуть панель' }).click();
     const action = path === '/chat' ? 'Открыть шаблон: ' : 'Использовать шаблон ';
-    await page.getByRole('button', { name: action + title, exact: true }).click();
+    const template = page.getByRole('button', { name: action + title, exact: true });
+    // The center of a missing preview has its own retry action.
+    if (path === '/image') await template.click({ position: { x: 24, y: 24 } });
+    else await template.click();
     const field = page.getByLabel('Название вашего продукта', { exact: true });
     await expect(field).toBeVisible();
     await expect(draft).not.toBeFocused();
