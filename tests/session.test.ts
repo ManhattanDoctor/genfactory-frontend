@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { getSession, setSession, request, SESSION_KEY, sessionService } from '../src/lib/api';
+import { api, getSession, setSession, request, SESSION_KEY, sessionService } from '../src/lib/api';
 import { TOKEN_KEY, SessionService } from '../src/lib/SessionService';
 function storage() {
   const values = new Map<string, string>();
@@ -143,27 +143,65 @@ it('does not persist a malformed refresh response', async () => {
   expect(sessionService.getTokens()).toEqual(initial);
 });
 
-it('links the generation response to its server timing without storing the prompt', async () => {
-  const id = '7dbdf6d2-8b5a-4573-b049-c6dd79dd291e';
-  vi.stubGlobal('crypto', { randomUUID: () => id });
-  const fetch = vi.fn().mockResolvedValue(new Response('{"ok":true}'));
+it('correlates direct and conversation generation without custom headers or private timing data', async () => {
+  const ids = ['7dbdf6d2-8b5a-4573-b049-c6dd79dd291e', '08b6607d-fd62-47ca-be93-834629676abe'];
+  vi.stubGlobal('crypto', { randomUUID: () => ids[0] });
+  vi.spyOn(sessionService, 'access').mockResolvedValue('test-token');
+  const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response('{}'));
   vi.stubGlobal('fetch', fetch);
   const measure = vi.fn();
   vi.stubGlobal('performance', { now: () => 15, clearMeasures: vi.fn(), measure });
-  await request('/task', { method: 'POST', body: 'private-prompt', outcomeHint: 'unknown' }, null);
-  expect(fetch.mock.calls[0][1].headers.get('X-Request-Id')).toBe(id);
-  expect(measure).toHaveBeenCalledWith('genfactory.generation', {
-    start: 15,
-    detail: { requestId: id, status: 200 },
-  });
+  await api.task({ model: 'OPEN_ROUTER_IMAGE', task: { prompt: 'private-prompt' }, options: {} }, 'sid');
+  await api.sendMessage(
+    42,
+    {
+      traceId: ids[1],
+      role: 'USER',
+      text: 'private-prompt',
+      references: [],
+      settings: { isToolsDisabled: true, tools: [] },
+    },
+    'sid',
+  );
+  expect(fetch.mock.calls.map(([url]) => url)).toEqual([
+    '/api/task',
+    '/api/conversation/42',
+    '/api/conversation/42/message',
+  ]);
+  for (const [, init] of fetch.mock.calls) expect(new Headers(init.headers).has('X-Request-Id')).toBe(false);
+  const writes = fetch.mock.calls.filter(([, init]) => init.method === 'POST');
+  expect(writes.map(([, init]) => JSON.parse(String(init.body)).traceId)).toEqual(ids);
+  expect(measure.mock.calls).toEqual(
+    ids.map((traceId) => [
+      'genfactory.generation',
+      {
+        start: 15,
+        detail: { traceId, status: 200 },
+      },
+    ]),
+  );
 });
 
-it('sends the request once when browser timing is unavailable', async () => {
-  vi.stubGlobal('crypto', {});
-  const fetch = vi.fn().mockResolvedValue(new Response('{"ok":true}'));
-  vi.stubGlobal('fetch', fetch);
-  await expect(request('/task', { method: 'POST', outcomeHint: 'unknown' }, null)).resolves.toEqual({
-    ok: true,
+it('sends one generation when Web Crypto fails and leaves ID generation to the server', async () => {
+  vi.stubGlobal('crypto', {
+    randomUUID: () => {
+      throw new Error('unavailable');
+    },
   });
+  vi.spyOn(sessionService, 'access').mockResolvedValue('test-token');
+  const fetch = vi.fn().mockResolvedValue(new Response('{}'));
+  vi.stubGlobal('fetch', fetch);
+  await api.task({ model: 'OPEN_ROUTER_IMAGE', task: { prompt: 'test' }, options: {} }, 'sid');
   expect(fetch).toHaveBeenCalledOnce();
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).not.toHaveProperty('traceId');
+  expect(fetch.mock.calls[0][1].headers.has('X-Request-Id')).toBe(false);
+});
+
+it('preserves the original team transfer ID without a generation header', async () => {
+  const fetch = vi.fn().mockResolvedValue(new Response('{}'));
+  vi.stubGlobal('fetch', fetch);
+  const body = JSON.stringify({ traceId: 'original', amount: '10' });
+  await request('/group/7/budget', { method: 'POST', body, outcomeHint: 'unknown' }, null);
+  expect(fetch.mock.calls[0][1].body).toBe(body);
+  expect(fetch.mock.calls[0][1].headers.has('X-Request-Id')).toBe(false);
 });

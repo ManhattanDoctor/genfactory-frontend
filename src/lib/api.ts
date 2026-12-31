@@ -70,9 +70,24 @@ export const hasPendingWrites = () => pendingWrites > 0;
 function notifyWrites(): void {
   window.dispatchEvent(new Event('genfactory:pending-writes'));
 }
+function generationBody(body: ITaskRequest | IMessageCreate) {
+  let traceId = body.traceId;
+  try {
+    traceId ??= globalThis.crypto?.randomUUID?.();
+  } catch {
+    // The server can generate the trace ID if Web Crypto is unavailable.
+  }
+  return { traceId, body: JSON.stringify({ ...body, traceId }) };
+}
+
 export async function request<T>(
   path: string,
-  { outcomeHint, readOnly, ...init }: RequestInit & { outcomeHint?: string; readOnly?: boolean } = {},
+  {
+    outcomeHint,
+    readOnly,
+    traceId,
+    ...init
+  }: RequestInit & { outcomeHint?: string; readOnly?: boolean; traceId?: string } = {},
   sid: string | null = getSession(),
   responseType: 'json' | 'blob' = 'json',
   getBase: () => Promise<string> = getGnosisApiUrl,
@@ -83,18 +98,17 @@ export async function request<T>(
     notifyWrites();
   }
   let dispatched = false;
-  let timing: { requestId: string; start: number; status?: number } | undefined;
+  let timing: { start: number; status?: number } | undefined;
   try {
     const base = await getBase();
     const headers = new Headers(init.headers);
     if (sid) headers.set('Authorization', `Bearer ${await sessionService.access(sid)}`);
     if (init.body && !(init.body instanceof FormData)) headers.set('Content-Type', 'application/json');
-    if (outcomeHint) {
+    if (traceId) {
       try {
-        timing = { requestId: crypto.randomUUID(), start: performance.now() };
-        headers.set('X-Request-Id', timing.requestId);
+        timing = { start: performance.now() };
       } catch {
-        // The server assigns a request ID when the browser cannot generate one.
+        // Timing is optional.
       }
     }
     dispatched = true;
@@ -134,9 +148,9 @@ export async function request<T>(
   } finally {
     if (timing) {
       try {
-        const { start, requestId, status } = timing;
+        const { start, status } = timing;
         performance.clearMeasures('genfactory.generation');
-        performance.measure('genfactory.generation', { start, detail: { requestId, status } });
+        performance.measure('genfactory.generation', { start, detail: { traceId, status } });
       } catch {
         // Older browsers may not support User Timing Level 3.
       }
@@ -263,7 +277,7 @@ export const api = {
         method: 'POST',
         signal: AbortSignal.timeout(AI_CLIENT_TIMEOUT),
         outcomeHint: 'Проверьте результат перед повторной отправкой.',
-        body: JSON.stringify({
+        ...generationBody({
           ...body,
           application: body.application ?? generationContext(),
           options: { ...body.options, ...(tools ? { tools } : {}) },
@@ -483,10 +497,10 @@ export const api = {
         method: 'POST',
         signal: AbortSignal.timeout(AI_CLIENT_TIMEOUT),
         outcomeHint: 'Проверьте историю перед повторной отправкой.',
-        body: JSON.stringify({
+        ...generationBody({
           ...body,
           application: body.application ?? generationContext(),
-          settings: { ...body.settings, tools },
+          settings: { ...body.settings, tools: tools ?? [] },
         }),
       },
       sid,

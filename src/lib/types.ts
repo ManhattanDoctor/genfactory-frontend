@@ -180,6 +180,7 @@ interface IPublicError {
       };
 }
 export interface ITaskRequest {
+  traceId?: string;
   application?: IApplicationContext;
   payer?: import('../../.gnosis-client/group/Payer').IPayer;
   model: string;
@@ -269,6 +270,7 @@ export interface IConversationCreate {
   isConsiderHistory: boolean;
 }
 export interface IMessageCreate {
+  traceId?: string;
   application?: IApplicationContext;
   role: 'USER';
   text: string;

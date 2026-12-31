@@ -1062,6 +1062,10 @@ test('advanced editor: new work creates a new conversation while subsequent prom
   await page.getByRole('button', { name: 'Новая работа', exact: true }).click();
   await submit(page, 'Separate work');
   await expect(page).toHaveURL(/conversation=102/);
+  await expect.poll(() => state.sends.length).toBe(3);
+  const traces = state.sends.map((item) => item.traceId);
+  expect(traces.every(Boolean)).toBe(true);
+  expect(new Set(traces).size).toBe(3);
   expect(state.creates).toHaveLength(2);
 });
 test('mobile navigation and layout remain usable', { tag: '@smoke' }, async ({ page }) => {

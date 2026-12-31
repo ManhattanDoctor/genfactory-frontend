@@ -151,6 +151,8 @@ for (const kind of ['image', 'video'] as const) {
     expect(state.tasks[0].task.prompt).toContain('Красная чашка на столе');
     expect(state.tasks[0].task.prompt).not.toMatch(/Genfactory:|вызови IMAGE|вызови VIDEO|Подготовь задачу/);
     expect(state.tasks[0].task.session).toMatch(/^[0-9a-f-]{36}$/);
+    expect(state.tasks[0].traceId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(state.tasks[0].traceId).not.toBe(state.tasks[0].task.session);
     expect(state.tasks[0].task.references).toEqual([]);
     expect(state.tasks[0]).not.toHaveProperty('conversationId');
     expect(state.assistantCatalog).toBe(0);

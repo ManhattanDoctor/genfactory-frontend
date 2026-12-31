@@ -9,7 +9,7 @@ const environments = {
 const stage = process.env.GENFACTORY_STAGE;
 assert.ok(Object.hasOwn(environments, stage), 'Set GENFACTORY_STAGE to dev, test or prod');
 const [origin, api] = environments[stage];
-const headers = ['authorization', 'content-type', 'x-request-id'];
+const headers = ['authorization', 'content-type'];
 
 for (const path of ['/task', '/conversation/1/message']) {
   test(`${stage} allows generation from ${origin} to ${api}${path}`, async () => {
