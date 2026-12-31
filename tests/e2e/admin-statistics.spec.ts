@@ -226,12 +226,38 @@ for (const width of [390, 1440]) {
             },
           },
         });
-      if (path.startsWith('/genfactory/api/admin/notification/')) {
+      const url = new URL(route.request().url());
+      if (path === '/genfactory/api/admin/notification/list') {
+        const empty = url.searchParams.get('status') === 'FAILED';
+        return route.fulfill({
+          json: {
+            items: empty
+              ? []
+              : [
+                  {
+                    id: 42,
+                    level: 4,
+                    status: 'SENT',
+                    attempts: 2,
+                    message: 'Отклонения видео',
+                    createdDate: '2026-12-19T13:12:00Z',
+                  },
+                ],
+            total: empty ? 0 : 21,
+            pages: empty ? 0 : 2,
+          },
+        });
+      }
+      if (path === '/genfactory/api/admin/notification/get') {
         reads++;
         return route.fulfill({
           json: {
             createdDate: '2026-12-19T13:12:00Z',
-            ...(path.endsWith('/42')
+            level: 4,
+            status: 'SENT',
+            attempts: 2,
+            sentDate: '2026-12-19T13:12:01Z',
+            ...(url.searchParams.get('id') === '42'
               ? {
                   message: '🔴 Отклонения видео\nГотово — 5, ошибок — 1',
                   outcomes: [
@@ -267,7 +293,30 @@ for (const width of [390, 1440]) {
     });
     const check = async () =>
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.goto('/admin/statistics?notification=42');
+    await page.goto('/admin/statistics?tab=notifications');
+    const history = page.locator('.admin-notifications');
+    await expect(history.getByText('Отклонения видео')).toBeVisible();
+    await check();
+    const layout = await history.evaluate((card) => {
+      const bounds = (selector: string) => card.querySelector(selector)!.getBoundingClientRect();
+      const center = (selector: string) => bounds(selector).x + bounds(selector).width / 2;
+      return {
+        arrowOffset: center('.transaction-main > svg') - center('.account-list-header button'),
+        thumbnail: bounds('.transaction-preview').width,
+        gap: bounds('h3').left - bounds('.transaction-preview').right,
+        height: bounds('form .button').height - bounds('form input').height,
+      };
+    });
+    expect(layout).toEqual({ arrowOffset: 0, thumbnail: 48, gap: 12, height: 0 });
+    await history.getByRole('combobox', { name: 'Доставка в Telegram' }).selectOption('FAILED');
+    await expect(history.getByText('Ничего не найдено')).toBeVisible();
+    await history.getByRole('button', { name: 'Сбросить' }).click();
+    await history.getByRole('combobox', { name: 'Важность' }).selectOption('4');
+    await history.getByPlaceholder('Текст или номер').fill('видео');
+    await history.getByRole('button', { name: 'Найти' }).click();
+    await history.getByRole('button', { name: 'Следующая страница' }).click();
+    await history.getByRole('link', { name: /Уведомление №42/ }).click();
+    await expect(page.getByText('Попыток отправки')).toBeVisible();
     await expect(page.locator('.modal-footer').getByRole('link', { name: 'Шаблон №305' })).toHaveAttribute(
       'href',
       '/admin/templates/305',
@@ -277,14 +326,31 @@ for (const width of [390, 1440]) {
     await expect(page.getByText('Файлы без полных измерений')).toBeVisible();
     await expect(page.getByText('0 из 0')).toHaveCount(0);
     await check();
-    await page.goto('/admin/statistics?notification=43');
+    const dialog = page.getByRole('dialog', { name: 'Уведомление №42' });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(/notification=42/);
+    expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await page.keyboard.press('Escape');
+    await expect(dialog).toHaveCount(0);
+    await expect(page).not.toHaveURL(/notification=/);
+    await expect(history.getByPlaceholder('Текст или номер')).toHaveValue('видео');
+    await expect(history.getByRole('combobox', { name: 'Важность' })).toHaveValue('4');
+    await expect(history.getByText('2 / 2')).toBeVisible();
+    await page.goto('/admin/statistics?tab=notifications&notification=43');
+    await expect(page.getByRole('dialog', { name: 'Уведомление №43' })).toBeVisible();
     await expect(page.getByText(/Заказ fa0c2731/)).toBeVisible();
     await expect(page.getByText(/16:16:00 МСК/)).toBeVisible();
     await check();
+    await page.goto('/admin/statistics?notification=43');
+    await expect(page.getByRole('dialog', { name: 'Уведомление №43' })).toBeVisible();
+    await expect(page.getByText(/Заказ fa0c2731/)).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/statistics\?tab=notifications$/);
+    await expect(history.getByText('Отклонения видео')).toBeVisible();
     allowed = false;
-    await page.goto('/admin/statistics?notification=44');
+    await page.goto('/admin/statistics?tab=notifications&notification=44');
     await expect(page.getByText('Нет доступа к аналитике.')).toBeVisible();
-    expect(reads).toBe(2);
+    expect(reads).toBe(3);
   });
 }
 

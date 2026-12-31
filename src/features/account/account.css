@@ -188,7 +188,7 @@
   border-top: 1px solid #35363b;
   gap: 8px;
 }
-.account-page .transaction-facts {
+:is(.account-page, .notification-details) .transaction-facts {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
@@ -196,20 +196,20 @@
   padding-top: 12px;
   border-top: 1px solid #35363b;
 }
-.account-page .transaction-facts:first-child {
+:is(.account-page, .notification-details) .transaction-facts:first-child {
   padding-top: 0;
   border-top: 0;
 }
-.account-page .transaction-facts:empty {
+:is(.account-page, .notification-details) .transaction-facts:empty {
   display: none;
 }
-.account-page .transaction-facts dt {
+:is(.account-page, .notification-details) .transaction-facts dt {
   font-size: 12px;
   line-height: 18px;
   color: #9a9aa0;
   margin: 0 0 4px;
 }
-.account-page .transaction-facts dd {
+:is(.account-page, .notification-details) .transaction-facts dd {
   font-size: 13px;
   line-height: 20px;
   color: #f4f4f5;
@@ -218,7 +218,7 @@
   font-variant-numeric: tabular-nums;
 }
 @media (max-width: 600px) {
-  .account-page .transaction-facts {
+  :is(.account-page, .notification-details) .transaction-facts {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
@@ -890,9 +890,10 @@
   }
 }
 
-.account-page .notification-details {
-  display: grid;
-  gap: 16px;
+.notification-details .transaction-facts:has(> div:nth-child(4)) {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.notification-details .operation-body {
   overflow-wrap: anywhere;
 }
 .notification-details .button {
@@ -977,6 +978,31 @@
   }
 }
 
+.account-page .admin-notifications .transaction-row .transaction-main {
+  grid-template-columns: var(--account-list-image-size) minmax(0, 1fr) calc(var(--icon-button-size) - 8px);
+  align-items: center;
+}
+.admin-notifications .transaction-main > svg {
+  justify-self: center;
+  color: var(--gf-text-3);
+}
+.admin-notifications .action-filters > .button {
+  min-height: var(--control-height);
+}
+@media (min-width: 761px) and (max-width: 1099px) {
+  .admin-notifications .action-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .admin-notifications .action-filters .setting-field:first-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1100px) {
+  .admin-notifications .action-filters {
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(0, 0.8fr)) auto auto;
+  }
+}
+.admin-notifications .transaction-info h3,
 .admin-generations .transaction-info h3 {
   overflow-wrap: anywhere;
 }

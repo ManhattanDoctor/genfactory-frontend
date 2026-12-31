@@ -3,15 +3,19 @@ import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { LoadingIndicator } from '../../components/LoadingIndicator';
 import { LoadError } from '../../components/LoadError';
-import { ModalFooter } from '../../components/Modal';
+import { Modal, ModalFooter } from '../../components/Modal';
 import { SectionHeading } from '../../components/SectionHeading';
 import { templateListPath } from '../../app/templateRoute';
 import { request } from '../../lib/api';
 import { getGenfactoryApiUrl } from '../../lib/runtimeConfig';
+import {
+  deliveryStatuses,
+  notificationLabel,
+  notificationLevels,
+  type NotificationItem,
+} from './notifications';
 
-interface Details {
-  message: string;
-  createdDate: string;
+interface Details extends NotificationItem {
   orderId?: string;
   confirmedDate?: string;
   creditedDate?: string;
@@ -31,17 +35,26 @@ function date(value: string) {
   return new Date(value).toLocaleString('ru-RU', { timeZone: 'Europe/Moscow' }) + ' МСК';
 }
 
-export function NotificationDetails({ id, session }: { id: string; session: string }) {
+export function NotificationDetails({
+  id,
+  session,
+  onClose,
+}: {
+  id: string;
+  session: string;
+  onClose: () => void;
+}) {
   const valid = /^[1-9]\d{0,9}$/.test(id) && Number(id) <= 2147483647;
   const query = useQuery({
     queryKey: ['admin-notification', session, id],
     enabled: valid,
     retry: false,
     queryFn: ({ signal }) =>
-      request<Details>('/admin/notification/' + id, { signal }, session, 'json', getGenfactoryApiUrl),
+      request<Details>('/admin/notification/get?id=' + id, { signal }, session, 'json', getGenfactoryApiUrl),
   });
   const item = query.data;
-  const [title, ...lines] = item?.message.split('\n') ?? [];
+  const presentation = item && notificationLabel(item);
+  const [, ...lines] = item?.message.split('\n') ?? [];
   const { canEditTemplates } = useAuth();
   const templates = canEditTemplates
     ? [
@@ -50,9 +63,14 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
         ),
       ]
     : [];
+  const refreshable = item?.orderId || item?.status === 'PENDING' || item?.status === 'SENDING';
   return (
-    <div className="page-content page-enter account-page">
-      <section className="account-card notification-details">
+    <Modal
+      title={valid ? 'Уведомление №' + id : 'Уведомление'}
+      className="operation-dialog notification-details"
+      onClose={onClose}
+    >
+      <div className="operation-body">
         {!valid ? (
           <SectionHeading>Неверная ссылка на уведомление</SectionHeading>
         ) : query.isPending ? (
@@ -62,11 +80,29 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
         ) : (
           <>
             <div>
-              <SectionHeading primary>{title}</SectionHeading>
-              <p className="muted">
-                Уведомление №{id} · {date(item.createdDate)}
-              </p>
+              <SectionHeading primary>{presentation?.title}</SectionHeading>
+              <p className="muted">{date(item.createdDate)}</p>
             </div>
+            <dl className="transaction-facts">
+              <div>
+                <dt>{presentation?.resolved ? 'Важность исходного события' : 'Важность'}</dt>
+                <dd>{notificationLevels[item.level]}</dd>
+              </div>
+              <div>
+                <dt>Доставка в Telegram</dt>
+                <dd>{deliveryStatuses[item.status]}</dd>
+              </div>
+              <div>
+                <dt>Попыток отправки</dt>
+                <dd>{item.attempts}</dd>
+              </div>
+              {item.sentDate && (
+                <div>
+                  <dt>Время отправки</dt>
+                  <dd>{date(item.sentDate)}</dd>
+                </div>
+              )}
+            </dl>
             {lines.length > 0 && <div className="notification-lines">{lines.join('\n')}</div>}
             {item.orderId && (
               <>
@@ -131,11 +167,10 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
             ))}
           </>
         )}
-        <ModalFooter className="statistics-footer">
-          <Link className="button" to="/admin/statistics">
-            Аналитика
-          </Link>
-          {item?.orderId && (
+      </div>
+      {(refreshable || templates.length > 0) && (
+        <ModalFooter className="account-form-actions">
+          {refreshable && (
             <button
               className="button"
               type="button"
@@ -151,7 +186,7 @@ export function NotificationDetails({ id, session }: { id: string; session: stri
             </Link>
           ))}
         </ModalFooter>
-      </section>
-    </div>
+      )}
+    </Modal>
   );
 }

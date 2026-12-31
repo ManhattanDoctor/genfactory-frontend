@@ -1,9 +1,9 @@
 import { ResourceType, ResourceScope } from '../../../.gnosis-client/Permission';
-import { ChartColumn, ReceiptText, Layers } from 'lucide-react';
+import { Bell, ChartColumn, ReceiptText, Layers } from 'lucide-react';
 import { IconTabs } from '../../components/IconTabs';
 import { AdminGenerations } from './AdminGenerations';
 import { AdminOperations } from './AdminOperations';
-import { NotificationDetails } from './NotificationDetails';
+import { AdminNotifications } from './AdminNotifications';
 import { useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { SelectControl } from '../../components/SelectControl';
@@ -16,21 +16,17 @@ import '../account/account.css';
 type Report = 'all' | 'user' | 'group';
 
 export default function AdminStatistics({ session, userId }: { session: string; userId: number }) {
-  const [params] = useSearchParams();
-  const id = params.get('notification');
-  if (id !== null) return <NotificationDetails id={id} session={session} />;
-  return <Statistics key={session} session={session} userId={userId} />;
-}
-
-function Statistics({ session, userId }: { session: string; userId: number }) {
   const { hasPermission } = useAuth();
   const [params, setParams] = useSearchParams();
   const tabs = [
     { key: 'statistics', name: 'Статистика', icon: <ChartColumn aria-hidden /> },
     { key: 'operations', name: 'Операции', icon: <ReceiptText aria-hidden /> },
     { key: 'generations', name: 'Генерации', icon: <Layers aria-hidden /> },
+    { key: 'notifications', name: 'Уведомления', icon: <Bell aria-hidden /> },
   ] as const;
-  const tab = tabs.find((item) => item.key === params.get('tab'))?.key ?? 'statistics';
+  const tab = params.has('notification')
+    ? 'notifications'
+    : (tabs.find((item) => item.key === params.get('tab'))?.key ?? 'statistics');
   const [report, setReport] = useState<Report>('all');
   const [input, setInput] = useState('');
   const [selectedUser, setSelectedUser] = useState<number>();
@@ -55,7 +51,9 @@ function Statistics({ session, userId }: { session: string; userId: number }) {
         }}
       />
       <div id="admin-report" role="tabpanel" aria-label={tabs.find((item) => item.key === tab)?.name}>
-        {tab === 'generations' ? (
+        {tab === 'notifications' ? (
+          <AdminNotifications session={session} />
+        ) : tab === 'generations' ? (
           <AdminGenerations session={session} />
         ) : tab === 'operations' ? (
           <AdminOperations
