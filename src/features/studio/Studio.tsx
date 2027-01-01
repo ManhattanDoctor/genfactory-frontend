@@ -1,7 +1,5 @@
 import { generationContext } from '../../lib/application';
-import { VideoGenerationIntent } from '../content-studio/VideoGenerationIntent';
-import { useVideoEditing } from './useVideoEditing';
-import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
+import { useGenerationOptions } from './useGenerationOptions';
 import { useGenerationClosed } from '../../components/MaintenanceNotice';
 import { formatNumber } from '../../lib/formatNumber';
 import { openPersonalTopUp } from '../../lib/topUp';
@@ -553,12 +551,27 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
       : !legacy && videoTemplate
         ? Math.max(0, videoTemplateMinimum - imageCount)
         : 0;
-  const editing = useVideoEditing(
-    kind === 'video' && !legacy ? model : undefined,
-    videoReferences,
-    loadingReference,
-    (): void => draft.changed(),
-  );
+  const generation = useGenerationOptions({
+    kind,
+    model,
+    options,
+    files: videoReferences,
+    frames:
+      !publicReference &&
+      references.length > 0 &&
+      Array.isArray(options.frameImages) &&
+      options.frameImages.length === references.length &&
+      options.frameImages.every((frame, index) => frame.url === references[index].path),
+    loading: loadingReference,
+    changed: () => draft.changed(),
+  });
+  const {
+    editing,
+    policy: videoPolicy,
+    duration,
+    values: cleanOptions,
+    input: { referenceMode: activeReferenceMode, intent: videoIntent },
+  } = generation;
   const videoIssue =
     kind === 'video' && !legacy && model
       ? editing.issue ||
@@ -764,55 +777,15 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
   const imageBlockedReason =
     payerId && !wallet ? 'Выбранный счёт команды недоступен. Выберите другой счёт.' : '';
   const videoShape = shot.shape || (videoTemplate ? 'template' : 'single');
-  const visibleOptions = new Set((model ? optionFields(model) : []).map(([name]) => name));
-  const cleanOptions = Object.fromEntries(
-    Object.entries(options).filter(([name, v]) => visibleOptions.has(name) && v !== undefined && v !== ''),
-  );
-  const videoPolicy = new VideoInputPolicy(model);
   const fileReferences = [
     ...(publicReference
       ? [{ type: FileReferenceType.URL, url: publicReference.path, mime: publicReference.mime }]
       : []),
     ...references.map((file) => ({ type: FileReferenceType.FILE, id: file.id })),
   ];
-  const activeReferenceMode =
-    kind === 'video' && model
-      ? videoPolicy.mode(
-          videoReferences.length,
-          !publicReference &&
-            references.length > 0 &&
-            Array.isArray(options.frameImages) &&
-            options.frameImages.length === references.length &&
-            options.frameImages.every((frame, index) => frame.url === references[index].path),
-        )
-      : undefined;
-  const referenceTiming =
-    activeReferenceMode && !editing.control?.active
-      ? videoPolicy.referenceTiming(videoReferences.length, options.duration, activeReferenceMode)
-      : undefined;
-  const duration = referenceTiming?.duration ?? options.duration;
-  if (referenceTiming) cleanOptions.duration = duration;
   useEffect(() => {
     if (kind === 'video') setPrompt((value) => syncTemplateDuration(value, duration));
   }, [kind, duration]);
-  if (
-    kind === 'video' &&
-    videoPolicy.omitRatio(cleanOptions.aspectRatio, videoReferences.length, activeReferenceMode)
-  )
-    delete cleanOptions.aspectRatio;
-  if (editing.settings) {
-    delete cleanOptions.size;
-    Object.assign(cleanOptions, editing.settings);
-  }
-  const videoIntent =
-    kind === 'video'
-      ? new VideoGenerationIntent(
-          editing.settings?.duration ?? duration,
-          editing.settings?.aspectRatio ?? (options.size || options.aspectRatio),
-          !editing.settings &&
-            videoPolicy.omitRatio(options.aspectRatio, videoReferences.length, activeReferenceMode),
-        )
-      : undefined;
   const generationClosed = useGenerationClosed();
   const submit = async (onStarted?: () => void): Promise<void> => {
     if (generationClosed) return;
@@ -1408,9 +1381,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
           setImageTemplateId(value);
         }}
         references={references}
-        editing={editing.control}
-        referenceMode={activeReferenceMode}
-        referenceDurations={referenceTiming?.values}
+        generation={generation.picker}
         templateReference={publicReference}
         onRemoveTemplateReference={() => {
           draft.changed();
@@ -1474,9 +1445,7 @@ export function Studio({ kind }: { kind: MediaKind }): ReactElement {
         }}
         onOptions={(value) => {
           draft.changed();
-          setOptions(
-            kind === 'image' ? normalizeImageFileOptions(model?.schema.properties?.options, value) : value,
-          );
+          setOptions(value);
         }}
         onPrepareTemplate={async (item) => {
           const sid = getSession();

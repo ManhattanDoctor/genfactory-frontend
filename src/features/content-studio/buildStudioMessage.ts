@@ -1,5 +1,4 @@
-import { VideoGenerationIntent } from './VideoGenerationIntent';
-import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
+import type { GenerationInput } from '../studio/useGenerationOptions';
 import { FileReferenceType, type IFileReference } from '../../lib/types';
 import type { TemplatePublicReference } from './templatePublicReference';
 import type {
@@ -12,7 +11,7 @@ import type {
 import { templateInstructions, type ITemplate } from './materials';
 import { qualityKeyFor, sizeRatio } from './controls';
 import { fields } from './studioConfig';
-import type { IAttachment, StudioMode } from './studioTypes';
+import type { StudioMode } from './studioTypes';
 import type { useStudioModels } from './useStudioModels';
 import { mediaOptions } from './request';
 import { modelKey } from '../catalog/presentation';
@@ -34,7 +33,7 @@ interface StudioMessageOptions {
     | 'effectiveSound'
   >;
   sourceDraft: string;
-  sourceAttachments: IAttachment[];
+  input: GenerationInput;
   savedFiles: IGnosisFile[];
   publicReference?: TemplatePublicReference;
   preparingScript: boolean;
@@ -42,27 +41,20 @@ interface StudioMessageOptions {
   settings: Record<string, string>;
   duration: number;
   shape?: string;
-  extraOptions?: Record<string, unknown>;
+
   brandRules: string;
-  restoredGeneration?: IFileGeneration;
+
   startsFresh: boolean;
   isCurrent: () => boolean;
 }
-export function studioMediaInput(
-  {
-    model,
-    mode,
-    controls,
-    duration,
-    extraOptions,
-    restoredGeneration,
-    sourceAttachments,
-  }: Pick<
-    StudioMessageOptions,
-    'model' | 'controls' | 'duration' | 'extraOptions' | 'restoredGeneration' | 'sourceAttachments'
-  > & { mode: 'image' | 'video' },
-  fileCount: number,
-) {
+export function studioOptionValues(
+  model: IModelDescription,
+  mode: 'image' | 'video',
+  controls: StudioMessageOptions['controls'],
+  duration: number,
+  extraOptions?: Record<string, unknown>,
+  restoredGeneration?: IFileGeneration,
+): Record<string, unknown> {
   const { effectiveRatio, ratioOptions, effectiveQuality, modelProperties, audioValues, effectiveSound } =
     controls;
   const replay =
@@ -72,32 +64,18 @@ export function studioMediaInput(
       : undefined;
   const originalSize = replay?.size ?? controls.savedSize;
   const preservedSize = typeof originalSize === 'string' && sizeRatio(originalSize) === effectiveRatio;
-  const referenceMode =
-    mode === 'video'
-      ? new VideoInputPolicy(model).mode(
-          fileCount,
-          sourceAttachments.some((file) => !!file.slot),
-        )
-      : undefined;
   const qualityKey = qualityKeyFor(model, mode);
   return {
-    referenceMode,
-    values: {
-      ...replay,
-      ...extraOptions,
-      ...(preservedSize
-        ? { size: originalSize }
-        : ratioOptions.length
-          ? { aspectRatio: effectiveRatio }
-          : {}),
-      ...(qualityKey && effectiveQuality ? { [qualityKey]: effectiveQuality } : {}),
-      ...(mode === 'video'
-        ? {
-            ...(modelProperties.duration ? { duration } : {}),
-            ...(audioValues.length ? { generateAudio: effectiveSound === 'Со звуком' } : {}),
-          }
-        : {}),
-    },
+    ...replay,
+    ...extraOptions,
+    ...(preservedSize ? { size: originalSize } : ratioOptions.length ? { aspectRatio: effectiveRatio } : {}),
+    ...(qualityKey && effectiveQuality ? { [qualityKey]: effectiveQuality } : {}),
+    ...(mode === 'video'
+      ? {
+          ...(modelProperties.duration ? { duration } : {}),
+          ...(audioValues.length ? { generateAudio: effectiveSound === 'Со звуком' } : {}),
+        }
+      : {}),
   };
 }
 
@@ -106,7 +84,7 @@ export async function buildStudioMessage({
   model,
   controls,
   sourceDraft,
-  sourceAttachments,
+  input,
   savedFiles,
   publicReference,
   preparingScript,
@@ -115,8 +93,6 @@ export async function buildStudioMessage({
   duration,
   shape,
   brandRules,
-  extraOptions,
-  restoredGeneration,
   startsFresh,
   isCurrent,
 }: StudioMessageOptions): Promise<{ body: IMessageCreate; tools: Array<IToolConnection> } | undefined> {
@@ -184,33 +160,17 @@ export async function buildStudioMessage({
       },
     };
   } else {
-    const { values, referenceMode } = studioMediaInput(
-      {
-        model,
-        mode,
-        controls,
-        duration,
-        extraOptions,
-        restoredGeneration,
-        sourceAttachments,
-      },
-      media.length,
-    );
-    const intent =
-      mode === 'video'
-        ? new VideoGenerationIntent(
-            controls.modelProperties.duration ? duration : undefined,
-            controls.ratioOptions.length ? controls.effectiveRatio : undefined,
-            new VideoInputPolicy(model).omitRatio(controls.effectiveRatio, media.length, referenceMode),
-          )
-        : undefined;
-    const selected: Record<string, unknown> = { ...values };
-    if (intent && (selected.aspectRatio || controls.referenceRatio)) delete selected.size;
-    const options = mediaOptions(model, mode, prompt, media, selected, referenceMode);
+    const { values, referenceMode, intent } = input;
+    const options = mediaOptions(model, mode, prompt, media, values, referenceMode);
     const tool = toolSettings(mode, model, options);
     if (tool.settings && model.reference.provider === 'OPEN_ROUTER_VIDEO' && referenceMode)
       tool.settings.referenceMode = referenceMode;
-    tools = [tool];
+    // Editing belongs to this source only, never to the next message in the conversation.
+    if (options.isEditing === true && tool.settings) {
+      const defaults = { ...tool.settings.options };
+      delete defaults.isEditing;
+      tools = [{ ...tool, settings: { ...tool.settings, options: defaults } }];
+    } else tools = [tool];
     body = createMessageBody(
       prompt,
       mode,
@@ -219,13 +179,16 @@ export async function buildStudioMessage({
       startsFresh,
       undefined,
       referenceMode,
-      true,
+      options.isEditing !== true,
     );
     const mismatch = intent?.error(
       body.settings.tools?.find((item) => item.uid === tool.uid)?.settings?.options,
     );
     if (mismatch) throw new Error(mismatch);
     body.references = references;
+    if (mode === 'video' && options.isEditing === true) {
+      body.settings.tools[0].input = { references, referenceMode };
+    }
     body.settings.instructions = [
       body.settings.instructions,
       context,

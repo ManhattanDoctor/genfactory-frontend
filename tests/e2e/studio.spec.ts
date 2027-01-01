@@ -1,3 +1,4 @@
+import { editingModel } from './mediaTaskMock';
 import { audioModels } from '../fixtures/audioModels';
 import { videoBaselines } from '../fixtures/videoBaselines';
 import { mockApi as interceptApi } from './apiRoutes';
@@ -7076,6 +7077,128 @@ for (const width of [1440, 390])
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   });
 
+for (const [width, id] of [
+  [390, 'alibaba/wan-3.0'],
+  [1440, 'bytedance/seedance-2.5'],
+] as const) {
+  test('shared video settings in chat ' + id, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await mockApi(page);
+    const model = editingModel(catalog.find((m) => m.reference.model === id));
+    const clip = {
+      ...file,
+      id: 41,
+      name: 'Исходник',
+      mime: 'video/mp4',
+      type: 'VIDEO',
+      path: '/original.mp4',
+      size: 2000,
+    };
+    await page.route('**/api/aimodels?*', (route) => {
+      const provider = catalogProvider(route.request().url());
+      return route.fulfill({
+        json: catalogResponse(
+          route.request().url(),
+          provider === 'OPEN_ROUTER_VIDEO'
+            ? [model]
+            : provider === 'OPEN_ROUTER_CONVERSATION'
+              ? [agent]
+              : catalog.filter((m) => m.reference.provider === provider),
+        ),
+      });
+    });
+    await page.route('**/original.mp4', (route) =>
+      route.fulfill({
+        contentType: 'video/mp4',
+        body: readFileSync(new URL('../fixtures/video-edit-source.mp4', import.meta.url)),
+      }),
+    );
+    await page.route('**/api/file?*', (route) => route.fulfill({ json: pagination([clip]) }));
+    await page.route('**/api/file/41', (route) => route.fulfill({ json: clip }));
+    await page.goto('/chat');
+    await page.getByRole('button', { name: 'Видео', exact: true }).click();
+    await page.getByRole('button', { name: 'Добавить файл', exact: true }).click();
+    const library = page.getByRole('dialog', { name: 'Библиотека' });
+    await library.getByText('Исходник', { exact: true }).click();
+    await library.getByRole('button', { name: /Добавить/ }).click();
+    await expect(page.locator('.cw-files .composer-attachment')).toHaveCount(1);
+    await page.locator('#cw-draft').fill('Измени фон исходного видео');
+    const trigger = page.locator('.model-settings-control .image-aspect-trigger').first();
+    await trigger.click();
+    const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
+    await expect(panel.getByRole('radio', { name: 'Референс', exact: true })).toBeChecked();
+    await panel.getByText('Редактировать', { exact: true }).click();
+    await expect(panel.getByText('Исходное видео · 4 с · 16:9')).toBeVisible();
+    await expect(panel.getByText('Пропорции кадра', { exact: true })).toHaveCount(0);
+    await expect(panel.getByText('Длительность', { exact: true })).toHaveCount(0);
+    await panel.getByText('Референс', { exact: true }).click();
+    await expect(panel.getByText('Длительность', { exact: true })).toBeVisible();
+    await panel.getByText('Редактировать', { exact: true }).click();
+    await expect(panel.getByText('Исходное видео · 4 с · 16:9')).toBeVisible();
+    if (width === 390) {
+      await page.keyboard.press('Escape');
+      await page.reload();
+      await expect(page.locator('#cw-draft')).toHaveValue('Измени фон исходного видео');
+      await expect(page.locator('.cw-files .composer-attachment')).toHaveCount(1);
+      await trigger.click();
+      await expect(panel.getByRole('radio', { name: 'Редактировать', exact: true })).toBeChecked();
+      await expect(panel.getByText('Исходное видео · 4 с · 16:9')).toBeVisible();
+    }
+    await page.screenshot({ path: testInfo.outputPath('editing.png') });
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+    await expect.poll(() => state.sends.length).toBe(1);
+    expect(state.sends[0].settings.tools[0]).toMatchObject({
+      uid: 'VIDEO',
+      isRequired: true,
+      input: { references: [{ type: 'FILE', id: 41 }], referenceMode: 'references' },
+      settings: { options: { isEditing: true, duration: 4, aspectRatio: '16:9' } },
+    });
+  });
+
+  test('shared image settings in chat and image ' + width, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width, height: 900 });
+    const state = await mockApi(page);
+    const model = catalog.find((m) => m.reference.model === 'sourceful/riverflow-v2.6-pro')!;
+    await page.route('**/api/aimodels?*', (route) => {
+      const provider = catalogProvider(route.request().url());
+      return route.fulfill({
+        json: catalogResponse(
+          route.request().url(),
+          provider === 'OPEN_ROUTER_IMAGE' ? [model] : provider === 'OPEN_ROUTER_CONVERSATION' ? [agent] : [],
+        ),
+      });
+    });
+    const panels = [];
+    for (const path of ['/image', '/chat']) {
+      await page.goto(path);
+      if (path === '/chat') await page.getByRole('button', { name: 'Изображение', exact: true }).click();
+      await page.locator('.model-settings-control .image-aspect-trigger').first().click();
+      const panel = page.getByRole('dialog', { name: 'Настройки', exact: true });
+      await expect(panel).toBeVisible();
+      panels.push({
+        text: await panel.innerText(),
+        checked: await panel.locator('[aria-checked="true"]').allTextContents(),
+      });
+      await panel.getByText('16:9', { exact: true }).click();
+      await panel.getByText('2K', { exact: true }).click();
+      await page.screenshot({ path: testInfo.outputPath(path.slice(1) + '.png') });
+      await page.keyboard.press('Escape');
+      if (path === '/image') {
+        await submit(page);
+        await expect.poll(() => state.tasks.length).toBe(1);
+      } else {
+        await page.locator('#cw-draft').fill('Лес у реки');
+        await page.getByRole('button', { name: 'Отправить запрос', exact: true }).click();
+        await expect.poll(() => state.sends.length).toBe(1);
+      }
+    }
+    expect(panels[0]).toEqual(panels[1]);
+    const options = { aspectRatio: '16:9', resolution: '2K' };
+    expect(state.tasks[0].options).toMatchObject(options);
+    expect(state.sends[0].settings.tools[0].settings.options).toMatchObject(options);
+  });
+}
 test('content studio binds all four Seedance references to the required VIDEO call', async ({ page }) => {
   const state = await mockApi(page);
   const seedance = structuredClone(catalog.find((m) => m.reference.model === 'bytedance/seedance-2.5')!);

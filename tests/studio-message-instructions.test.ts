@@ -26,7 +26,7 @@ describe('studio request instructions', () => {
           effectiveSound: 'Без звука',
         },
         sourceDraft: 'Сделай ещё',
-        sourceAttachments: [],
+        input: { values: {}, referenceMode: undefined, intent: undefined },
         savedFiles: [],
         picked: [],
         settings: {},

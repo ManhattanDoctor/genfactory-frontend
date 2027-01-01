@@ -1,7 +1,7 @@
 import { restoreGenerationTemplates } from '../content-studio/templateCatalog';
-import type { VideoEditingControl } from './useVideoEditing';
+import type { GenerationPicker } from './useGenerationOptions';
 import { VideoResultNotice } from '../../components/VideoResultNotice';
-import { VideoInputPolicy, type VideoReferenceMode } from '../catalog/VideoInputPolicy';
+import { VideoInputPolicy } from '../catalog/VideoInputPolicy';
 import { formatNumber } from '../../lib/formatNumber';
 import { observeComposerPanelRoom } from '../../components/observeComposerPanelRoom';
 import { showNotification } from '../../components/Notification';
@@ -94,9 +94,7 @@ export function MediaWorkspace({
   onTemplateText,
   onTemplate,
   references,
-  editing,
-  referenceMode,
-  referenceDurations,
+  generation,
   templateReference,
   onRemoveTemplateReference,
   conversation,
@@ -138,9 +136,7 @@ export function MediaWorkspace({
   onTemplateText: (value: string) => void;
   onTemplate: (value: string) => void;
   references: IGnosisFile[];
-  editing?: VideoEditingControl;
-  referenceMode?: VideoReferenceMode;
-  referenceDurations?: number[];
+  generation: GenerationPicker;
   templateReference?: TemplatePublicReference;
   onRemoveTemplateReference?: () => void;
   conversation?: IConversation;
@@ -392,10 +388,8 @@ export function MediaWorkspace({
       stopMeasuringRoom?.();
     };
   }, []);
-  const fields = model?.schema.properties?.options?.properties || {};
-  const sizes = ratioSizes(model);
   const videoPolicy = new VideoInputPolicy(model);
-  const referenceRatio = videoPolicy.followsFrameRatio(references.length, referenceMode);
+  const { referenceRatio } = generation;
   const ratio = referenceRatio ? '' : String(options.aspectRatio || sizeRatio(String(options.size || '')));
   const photoCount = references.filter((file) => file.type === 'IMAGE').length;
   const photoHint = video && photoCount ? videoPolicy.photoHint() : undefined;
@@ -904,13 +898,8 @@ export function MediaWorkspace({
                 }}
               />
               <GenerationOptionsPicker
-                model={model}
-                kind={kind}
-                options={options}
+                generation={generation}
                 disabled={busy}
-                editing={editing}
-                referenceDurations={referenceDurations}
-                referenceRatio={referenceRatio}
                 describe={!references.length && !templateReference && !templateCard && !selected}
                 shape={shape}
                 onShape={(value) => onShape?.(value)}
@@ -938,9 +927,7 @@ export function MediaWorkspace({
                       });
                     }
                   }
-                  if (key === 'aspectRatio' && !fields.aspectRatio)
-                    onOptions({ ...options, size: sizes.get(String(value)) ?? options.size });
-                  else onOptions({ ...options, [key]: value });
+                  onOptions(generation.update(key, value));
                 }}
               />
             </div>

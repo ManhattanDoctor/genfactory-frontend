@@ -42,7 +42,8 @@ import { Icon } from './StudioIcon';
 import { StudioTemplateGallery } from './StudioTemplateGallery';
 import { useStudioCatalog, useStudioModels } from './useStudioModels';
 import { useStudioQuestion } from './useStudioQuestion';
-import { buildStudioMessage, studioMediaInput } from './buildStudioMessage';
+import { useGenerationOptions } from '../studio/useGenerationOptions';
+import { buildStudioMessage, studioOptionValues } from './buildStudioMessage';
 import designSettings from './designSettings.json';
 import { fields, modes, SCRIPT_WRITER_ENABLED } from './studioConfig';
 import type { StudioMode, IAttachment, IReferenceDraft } from './studioTypes';
@@ -78,7 +79,6 @@ import {
 import { studioMessagesQuery, useContentConversation } from './useContentConversation';
 import { ContentThread } from './ContentThread';
 import { extraImageOptions, modelQuality, modelRatios, qualityKeyFor, sizeRatio } from './controls';
-import { normalizeImageFileOptions } from '../catalog/imageFileOptions';
 import { referenceLimit, supportsReferences, isSchemaValue } from '../catalog/schema';
 import { templateFrame, type ITemplate, type ITemplateCard, type ITemplateVideoReference } from './materials';
 import {
@@ -427,13 +427,43 @@ export function ContentStudio(): ReactElement {
     effectiveSound,
   } = controls;
   const preferredDuration = durationOverride || controls.defaults.duration;
-  const videoPolicy = mode === 'video' && !writer && model ? new VideoInputPolicy(model) : undefined;
-  const referenceTiming = videoPolicy?.referenceTiming(
-    attachments.length + (publicReference ? 1 : 0),
-    preferredDuration,
-    attachments.some((item) => item.slot) ? 'frames' : undefined,
+  const draftScope = `${user?.id ?? 'guest'}:${work.id ?? `new:${location.key}`}`;
+  const [restoringReferences, setRestoringReferences] = useDraftReferences(
+    draftScope,
+    user?.id,
+    session,
+    setAttachments,
   );
-  const duration = referenceTiming?.duration ?? preferredDuration;
+  const generation = useGenerationOptions({
+    kind: mode === 'video' ? 'video' : 'image',
+    model: mode === 'presentation' ? undefined : model,
+    options:
+      model && mode !== 'presentation'
+        ? studioOptionValues(
+            model,
+            mode,
+            controls,
+            preferredDuration,
+            modelOptions[modelKey(model)],
+            restoredGeneration,
+          )
+        : {},
+    files: [
+      ...(publicReference ? [publicReference] : []),
+      ...attachments
+        .filter((item) => !item.isUnavailable)
+        .map((item) => ({
+          type: item.saved?.type ?? (item.type.startsWith('video/') ? 'VIDEO' : 'IMAGE'),
+          path: item.url || item.saved?.path || '',
+        })),
+    ],
+    frames: attachments.some((item) => !!item.slot),
+    loading: loadingReference || restoringReferences?.scope === draftScope || !model,
+    changed: () => studioDraft.changed(),
+  });
+  const { editing } = generation;
+  const videoPolicy = mode === 'video' && !writer && model ? generation.policy : undefined;
+  const duration = Number(generation.duration ?? preferredDuration);
   const photoHint = videoPolicy
     ? attachments.some((item) => item.type.startsWith('image/'))
       ? videoPolicy.photoHint()
@@ -530,11 +560,13 @@ export function ContentStudio(): ReactElement {
       ratioOptions.length > 0 &&
       effectiveRatio !== controls.defaults.ratio) ||
     (mode === 'video' &&
-      (((!model || !!modelProperties.duration) && duration !== controls.defaults.duration) ||
+      (editing.control?.active ||
+        ((!model || !!modelProperties.duration) && duration !== controls.defaults.duration) ||
         (soundOptions.length > 0 && effectiveSound !== controls.defaults.sound) ||
         !!shape ||
         attachments.some((file) => file.slot)));
   function resetSettings(): void {
+    editing.restore(false);
     setWriter(SCRIPT_WRITER_ENABLED);
     setSettings((current) => ({
       ...current,
@@ -559,13 +591,6 @@ export function ContentStudio(): ReactElement {
   const pageReload = useRef(
     (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type ===
       'reload',
-  );
-  const draftScope = `${user?.id ?? 'guest'}:${work.id ?? `new:${location.key}`}`;
-  const [restoringReferences, setRestoringReferences] = useDraftReferences(
-    draftScope,
-    user?.id,
-    session,
-    setAttachments,
   );
   const [generationDraft, setGenerationDraft] = useState<{
     scope: string;
@@ -617,6 +642,7 @@ export function ContentStudio(): ReactElement {
       ratios,
       imageQuality,
       modelOptions,
+      isEditing: editing.control?.active === true,
       duration: durationOverride,
       sound,
       shape,
@@ -647,6 +673,7 @@ export function ContentStudio(): ReactElement {
       ratios,
       imageQuality,
       modelOptions,
+      editing.control?.active,
       durationOverride,
       sound,
       shape,
@@ -780,6 +807,7 @@ export function ContentStudio(): ReactElement {
             ),
           ),
         }));
+      editing.restore(saved.isEditing === true);
       setModelOptions(saved.modelOptions ?? {});
       if (typeof saved.imageQuality === 'string') setImageQuality(saved.imageQuality);
       if (typeof saved.duration === 'number' && Number.isFinite(saved.duration)) setDuration(saved.duration);
@@ -1049,6 +1077,7 @@ export function ContentStudio(): ReactElement {
         setComposerTemplate(repeat.editor);
       }
       setDraft(repeat?.originalPrompt ?? generation.prompt);
+      editing.restore(target === 'video' && generation.options.isEditing === true);
       setRestoredGeneration(generation);
       setTemplateVideoReference(publicInput);
       setAttachments(
@@ -1134,7 +1163,7 @@ export function ContentStudio(): ReactElement {
       work.setError('Модель отключена администратором. Выберите другую модель.');
       return;
     }
-    if (referenceError || busy || submitting.current?.scope === work.scope) return;
+    if (referenceError || editing.issue || busy || submitting.current?.scope === work.scope) return;
     if (currentTemplate && needsTemplateImages) {
       studio.current?.querySelector<HTMLButtonElement>('.feed-photo-tile > button')?.focus();
       return;
@@ -1274,9 +1303,8 @@ export function ContentStudio(): ReactElement {
         mode,
         model,
         controls,
-        extraOptions: modelOptions[modelKey(model)],
+        input: generation.input,
         sourceDraft,
-        sourceAttachments,
         savedFiles,
         publicReference,
         preparingScript,
@@ -1285,7 +1313,6 @@ export function ContentStudio(): ReactElement {
         duration,
         shape: videoShape,
         brandRules: brand && prefs.value.brand ? prefs.value.brand : '',
-        restoredGeneration,
         startsFresh: !work.id || !!restoredGeneration || templateStartsFresh,
         isCurrent: current,
       });
@@ -1406,6 +1433,7 @@ export function ContentStudio(): ReactElement {
       (SCRIPT_WRITER_ENABLED && writer) ||
       loadingReference ||
       referenceError ||
+      editing.issue ||
       needsTemplateImages
     )
       return;
@@ -1416,18 +1444,7 @@ export function ContentStudio(): ReactElement {
       if (!attachment.saved || attachment.isUnavailable) return;
       references.push({ type: FileReferenceType.FILE, id: attachment.saved.id });
     }
-    const { values, referenceMode } = studioMediaInput(
-      {
-        model,
-        mode,
-        controls,
-        sourceAttachments: attachments,
-        restoredGeneration,
-        duration,
-        extraOptions: modelOptions[modelKey(model)],
-      },
-      references.length,
-    );
+    const { values, referenceMode } = generation.input;
     try {
       const options = resolveMediaOptions(model, mode, references.length, values, referenceMode);
       return mediaEstimateRequest(model, options, references, draft, referenceMode, payer);
@@ -1442,20 +1459,9 @@ export function ContentStudio(): ReactElement {
   const qualityKey = qualityKeyFor(model, mode === 'image' ? 'image' : 'video');
   const generationControls = mode !== 'presentation' && model && (
     <GenerationOptionsPicker
-      kind={mode}
-      model={model}
+      generation={generation.picker}
       disabled={editorBusy}
-      referenceDurations={referenceTiming?.values}
-      referenceRatio={referenceRatio}
       describe={!attachments.length && !publicReference && !currentTemplate}
-      options={{
-        ...modelOptions[modelKey(model)],
-        size: controls.savedSize,
-        aspectRatio: effectiveRatio,
-        [qualityKey]: effectiveQuality,
-        duration,
-        generateAudio: effectiveSound === 'Со звуком',
-      }}
       shape={videoShape === 'Набор сцен' ? 'sequence' : videoShape ? 'single' : 'template'}
       onShape={(value) => {
         studioDraft.changed();
@@ -1475,10 +1481,7 @@ export function ContentStudio(): ReactElement {
         } else
           setModelOptions((current) => ({
             ...current,
-            [modelKey(model)]: normalizeImageFileOptions(model.schema.properties?.options, {
-              ...current[modelKey(model)],
-              [key]: value,
-            }),
+            [modelKey(model)]: extraImageOptions(model, mode, generation.picker.update(key, value)),
           }));
       }}
     />
@@ -2091,6 +2094,7 @@ export function ContentStudio(): ReactElement {
                       disabled={
                         generationClosed ||
                         busy ||
+                        !!editing.issue ||
                         missingFields ||
                         (needsTemplateImages && !currentTemplate) ||
                         (!draft.trim() && !picked.length && !attachments.length)
@@ -2106,9 +2110,10 @@ export function ContentStudio(): ReactElement {
                 </div>
                 {work.queue && <StudioQueuePanel queue={work.queue} history={work.thread.messages.data} />}
                 {(referenceError ||
+                  editing.issue ||
                   (work.error && !(work.isExecutionError && work.conversation?.status === 'ERROR'))) && (
                   <p className="content-feedback error" role="alert">
-                    {referenceError || work.error}
+                    {referenceError || editing.issue || work.error}
                   </p>
                 )}
                 {photoHint && !referenceError && !work.error && (

@@ -50,5 +50,3 @@ export function useVideoEditing(
       : undefined,
   };
 }
-
-export type VideoEditingControl = ReturnType<typeof useVideoEditing>['control'];

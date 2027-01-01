@@ -1,3 +1,4 @@
+import { editingModel } from './mediaTaskMock';
 import { mockApi } from './apiRoutes';
 import { mockSession } from './session';
 import { test, expect, type Page } from '@playwright/test';
@@ -608,26 +609,7 @@ for (const [width, id] of [
   test('явное редактирование видео ' + id, { tag: '@smoke' }, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 900 });
     const state = await setup(page);
-    const model = structuredClone(catalog.find((m: any) => m.reference.model === id));
-    const fields = model.schema.properties.options.properties;
-    Object.assign(fields, {
-      isEditing: { type: 'boolean' },
-      duration: { type: 'integer', enum: [4, 5, 6, 7, 8, 9, 10] },
-      aspectRatio: { type: 'string', enum: ['16:9', '9:16'] },
-      inputReferences: {
-        type: 'array',
-        maxItems: 15,
-        items: {
-          type: 'object',
-          properties: { type: { type: 'string', enum: ['image', 'video'] }, url: { type: 'string' } },
-        },
-        'x-referenceLimits': { video: { maxItems: 5, minPixels: 407696 } },
-      },
-    });
-    Object.assign(model.schema.properties.task.properties, {
-      referenceMode: { type: 'string', enum: ['frames', 'references'] },
-      references: { type: 'array', maxItems: 15 },
-    });
+    const model = editingModel(catalog.find((m: any) => m.reference.model === id));
     await page.route('**/api/aimodels?*', (route) =>
       route.fulfill({
         json: catalogResponse(

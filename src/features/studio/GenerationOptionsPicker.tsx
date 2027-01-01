@@ -1,11 +1,11 @@
-import type { VideoEditingControl } from './useVideoEditing';
+import type { GenerationPicker } from './useGenerationOptions';
 import { formatNumber } from '../../lib/formatNumber';
 import { GenerationOptionTiles, type TileValue } from './GenerationOptionTiles';
 import { ratioLabels } from '../catalog/modelOptionLabel';
 import { useId, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { createPortal } from 'react-dom';
-import type { IModelDescription, ISchema, MediaKind } from '../../lib/types';
+import type { ISchema } from '../../lib/types';
 import { VideoDuration } from '../../components/VideoDuration';
 import { ModelField } from '../catalog/ModelField';
 import { fieldNames, referenceMinimum } from '../catalog/schema';
@@ -22,30 +22,21 @@ import {
 const imageFileFields = ['background', 'format', 'compression'];
 
 export function GenerationOptionsPicker({
-  model,
-  kind,
-  options,
-  editing,
-  referenceDurations,
-  referenceRatio,
+  generation,
   describe,
   shape,
   disabled,
   onChange,
   onShape,
 }: {
-  model?: IModelDescription;
-  kind: MediaKind;
-  options: Record<string, unknown>;
-  editing?: VideoEditingControl;
-  referenceDurations?: number[];
-  referenceRatio: boolean;
+  generation: GenerationPicker;
   describe: boolean;
   shape: string;
   disabled: boolean;
   onChange: (key: string, value: unknown) => void;
   onShape: (value: string) => void;
 }) {
+  const { model, kind, options, editing, referenceDurations, referenceRatio } = generation;
   const id = useId();
   const [open, setOpen] = useState(false);
   const [panelRoot, setPanelRoot] = useState<HTMLElement | null>(null);
